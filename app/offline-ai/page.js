@@ -25,7 +25,7 @@ export default function OfflineAIPage() {
       const adapter = await navigator.gpu.requestAdapter();
       if (!adapter) throw new Error("WebGPU adapter नहीं मिला। इस डिवाइस पर local inference उपलब्ध नहीं है।");
       setStatus("downloading"); setProgressText("Local model और runtime डाउनलोड हो रहे हैं…");
-      const webllm = await import(/* webpackIgnore: true */ "https://esm.run/@mlc-ai/web-llm");
+      const webllm = await import(/* webpackIgnore: true */ "https://esm.run/@mlc-ai/web-llm@0.2.89");
       const worker = new Worker("/offline-webllm-worker.js", { type: "module" });
       workerRef.current = worker;
       const engine = await webllm.CreateWebWorkerMLCEngine(worker, MODEL_ID, {
