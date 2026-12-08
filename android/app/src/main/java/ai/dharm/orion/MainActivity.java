@@ -6,6 +6,8 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
+import android.view.Gravity;
+import android.widget.TextView;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -33,8 +35,14 @@ public final class MainActivity extends Activity {
             CustomTabsIntent customTab = new CustomTabsIntent.Builder()
                 .setShowTitle(true)
                 .build();
+            TextView fallback = new TextView(this);
+            fallback.setText("ORION AI\n\nThe secure browser tab is open.\nTap here to reopen ORION AI.");
+            fallback.setGravity(Gravity.CENTER);
+            fallback.setTextColor(Color.rgb(24, 56, 82));
+            fallback.setTextSize(18);
+            fallback.setOnClickListener(view -> openOrionInCustomTab());
+            setContentView(fallback);
             customTab.launchUrl(this, Uri.parse(APP_URL));
-            finish();
             return;
         } catch (Exception ignored) {
             // Fall back to the locked-down WebView if Custom Tabs is unavailable.
@@ -72,6 +80,14 @@ public final class MainActivity extends Activity {
             webView.loadUrl(APP_URL);
         } else {
             webView.restoreState(savedInstanceState);
+        }
+    }
+
+    private void openOrionInCustomTab() {
+        try {
+            new CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(this, Uri.parse(APP_URL));
+        } catch (Exception ignored) {
+            // The onCreate fallback WebView handles devices without a Custom Tabs provider.
         }
     }
 
