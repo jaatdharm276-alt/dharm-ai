@@ -1,5 +1,5 @@
 const CACHE_NAME = "orion-ai-shell-v2";
-const SHELL_URLS = ["/", "/offline-ai", "/manifest.json", "/orion-icon.svg"];
+const SHELL_URLS = ["/", "/offline-ai", "/manifest.json", "/orion-icon.svg", "/offline-webllm-worker.js"];
 const RUNTIME_CACHE = "orion-ai-runtime-v1";
 const WEBLLM_ORIGIN = "https://esm.run";
 
