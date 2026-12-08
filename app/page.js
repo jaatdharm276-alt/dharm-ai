@@ -1236,6 +1236,7 @@ function Home() {
           <div className="orion-modal-head"><div><small>PERSONALIZE</small><h2 id="orion-settings-title">Settings</h2></div><button type="button" onClick={() => setSettingsOpen(false)} aria-label="Close settings">×</button></div>
           <div className="orion-setting-row"><div><strong>Enter to send</strong><p>Enter भेजने के लिए, Shift + Enter नई लाइन के लिए।</p></div><button type="button" role="switch" aria-checked={enterToSend} className={enterToSend ? "orion-switch active" : "orion-switch"} onClick={() => setEnterToSend(value => !value)}><span /></button></div>
           <div className="orion-setting-row"><div><strong>Compact chat</strong><p>Messages के बीच की जगह कम रखें।</p></div><button type="button" role="switch" aria-checked={compactChat} className={compactChat ? "orion-switch active" : "orion-switch"} onClick={() => setCompactChat(value => !value)}><span /></button></div>
+          <a href="/offline-ai" className="orion-feedback-link" style={{marginTop:14}}>Open Offline AI ↗</a>
           <p className="orion-modal-note">आपकी preferences इसी device पर save होती हैं।</p>
         </section>
       </div>}
