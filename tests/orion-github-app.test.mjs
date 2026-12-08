@@ -24,6 +24,17 @@ test("rejects a modified or malformed state cookie", () => {
   assert.equal(auth.verifyGitHubState(state, "not-a-cookie"), false);
 });
 
+test("requires browser-bound state for every GitHub callback shape", () => {
+  const { state, cookie } = auth.createGitHubState();
+  const value = cookie.split(";")[0].split("=").slice(1).join("=");
+
+  assert.equal(auth.isValidGitHubCallbackState(state, value), true);
+  assert.equal(auth.isValidGitHubCallbackState("attacker-state", value), false);
+  assert.equal(auth.isValidGitHubCallbackState(null, value), true);
+  assert.equal(auth.isValidGitHubCallbackState(null, ""), false);
+  assert.equal(auth.isValidGitHubCallbackState(null, "tampered"), false);
+});
+
 test("signs installation cookies and rejects tampering", () => {
   const cookie = auth.createInstallationCookie("987654321");
   const value = cookie.split(";")[0];
