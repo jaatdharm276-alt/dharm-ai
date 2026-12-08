@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { clearGitHubStateCookie, createInstallationCookie, createInstallationToken, hasValidGitHubStateCookie, isValidGitHubInstallationId, verifyGitHubState } from "../../../../lib/orion-github-app.mjs";
+import { clearGitHubStateCookie, createInstallationCookie, createInstallationToken, isValidGitHubCallbackState, isValidGitHubInstallationId } from "../../../../lib/orion-github-app.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,17 +14,9 @@ export async function GET(request) {
     const setupAction = url.searchParams.get("setup_action");
     const stateCookie = request.cookies.get("orion_github_oauth_state")?.value;
 
-    // OAuth-style callbacks must echo and verify the state created by /connect.
-    // GitHub's Post installation Setup URL is also invoked directly after an
-    // install/update from GitHub settings; those callbacks carry setup_action
-    // (install|update), but may not have our browser state cookie. They are
-    // accepted only after the installation is cryptographically authenticated
-    // with this GitHub App's JWT below.
-    const validBrowserFlow = state
-      ? verifyGitHubState(state, stateCookie)
-      : (setupAction === "install" || setupAction === "update")
-        ? true
-        : hasValidGitHubStateCookie(stateCookie);
+    // Bind every callback to the signed cookie created by /connect.
+    // setup_action alone is not proof of a browser-initiated ORION session.
+    const validBrowserFlow = isValidGitHubCallbackState(state, stateCookie);
 
     if (!isValidGitHubInstallationId(installationId) || !validBrowserFlow) {
       const response = NextResponse.redirect(new URL("/agents?github=invalid_state", origin));
