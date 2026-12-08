@@ -10,6 +10,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import androidx.browser.customtabs.CustomTabsIntent;
 
 public final class MainActivity extends Activity {
     private static final String APP_URL = "https://dharm-ai.vercel.app/";
@@ -24,6 +25,20 @@ public final class MainActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(
             View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         );
+
+        // Keep ORION and GitHub OAuth in the same Chrome browser profile.
+        // WebView has an isolated cookie jar and cannot see the HttpOnly
+        // ORION session created by the browser callback.
+        try {
+            CustomTabsIntent customTab = new CustomTabsIntent.Builder()
+                .setShowTitle(true)
+                .build();
+            customTab.launchUrl(this, Uri.parse(APP_URL));
+            finish();
+            return;
+        } catch (Exception ignored) {
+            // Fall back to the locked-down WebView if Custom Tabs is unavailable.
+        }
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.WHITE);
