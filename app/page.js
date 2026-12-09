@@ -224,6 +224,7 @@ function Home() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [listening, setListening] = useState(false);
+  const [voiceLanguage, setVoiceLanguage] = useState("hi-IN");
   const [error, setError] = useState("");
 
   const [taskMode, setTaskMode] =
@@ -1068,8 +1069,11 @@ function Home() {
     setError("");
     try {
       const recognition = new SpeechRecognition();
-      recognition.lang = "hi-IN";
-      recognition.continuous = false;
+      recognition.lang = voiceLanguage;
+      // Keep the microphone open for a natural, longer dictation session.
+      // Chrome may still end a session on its own; the user can always stop it
+      // with the same mic button.
+      recognition.continuous = true;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
       voiceInputBaseRef.current = input.trim();
@@ -1080,17 +1084,21 @@ function Home() {
       };
 
       recognition.onresult = (event) => {
-        // Rebuild the complete finalized transcript from the current result
-        // list; collapse overlapping/cumulative Hindi hypotheses.
+        // Show interim words immediately (ChatGPT-like live dictation), then
+        // replace them with finalized speech as the browser confirms it.
         const finalParts = [];
+        const interimParts = [];
         for (let i = 0; i < event.results.length; i += 1) {
           const result = event.results[i];
-          if (!result?.isFinal) continue;
           const transcript = result?.[0]?.transcript?.trim();
-          if (transcript) finalParts.push(transcript);
+          if (!transcript) continue;
+          if (result.isFinal) finalParts.push(transcript);
+          else interimParts.push(transcript);
         }
 
-        const recognizedText = mergeRecognizedSegments(finalParts);
+        const finalizedText = mergeRecognizedSegments(finalParts);
+        const liveText = interimParts.join(" ").replace(/\s+/g, " ").trim();
+        const recognizedText = [finalizedText, liveText].filter(Boolean).join(" ").trim();
         const base = voiceInputBaseRef.current;
         if (recognizedText) {
           setInput(base ? `${base} ${recognizedText}` : recognizedText);
@@ -1104,7 +1112,7 @@ function Home() {
           "audio-capture": "फोन का Microphone उपलब्ध नहीं है। Microphone access जाँचें।",
           "no-speech": "आवाज़ सुनाई नहीं दी। Mic दबाकर साफ़ और पास से बोलें।",
           "network": "Voice recognition के लिए Internet connection उपलब्ध नहीं है।",
-          "language-not-supported": "इस browser में Hindi voice recognition उपलब्ध नहीं है।",
+          "language-not-supported": `इस browser में ${voiceLanguage === "hi-IN" ? "Hindi" : "English (India)"} voice recognition उपलब्ध नहीं है।`,
           "aborted": "",
         };
         setListening(false);
@@ -1126,7 +1134,7 @@ function Home() {
         ? "Microphone permission नहीं मिली। Chrome की Site settings में Microphone को Allow करें और Reload करें।"
         : `Voice input शुरू नहीं हो पाया: ${voiceError?.message || "कृपया दोबारा कोशिश करें"}`);
     }
-  }, [loading, input]);
+  }, [loading, input, voiceLanguage]);
   const speakText = useCallback((text) => {
     if (
       typeof window === "undefined" ||
@@ -1303,6 +1311,7 @@ function Home() {
               rows={1}
               disabled={loading}
             />
+            <select className="voice-language-select" aria-label="Voice input language" title="Voice input language" value={voiceLanguage} onChange={(event) => setVoiceLanguage(event.target.value)} disabled={listening || loading}><option value="hi-IN">हिंदी</option><option value="en-IN">English</option></select>
             <button type="button" className={listening ? "icon-button listening" : "icon-button"} onClick={startVoice} disabled={loading} aria-label={listening ? "Stop voice input" : "Start voice input"} aria-pressed={listening} title={listening ? "Listening… tap to stop" : "Speak in Hindi"}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" /></svg>
             </button>
@@ -1464,6 +1473,7 @@ function Home() {
                 disabled={loading}
               />
 
+              <select className="voice-language-select" aria-label="Voice input language" title="Voice input language" value={voiceLanguage} onChange={(event) => setVoiceLanguage(event.target.value)} disabled={listening || loading}><option value="hi-IN">हिंदी</option><option value="en-IN">English</option></select>
               <button
                 type="button"
                 className={
@@ -3575,6 +3585,85 @@ const styles = `
     .orion-app::before,.orion-reference-hero::before,.history-drawer-backdrop,.history-drawer,
     .message,.message-content::after,.thinking span,.streaming-cursor{animation:none!important}
     .home-dashboard .feature-tile,.home-dashboard .bottom-navigation button,.drawer-navigation button{transition:none!important}
+  }
+
+
+  /* Voice language control: explicit locale avoids silent Hinglish transliteration guesses. */
+  .voice-language-select{
+    min-width:58px;max-width:76px;height:38px;padding:0 5px;
+    border:1px solid rgba(255,255,255,.94);border-radius:13px;
+    color:#286789;background:linear-gradient(145deg,rgba(255,255,255,.92),rgba(198,229,246,.68));
+    box-shadow:inset 0 1px #fff,0 4px 12px rgba(58,120,156,.11);
+    font:600 11px/1 inherit;outline:none;
+    -webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%);
+  }
+  .voice-language-select:disabled{opacity:.58}
+  .voice-language-select:focus-visible{outline:2px solid #55a8d2;outline-offset:2px}
+  .messages-container{scroll-padding-bottom:18px}
+  .assistant-message .assistant-card{box-sizing:border-box}
+  .assistant-message .message-content{box-sizing:border-box}
+  @media(max-width:700px){.voice-language-select{min-width:54px;width:58px;height:36px;font-size:10px;padding:0 3px}}
+
+  /* Voice dictation + full-width reading layout refinement. */
+  .icon-button.listening{
+    position:relative;
+    color:#fff!important;
+    border-color:rgba(70,157,197,.88)!important;
+    background:linear-gradient(145deg,#65b7d7,#3188b4)!important;
+    box-shadow:0 0 0 5px rgba(74,166,204,.16),0 7px 18px rgba(44,122,161,.24),inset 0 1px rgba(255,255,255,.72)!important;
+    animation:orionMicPulse 1.35s ease-in-out infinite;
+  }
+  .icon-button.listening::after{
+    content:"";position:absolute;inset:-7px;border:1px solid rgba(66,157,198,.48);
+    border-radius:inherit;animation:orionMicRipple 1.6s ease-out infinite;pointer-events:none;
+  }
+  .assistant-message{
+    width:100%;
+    max-width:100%;
+    gap:0;
+    margin-left:0;
+    margin-right:0;
+  }
+  .assistant-message .assistant-avatar{display:none!important}
+  .assistant-message .assistant-card{
+    width:100%;
+    max-width:100%!important;
+    min-width:0;
+    margin:0;
+    padding:12px 14px;
+  }
+  .assistant-message .message-content{
+    width:100%;
+    max-width:100%!important;
+    font-size:13.5px;
+    line-height:1.58;
+  }
+  .assistant-message .message-rendered-content{
+    width:100%;
+    max-width:100%;
+    overflow-wrap:anywhere;
+    word-break:normal;
+  }
+  .assistant-message .message-content p{margin:0 0 8px;line-height:1.58}
+  .assistant-message .message-content h1,
+  .assistant-message .message-content h2,
+  .assistant-message .message-content h3,
+  .assistant-message .message-content h4{margin:10px 0 6px;line-height:1.35}
+  .assistant-message .message-content ul,
+  .assistant-message .message-content ol{padding-left:19px;margin:7px 0}
+  .assistant-message .message-content pre{max-width:100%;white-space:pre;overflow-x:auto}
+  .assistant-message .message-content .response-table-wrap{max-width:100%;overflow-x:auto}
+  @keyframes orionMicPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.055)}}
+  @keyframes orionMicRipple{0%{transform:scale(.92);opacity:.7}100%{transform:scale(1.24);opacity:0}}
+  @media(max-width:700px){
+    .chat-screen{width:calc(100% - 10px);padding-left:0;padding-right:0}
+    .messages-container{padding-left:3px;padding-right:3px}
+    .assistant-message .assistant-card{padding:11px 12px}
+    .assistant-message .message-content{font-size:13px;line-height:1.56}
+    .assistant-message .message-content p{line-height:1.56}
+  }
+  @media(prefers-reduced-motion:reduce){
+    .icon-button.listening,.icon-button.listening::after{animation:none!important}
   }
 
 `;
