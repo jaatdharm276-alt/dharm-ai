@@ -3718,6 +3718,46 @@ const styles = `
     }
     .chat-composer .icon-button svg{width:18px;height:18px}
   }
+  /* Final mobile viewport fix: keep the message scroller and composer in separate flex rows. */
+  @media(max-width:700px){
+    .orion-topbar,.topbar{
+      border-bottom:0!important;
+      box-shadow:none!important;
+    }
+    .chat-screen{
+      display:flex!important;
+      flex-direction:column!important;
+      height:calc(100dvh - 62px)!important;
+      min-height:0!important;
+      padding:4px 0 max(4px, env(safe-area-inset-bottom))!important;
+      box-sizing:border-box!important;
+      overflow:hidden!important;
+    }
+    .messages-container{
+      flex:1 1 0!important;
+      min-height:0!important;
+      max-height:none!important;
+      overflow-y:auto!important;
+      overscroll-behavior:contain;
+      padding:4px 3px 10px!important;
+      margin:0!important;
+      border:0!important;
+      scroll-padding-bottom:12px;
+    }
+    .chat-composer{
+      position:relative!important;
+      flex:0 0 auto!important;
+      width:100%!important;
+      margin:4px 0 0!important;
+      transform:none!important;
+    }
+    .composer-credit{
+      flex:0 0 auto;
+      margin:3px 0 0!important;
+      padding:0 0 2px!important;
+      line-height:1.2;
+    }
+  }
   /* Keep the composer directly beneath the message viewport; remove the spacer seam. */
   .chat-hint{display:none!important}
   @media(max-width:700px){
