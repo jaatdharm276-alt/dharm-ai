@@ -1096,7 +1096,7 @@ function Home() {
         }
 
         const finalizedText = mergeRecognizedSegments(finalParts);
-        const liveText = interimParts.join(" ").replace(/\\s+/g, " ").trim();
+        const liveText = interimParts.join(" ").replace(/\s+/g, " ").trim();
         const recognizedText = [finalizedText, liveText].filter(Boolean).join(" ").trim();
         const base = voiceInputBaseRef.current;
         if (recognizedText) {
