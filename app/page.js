@@ -1069,7 +1069,10 @@ function Home() {
     try {
       const recognition = new SpeechRecognition();
       recognition.lang = "hi-IN";
-      recognition.continuous = false;
+      // Keep the microphone open for a natural, longer dictation session.
+      // Chrome may still end a session on its own; the user can always stop it
+      // with the same mic button.
+      recognition.continuous = true;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
       voiceInputBaseRef.current = input.trim();
@@ -1080,17 +1083,21 @@ function Home() {
       };
 
       recognition.onresult = (event) => {
-        // Rebuild the complete finalized transcript from the current result
-        // list; collapse overlapping/cumulative Hindi hypotheses.
+        // Show interim words immediately (ChatGPT-like live dictation), then
+        // replace them with finalized speech as the browser confirms it.
         const finalParts = [];
+        const interimParts = [];
         for (let i = 0; i < event.results.length; i += 1) {
           const result = event.results[i];
-          if (!result?.isFinal) continue;
           const transcript = result?.[0]?.transcript?.trim();
-          if (transcript) finalParts.push(transcript);
+          if (!transcript) continue;
+          if (result.isFinal) finalParts.push(transcript);
+          else interimParts.push(transcript);
         }
 
-        const recognizedText = mergeRecognizedSegments(finalParts);
+        const finalizedText = mergeRecognizedSegments(finalParts);
+        const liveText = interimParts.join(" ").replace(/\\s+/g, " ").trim();
+        const recognizedText = [finalizedText, liveText].filter(Boolean).join(" ").trim();
         const base = voiceInputBaseRef.current;
         if (recognizedText) {
           setInput(base ? `${base} ${recognizedText}` : recognizedText);
@@ -3575,6 +3582,69 @@ const styles = `
     .orion-app::before,.orion-reference-hero::before,.history-drawer-backdrop,.history-drawer,
     .message,.message-content::after,.thinking span,.streaming-cursor{animation:none!important}
     .home-dashboard .feature-tile,.home-dashboard .bottom-navigation button,.drawer-navigation button{transition:none!important}
+  }
+
+
+  /* Voice dictation + full-width reading layout refinement. */
+  .icon-button.listening{
+    position:relative;
+    color:#fff!important;
+    border-color:rgba(70,157,197,.88)!important;
+    background:linear-gradient(145deg,#65b7d7,#3188b4)!important;
+    box-shadow:0 0 0 5px rgba(74,166,204,.16),0 7px 18px rgba(44,122,161,.24),inset 0 1px rgba(255,255,255,.72)!important;
+    animation:orionMicPulse 1.35s ease-in-out infinite;
+  }
+  .icon-button.listening::after{
+    content:"";position:absolute;inset:-7px;border:1px solid rgba(66,157,198,.48);
+    border-radius:inherit;animation:orionMicRipple 1.6s ease-out infinite;pointer-events:none;
+  }
+  .assistant-message{
+    width:100%;
+    max-width:100%;
+    gap:0;
+    margin-left:0;
+    margin-right:0;
+  }
+  .assistant-message .assistant-avatar{display:none!important}
+  .assistant-message .assistant-card{
+    width:100%;
+    max-width:100%!important;
+    min-width:0;
+    margin:0;
+    padding:12px 14px;
+  }
+  .assistant-message .message-content{
+    width:100%;
+    max-width:100%!important;
+    font-size:13.5px;
+    line-height:1.58;
+  }
+  .assistant-message .message-rendered-content{
+    width:100%;
+    max-width:100%;
+    overflow-wrap:anywhere;
+    word-break:normal;
+  }
+  .assistant-message .message-content p{margin:0 0 8px;line-height:1.58}
+  .assistant-message .message-content h1,
+  .assistant-message .message-content h2,
+  .assistant-message .message-content h3,
+  .assistant-message .message-content h4{margin:10px 0 6px;line-height:1.35}
+  .assistant-message .message-content ul,
+  .assistant-message .message-content ol{padding-left:19px;margin:7px 0}
+  .assistant-message .message-content pre{max-width:100%;white-space:pre;overflow-x:auto}
+  .assistant-message .message-content .response-table-wrap{max-width:100%;overflow-x:auto}
+  @keyframes orionMicPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.055)}}
+  @keyframes orionMicRipple{0%{transform:scale(.92);opacity:.7}100%{transform:scale(1.24);opacity:0}}
+  @media(max-width:700px){
+    .chat-screen{width:calc(100% - 10px);padding-left:0;padding-right:0}
+    .messages-container{padding-left:3px;padding-right:3px}
+    .assistant-message .assistant-card{padding:11px 12px}
+    .assistant-message .message-content{font-size:13px;line-height:1.56}
+    .assistant-message .message-content p{line-height:1.56}
+  }
+  @media(prefers-reduced-motion:reduce){
+    .icon-button.listening,.icon-button.listening::after{animation:none!important}
   }
 
 `;
