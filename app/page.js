@@ -224,6 +224,7 @@ function Home() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [listening, setListening] = useState(false);
+  const [voiceLanguage, setVoiceLanguage] = useState("hi-IN");
   const [error, setError] = useState("");
 
   const [taskMode, setTaskMode] =
@@ -1068,7 +1069,7 @@ function Home() {
     setError("");
     try {
       const recognition = new SpeechRecognition();
-      recognition.lang = "hi-IN";
+      recognition.lang = voiceLanguage;
       // Keep the microphone open for a natural, longer dictation session.
       // Chrome may still end a session on its own; the user can always stop it
       // with the same mic button.
@@ -1111,7 +1112,7 @@ function Home() {
           "audio-capture": "फोन का Microphone उपलब्ध नहीं है। Microphone access जाँचें।",
           "no-speech": "आवाज़ सुनाई नहीं दी। Mic दबाकर साफ़ और पास से बोलें।",
           "network": "Voice recognition के लिए Internet connection उपलब्ध नहीं है।",
-          "language-not-supported": "इस browser में Hindi voice recognition उपलब्ध नहीं है।",
+          "language-not-supported": `इस browser में ${voiceLanguage === "hi-IN" ? "Hindi" : "English (India)"} voice recognition उपलब्ध नहीं है।`,
           "aborted": "",
         };
         setListening(false);
@@ -1133,7 +1134,7 @@ function Home() {
         ? "Microphone permission नहीं मिली। Chrome की Site settings में Microphone को Allow करें और Reload करें।"
         : `Voice input शुरू नहीं हो पाया: ${voiceError?.message || "कृपया दोबारा कोशिश करें"}`);
     }
-  }, [loading, input]);
+  }, [loading, input, voiceLanguage]);
   const speakText = useCallback((text) => {
     if (
       typeof window === "undefined" ||
@@ -1310,6 +1311,7 @@ function Home() {
               rows={1}
               disabled={loading}
             />
+            <select className="voice-language-select" aria-label="Voice input language" title="Voice input language" value={voiceLanguage} onChange={(event) => setVoiceLanguage(event.target.value)} disabled={listening || loading}><option value="hi-IN">हिंदी</option><option value="en-IN">English</option></select>
             <button type="button" className={listening ? "icon-button listening" : "icon-button"} onClick={startVoice} disabled={loading} aria-label={listening ? "Stop voice input" : "Start voice input"} aria-pressed={listening} title={listening ? "Listening… tap to stop" : "Speak in Hindi"}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" /></svg>
             </button>
@@ -1471,6 +1473,7 @@ function Home() {
                 disabled={loading}
               />
 
+              <select className="voice-language-select" aria-label="Voice input language" title="Voice input language" value={voiceLanguage} onChange={(event) => setVoiceLanguage(event.target.value)} disabled={listening || loading}><option value="hi-IN">हिंदी</option><option value="en-IN">English</option></select>
               <button
                 type="button"
                 className={
@@ -3584,6 +3587,22 @@ const styles = `
     .home-dashboard .feature-tile,.home-dashboard .bottom-navigation button,.drawer-navigation button{transition:none!important}
   }
 
+
+  /* Voice language control: explicit locale avoids silent Hinglish transliteration guesses. */
+  .voice-language-select{
+    min-width:58px;max-width:76px;height:38px;padding:0 5px;
+    border:1px solid rgba(255,255,255,.94);border-radius:13px;
+    color:#286789;background:linear-gradient(145deg,rgba(255,255,255,.92),rgba(198,229,246,.68));
+    box-shadow:inset 0 1px #fff,0 4px 12px rgba(58,120,156,.11);
+    font:600 11px/1 inherit;outline:none;
+    -webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%);
+  }
+  .voice-language-select:disabled{opacity:.58}
+  .voice-language-select:focus-visible{outline:2px solid #55a8d2;outline-offset:2px}
+  .messages-container{scroll-padding-bottom:18px}
+  .assistant-message .assistant-card{box-sizing:border-box}
+  .assistant-message .message-content{box-sizing:border-box}
+  @media(max-width:700px){.voice-language-select{min-width:54px;width:58px;height:36px;font-size:10px;padding:0 3px}}
 
   /* Voice dictation + full-width reading layout refinement. */
   .icon-button.listening{
