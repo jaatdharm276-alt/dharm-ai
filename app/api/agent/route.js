@@ -702,9 +702,11 @@ function runAgent(body, signal, cookieHeader = "") {
     { role: "user", content: message },
   ];
 
+  let installationId = null;
+  try { installationId = readInstallationId(cookieHeader); } catch { /* GitHub connection is optional for ordinary Agent tasks. */ }
   const context = {
     objective: message,
-    installationId: readInstallationId(cookieHeader),
+    installationId,
     signal,
     searchCalls: 0,
     searchResults: null,
