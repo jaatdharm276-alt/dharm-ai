@@ -32,6 +32,12 @@ export async function GET(request) {
     response.headers.append("Set-Cookie", clearGitHubStateCookie());
     return response;
   } catch (error) {
+    // Keep credentials and tokens out of logs; record only the GitHub API failure metadata.
+    console.error("[github-installation-verification]", {
+      name: error?.name || "Error",
+      status: Number.isInteger(error?.status) ? error.status : null,
+      message: String(error?.message || "Unknown verification failure").slice(0, 240),
+    });
     const response = NextResponse.redirect(new URL("/agents?github=configuration_error", origin));
     try {
       response.headers.append("Set-Cookie", clearGitHubStateCookie());
