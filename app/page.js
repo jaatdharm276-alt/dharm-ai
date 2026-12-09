@@ -1430,12 +1430,6 @@ function Home() {
               )}
             </div>
 
-            {!loading &&
-              messages.length > 0 && (
-                <div className="chat-hint">
-                  ORION AI
-                </div>
-              )}
             {searchOpen && hasMessages && (
               <div id="orion-chat-search" className="search-panel search-panel-bottom">
                 <input
@@ -3724,10 +3718,12 @@ const styles = `
     }
     .chat-composer .icon-button svg{width:18px;height:18px}
   }
-  /* Place the message composer in the former search-action area on mobile. */
+  /* Keep the composer directly beneath the message viewport; remove the spacer seam. */
+  .chat-hint{display:none!important}
   @media(max-width:700px){
-    .chat-composer{margin-top:42px!important}
-    .composer-credit{margin:8px 0 0!important;padding-bottom:4px}
+    .chat-composer{margin-top:8px!important}
+    .messages-container{padding-bottom:4px!important;scroll-padding-bottom:8px}
+    .composer-credit{margin:7px 0 0!important;padding-bottom:2px}
   }
   @media(max-width:380px){
     .orion-topbar{gap:4px!important;padding:0 6px!important}
