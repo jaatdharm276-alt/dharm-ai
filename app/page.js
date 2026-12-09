@@ -3212,5 +3212,370 @@ const styles = `
     .assistant-message .message-content::after,.user-message .message-content::after,.thinking span,.streaming-cursor{animation:none!important}
     .home-dashboard .feature-tile,.home-dashboard .bottom-navigation button,.drawer-navigation button{transition:none!important}
   }
+
+  /* ORION Premium Liquid Glass v3 — balanced light/shadow, optical depth and calm motion. */
+  :root{
+    color-scheme:light;
+    --orion-ink:#173d59;
+    --orion-muted:#587b92;
+    --orion-glass-white:rgba(255,255,255,.58);
+    --orion-glass-edge:rgba(255,255,255,.88);
+    --orion-glass-shadow:rgba(52,112,151,.16);
+  }
+  html,body{
+    background:#dceef8;
+    color:var(--orion-ink);
+  }
+  body{
+    background:
+      radial-gradient(ellipse at 10% 8%,rgba(255,255,255,.92),transparent 34%),
+      radial-gradient(ellipse at 88% 14%,rgba(155,218,245,.62),transparent 38%),
+      linear-gradient(145deg,#e9f5fb 0%,#d9edf8 48%,#eaf4f8 100%);
+  }
+  .orion-app{
+    isolation:isolate;
+    min-height:100dvh;
+    overflow-x:clip;
+    color:var(--orion-ink);
+    background:
+      radial-gradient(ellipse at 12% 10%,rgba(255,255,255,.96),transparent 31%),
+      radial-gradient(ellipse at 90% 18%,rgba(144,211,241,.62),transparent 37%),
+      radial-gradient(ellipse at 78% 78%,rgba(171,224,232,.48),transparent 35%),
+      radial-gradient(ellipse at 22% 88%,rgba(255,255,255,.58),transparent 32%),
+      linear-gradient(145deg,#eaf5fb 0%,#d9edf8 42%,#e7f2f7 72%,#d6eaf4 100%);
+  }
+  .orion-app::before{
+    content:"";
+    position:fixed;
+    z-index:-1;
+    inset:-24%;
+    pointer-events:none;
+    background:
+      radial-gradient(ellipse at 24% 28%,rgba(255,255,255,.76),transparent 26%),
+      radial-gradient(ellipse at 76% 38%,rgba(111,193,229,.30),transparent 31%),
+      radial-gradient(ellipse at 58% 82%,rgba(255,255,255,.48),transparent 30%);
+    filter:blur(42px);
+    transform:translate3d(-1%,0,0);
+    animation:orionAmbientLight 30s ease-in-out infinite alternate;
+  }
+  .orion-glow{opacity:0!important;filter:none!important}
+
+  /* Glass is a material layer: transparent, edge-lit and softly shadowed. */
+  .orion-topbar{
+    background:rgba(239,248,253,.56)!important;
+    border-bottom:1px solid rgba(255,255,255,.78)!important;
+    box-shadow:0 8px 26px rgba(50,105,140,.09),inset 0 1px rgba(255,255,255,.88)!important;
+    -webkit-backdrop-filter:blur(34px) saturate(190%);
+    backdrop-filter:blur(34px) saturate(190%);
+  }
+  .orion-topbar .brand-text,.orion-topbar .brand-copy{color:#1b4664}
+  .orion-topbar .brand-copy small{color:#66869a}
+  .orion-topbar .brand-orbit{
+    color:#347fa7;
+    border:1px solid rgba(255,255,255,.96);
+    background:radial-gradient(circle at 28% 18%,#fff 0%,rgba(235,248,255,.86) 38%,rgba(153,211,239,.54) 100%);
+    box-shadow:inset 0 1.5px 1px #fff,inset 0 -1px rgba(63,132,172,.16),0 8px 18px rgba(63,128,164,.15);
+    -webkit-backdrop-filter:blur(20px) saturate(190%);backdrop-filter:blur(20px) saturate(190%);
+  }
+  .orion-topbar .history-toggle,.orion-topbar .top-button,.orion-topbar .new-chat-button,.orion-topbar .back-home-button{
+    color:#285773;
+    border:1px solid rgba(255,255,255,.94);
+    background:linear-gradient(145deg,rgba(255,255,255,.76),rgba(199,229,246,.42));
+    box-shadow:inset 0 1px rgba(255,255,255,.96),inset 0 -1px rgba(86,150,186,.10),0 6px 16px rgba(58,116,151,.11);
+    -webkit-backdrop-filter:blur(25px) saturate(185%);backdrop-filter:blur(25px) saturate(185%);
+    transition:transform .22s ease,background .22s ease,box-shadow .22s ease;
+  }
+  .orion-topbar button:active{transform:scale(.96)}
+
+  /* Origin-style luminous hero with layered light, soft shadow and subtle refraction. */
+  .orion-reference-hero{
+    position:relative;
+    isolation:isolate;
+    overflow:hidden;
+    border:1px solid rgba(255,255,255,.94)!important;
+    background:
+      radial-gradient(ellipse at 82% 22%,rgba(255,255,255,.96),transparent 34%),
+      radial-gradient(ellipse at 92% 82%,rgba(118,203,235,.34),transparent 36%),
+      linear-gradient(118deg,rgba(255,255,255,.76),rgba(204,234,249,.52) 48%,rgba(235,248,252,.68))!important;
+    box-shadow:inset 0 1.5px 1px rgba(255,255,255,.98),inset 0 -1px rgba(75,145,184,.12),0 18px 38px rgba(57,119,155,.14)!important;
+    -webkit-backdrop-filter:blur(28px) saturate(175%);backdrop-filter:blur(28px) saturate(175%);
+  }
+  .orion-reference-hero::before{
+    content:"";position:absolute;z-index:-1;inset:-30% auto -30% -45%;width:70%;
+    background:linear-gradient(105deg,transparent 18%,rgba(255,255,255,.52) 48%,transparent 78%);
+    transform:skewX(-18deg);animation:orionHeroReflection 12s ease-in-out infinite;
+    pointer-events:none;
+  }
+  .orion-reference-hero::after{
+    content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;
+    background:linear-gradient(145deg,rgba(255,255,255,.26),transparent 35%,transparent 72%,rgba(255,255,255,.18));
+  }
+  .orion-reference-copy .orion-hero-eyebrow{color:#3b829e;text-shadow:none}
+  .orion-reference-copy h1,.orion-reference-copy h1 span{color:#173f5c;text-shadow:0 1px rgba(255,255,255,.8)}
+  .orion-reference-copy .orion-hero-subtitle{color:#2b5c78}
+  .orion-reference-copy .orion-hero-description{color:#5b7e93}
+  .orion-reference-robot{filter:drop-shadow(0 10px 16px rgba(54,119,158,.20))}
+  .dashboard-section-heading h2{color:#1d4966}
+  .dashboard-section-heading .section-kicker{color:#4386a1;text-shadow:none}
+
+  /* Cards: translucent pearl glass with readable text, not opaque white blocks. */
+  .home-dashboard .feature-tile{
+    position:relative;
+    overflow:hidden;
+    border:1px solid rgba(255,255,255,.92)!important;
+    background:linear-gradient(145deg,rgba(255,255,255,.66),rgba(203,231,246,.38) 52%,rgba(255,255,255,.54))!important;
+    box-shadow:inset 0 1.5px 1px rgba(255,255,255,.96),inset 0 -1px rgba(84,148,181,.10),0 9px 24px rgba(54,115,151,.11)!important;
+    -webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);
+    transition:transform .24s ease,box-shadow .24s ease,background .24s ease;
+  }
+  .home-dashboard .feature-tile::before{
+    content:"";position:absolute;inset:0 0 auto;height:42%;pointer-events:none;
+    background:linear-gradient(180deg,rgba(255,255,255,.40),transparent);
+  }
+  .home-dashboard .feature-tile strong{color:#1e4b68}
+  .home-dashboard .feature-tile small{color:#5c7c91}
+  .home-dashboard .feature-tile:active{transform:scale(.975)}
+  .home-dashboard .feature-tile:hover{box-shadow:inset 0 1.5px #fff,0 13px 28px rgba(54,115,151,.16)!important}
+  .home-dashboard .tile-icon{
+    border:1px solid rgba(255,255,255,.98);
+    background:linear-gradient(145deg,#fff,rgba(218,239,250,.88));
+    color:#397da3;
+    box-shadow:inset 0 1px #fff,0 5px 12px rgba(66,128,164,.13);
+    filter:none;text-shadow:none;
+  }
+
+  /* Composer and input controls get a clearer optical rim and floating shadow. */
+  .dashboard-composer,.chat-screen .composer,.home-dashboard .dashboard-composer{
+    position:relative;
+    overflow:hidden;
+    border:1px solid rgba(255,255,255,.98)!important;
+    background:linear-gradient(120deg,rgba(255,255,255,.72),rgba(196,228,245,.43) 50%,rgba(255,255,255,.64))!important;
+    box-shadow:inset 0 1.5px 1px #fff,inset 0 -1px rgba(80,145,180,.12),0 13px 30px rgba(55,116,151,.16)!important;
+    -webkit-backdrop-filter:blur(32px) saturate(190%);backdrop-filter:blur(32px) saturate(190%);
+  }
+  .dashboard-composer::before,.chat-screen .composer::before{
+    content:"";position:absolute;inset:1px 1px auto;height:44%;border-radius:inherit;pointer-events:none;
+    background:linear-gradient(180deg,rgba(255,255,255,.48),transparent);
+  }
+  .dashboard-composer textarea,.chat-screen .composer textarea{color:#214d69}
+  .dashboard-composer textarea::placeholder,.chat-screen .composer textarea::placeholder{color:#7896a9}
+  .composer-spark{color:#4689ac;text-shadow:none}
+  .dashboard-composer .icon-button,.chat-screen .composer .icon-button{
+    border:1px solid rgba(255,255,255,.94);
+    background:linear-gradient(145deg,rgba(255,255,255,.94),rgba(204,232,247,.72));
+    color:#287ca7;box-shadow:inset 0 1px #fff,0 5px 13px rgba(59,121,157,.13);
+  }
+  .dashboard-composer .send-button,.chat-screen .composer .send-button{
+    border:1px solid rgba(255,255,255,.96);
+    background:linear-gradient(145deg,#fff,rgba(199,230,247,.88));
+    color:#397ca2;box-shadow:inset 0 1px #fff,0 5px 13px rgba(59,121,157,.13);
+  }
+  .online-pill{border:1px solid rgba(255,255,255,.88);background:rgba(222,247,235,.72);color:#357b66;box-shadow:0 4px 12px rgba(63,148,118,.08)}
+  .dashboard-footer{color:#67869a}
+  .dashboard-footer strong{color:#2e7599;text-shadow:none}
+
+  /* Floating glass dock: separated from the page, never a solid footer strip. */
+  .home-dashboard .bottom-navigation{
+    left:12px;right:12px;bottom:calc(8px + env(safe-area-inset-bottom));
+    padding:7px 8px;
+    border:1px solid rgba(255,255,255,.96)!important;
+    border-radius:27px!important;
+    background:linear-gradient(125deg,rgba(255,255,255,.76),rgba(202,230,246,.46) 52%,rgba(255,255,255,.70))!important;
+    box-shadow:inset 0 1.5px 1px #fff,inset 0 -1px rgba(81,146,181,.12),0 13px 32px rgba(49,108,145,.20)!important;
+    -webkit-backdrop-filter:blur(38px) saturate(205%);backdrop-filter:blur(38px) saturate(205%);
+  }
+  .home-dashboard .bottom-navigation button{
+    border:1px solid transparent;border-radius:21px;color:#64849a;
+    transition:transform .22s ease,background .22s ease,color .22s ease,box-shadow .22s ease;
+  }
+  .home-dashboard .bottom-navigation button.active,.home-dashboard .bottom-navigation button[aria-current="page"]{
+    color:#176e9e;border-color:rgba(255,255,255,.96);
+    background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(190,226,246,.74));
+    box-shadow:inset 0 1px #fff,0 5px 14px rgba(52,119,158,.15);
+  }
+  .home-dashboard .bottom-navigation button:active{transform:scale(.94)}
+
+  /* Side menu is a floating translucent glass sheet with a real backdrop. */
+  .history-drawer-backdrop{
+    background:rgba(60,105,132,.17)!important;
+    -webkit-backdrop-filter:blur(18px) saturate(145%)!important;
+    backdrop-filter:blur(18px) saturate(145%)!important;
+    animation:orionBackdropAppear .28s ease-out both;
+  }
+  .history-drawer{
+    position:relative;
+    width:min(380px,89vw);
+    height:calc(100% - 14px);
+    margin:7px 0 7px 7px;
+    padding:20px 14px calc(20px + env(safe-area-inset-bottom));
+    overflow:hidden;
+    border:1px solid rgba(255,255,255,.96)!important;
+    border-radius:30px!important;
+    background:
+      radial-gradient(ellipse at 0% 0%,rgba(255,255,255,.94),transparent 43%),
+      linear-gradient(145deg,rgba(244,251,255,.82),rgba(185,222,242,.58) 48%,rgba(237,248,252,.78))!important;
+    box-shadow:inset 0 1.5px 1px #fff,inset 0 -1px rgba(70,137,175,.13),14px 18px 46px rgba(46,102,139,.24)!important;
+    -webkit-backdrop-filter:blur(46px) saturate(205%)!important;
+    backdrop-filter:blur(46px) saturate(205%)!important;
+    color:#204b67;
+    animation:orionDrawerFloatIn .48s cubic-bezier(.16,1,.3,1) both;
+  }
+  .history-drawer::before{
+    content:"";position:absolute;inset:0 0 auto;height:36%;pointer-events:none;
+    background:linear-gradient(165deg,rgba(255,255,255,.66),rgba(255,255,255,.10) 54%,transparent);
+  }
+  .history-drawer>*{position:relative;z-index:1}
+  .history-drawer-head{color:#1c4967;border-bottom:1px solid rgba(81,142,175,.20)}
+  .history-drawer-head button,.drawer-brand-mark,.history-new-chat{
+    border:1px solid rgba(255,255,255,.96);
+    background:linear-gradient(145deg,rgba(255,255,255,.88),rgba(194,226,244,.66));
+    color:#2b7198;
+    box-shadow:inset 0 1px #fff,0 5px 14px rgba(61,122,158,.12);
+  }
+  .drawer-navigation{border-bottom-color:rgba(83,145,178,.20)}
+  .drawer-navigation button{border:1px solid transparent;border-radius:17px;color:#416b83;transition:transform .22s ease,background .22s ease}
+  .drawer-navigation button.active,.drawer-navigation button:focus-visible{
+    border-color:rgba(255,255,255,.96);
+    background:linear-gradient(120deg,rgba(255,255,255,.92),rgba(190,225,244,.72));
+    color:#176d9d;box-shadow:inset 0 1px #fff,0 5px 14px rgba(57,119,155,.12);
+  }
+  .drawer-navigation button:active{transform:scale(.975)}
+  .drawer-history-title{color:#214e6a}
+  .drawer-history-title span{color:#5b8299}
+  .history-search{
+    border:1px solid rgba(255,255,255,.94);
+    background:linear-gradient(145deg,rgba(255,255,255,.78),rgba(199,228,245,.56));
+    color:#426e87;box-shadow:inset 0 1px #fff;
+    -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);
+  }
+  .history-search input{color:#204d69}
+  .history-search input::placeholder{color:#829eaf}
+  .history-session.active,.history-session:active{
+    border-color:rgba(255,255,255,.92);
+    background:rgba(255,255,255,.48);
+    box-shadow:inset 0 1px rgba(255,255,255,.88);
+  }
+  .history-session-icon{background:rgba(255,255,255,.70);color:#397da3}
+  .history-session strong{color:#244e68}
+  .history-session small,.history-empty{color:#6c8a9e}
+  .history-pin{color:#4e86a5}
+  .history-delete{border:1px solid rgba(224,142,158,.46);background:rgba(255,231,236,.72);color:#a54e62}
+  .history-delete-all{border:1px solid rgba(226,144,160,.55);background:linear-gradient(135deg,rgba(255,236,240,.88),rgba(246,207,216,.66));color:#98465b}
+  .history-drawer-bottom{border-color:rgba(83,145,178,.20);color:#68879b}
+  .history-drawer-bottom strong{color:#2c7498;text-shadow:none}
+
+  /* Chat surface and messages share the same material system. */
+  .chat-screen{color:#234d68}
+  .message{
+    animation:orionMessageLift .42s cubic-bezier(.18,.82,.28,1) both;
+  }
+  .message-content{
+    position:relative;
+    isolation:isolate;
+    overflow:hidden;
+    border:1px solid rgba(255,255,255,.94);
+    color:#254f69;
+    background:linear-gradient(145deg,rgba(255,255,255,.72),rgba(204,231,246,.50) 55%,rgba(255,255,255,.64));
+    box-shadow:inset 0 1px rgba(255,255,255,.96),inset 0 -1px rgba(77,142,178,.10),0 9px 23px rgba(51,111,148,.13);
+    -webkit-backdrop-filter:blur(28px) saturate(185%);
+    backdrop-filter:blur(28px) saturate(185%);
+  }
+  .message-content::before{
+    content:"";position:absolute;z-index:-1;inset:0 0 auto;height:40%;pointer-events:none;
+    background:linear-gradient(180deg,rgba(255,255,255,.44),transparent);
+  }
+  .message-content::after{
+    content:"";position:absolute;z-index:2;inset:-20% auto -20% -75%;width:42%;
+    pointer-events:none;
+    background:linear-gradient(105deg,transparent,rgba(255,255,255,.62),transparent);
+    transform:skewX(-18deg);
+    animation:orionBubbleReflection 1.15s ease-out .08s both;
+  }
+  .assistant-card{
+    background:linear-gradient(145deg,rgba(255,255,255,.78),rgba(199,229,245,.56) 54%,rgba(255,255,255,.70));
+  }
+  .user-message .message-content{
+    color:#1e4c69;
+    background:linear-gradient(135deg,rgba(179,222,246,.82),rgba(232,246,253,.76));
+    border-radius:20px 20px 6px 20px;
+  }
+  .assistant-avatar{
+    color:#347da4;
+    border:1px solid rgba(255,255,255,.96);
+    background:linear-gradient(145deg,#fff,rgba(205,232,247,.82));
+    box-shadow:inset 0 1px #fff,0 5px 13px rgba(61,122,158,.13);
+  }
+  .assistant-message-heading{color:#397c9d}
+  .assistant-message-heading strong{color:#245b79}
+  .message-rendered-content{position:relative;z-index:1}
+  .message-content p,.message-content li{color:inherit}
+  .message-timestamp{color:#6b8b9f}
+  .thinking{
+    display:inline-flex;align-items:center;gap:7px;
+    padding:11px 15px;border:1px solid rgba(255,255,255,.94);border-radius:18px;
+    background:linear-gradient(145deg,rgba(255,255,255,.78),rgba(197,228,245,.58));
+    box-shadow:inset 0 1px #fff,0 6px 16px rgba(55,117,154,.12);
+    -webkit-backdrop-filter:blur(24px) saturate(185%);backdrop-filter:blur(24px) saturate(185%);
+  }
+  .thinking span{
+    background:#68a9cd;
+    box-shadow:0 0 0 3px rgba(104,169,205,.12);
+    animation:orionLiquidDot 1.15s ease-in-out infinite;
+  }
+  .thinking span:nth-child(2){animation-delay:.14s}
+  .thinking span:nth-child(3){animation-delay:.28s}
+  .thinking-pill,.agent-live-pill{
+    border:1px solid rgba(255,255,255,.92);
+    background:linear-gradient(145deg,rgba(255,255,255,.86),rgba(197,228,245,.62));
+    color:#397b9f;box-shadow:inset 0 1px #fff,0 3px 10px rgba(55,117,154,.10);
+  }
+  .streaming-cursor{
+    display:inline-block;width:7px;height:7px;border-radius:50%;
+    background:#55a8d2;box-shadow:0 0 0 4px rgba(85,168,210,.15);
+    animation:orionLiquidCursor 1.1s ease-in-out infinite;
+  }
+  .activity-feed,.source-results,.source-result-card,.composer-tools-panel,.orion-modal{
+    border:1px solid rgba(255,255,255,.92);
+    background:linear-gradient(145deg,rgba(255,255,255,.80),rgba(201,229,245,.62));
+    color:#244f69;
+    box-shadow:inset 0 1px #fff,0 8px 20px rgba(53,113,149,.12);
+    -webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%);
+  }
+  .source-results-heading,.source-result-card strong,.orion-modal-head h2,.orion-setting-row strong,.orion-help-item strong{color:#214d69}
+  .source-results small,.source-result-card span,.orion-setting-row p,.orion-help-item p,.orion-modal-note{color:#66869b}
+  .orion-setting-row,.orion-help-item{border-color:rgba(83,145,178,.18)}
+  .orion-modal-head>button{background:rgba(255,255,255,.76);color:#367da4}
+  .orion-feedback-link{background:linear-gradient(135deg,#d8effa,#fff);border:1px solid #fff;color:#28688e}
+  .message-content a{color:#1477aa}
+  .message-content code{color:#226b91;background:rgba(185,224,244,.42)}
+  .response-callout{border-left-color:#72b5c7;background:rgba(198,236,234,.56);color:#315f6b}
+  .response-divider{background:linear-gradient(90deg,transparent,rgba(92,155,187,.34),transparent)}
+  .error-message{
+    border:1px solid rgba(232,157,164,.66);
+    background:rgba(255,239,241,.84);
+    color:#994b57;
+    box-shadow:0 6px 16px rgba(170,83,98,.08);
+    -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);
+  }
+
+  @keyframes orionAmbientLight{0%{transform:translate3d(-1.5%,0,0) scale(1)}100%{transform:translate3d(1.5%,-1%,0) scale(1.055)}}
+  @keyframes orionHeroReflection{0%,18%{transform:translateX(-12%) skewX(-18deg);opacity:0}42%{opacity:.9}72%,100%{transform:translateX(190%) skewX(-18deg);opacity:0}}
+  @keyframes orionBackdropAppear{from{opacity:0}to{opacity:1}}
+  @keyframes orionDrawerFloatIn{0%{opacity:0;transform:translate3d(-26px,0,0) scale(.975)}72%{opacity:1;transform:translate3d(3px,0,0) scale(1.004)}100%{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+  @keyframes orionMessageLift{0%{opacity:0;transform:translate3d(0,14px,0) scale(.985);filter:blur(4px)}68%{opacity:1;transform:translate3d(0,-1px,0) scale(1.002);filter:blur(0)}100%{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}}
+  @keyframes orionBubbleReflection{0%{left:-75%;opacity:0}18%{opacity:.92}100%{left:140%;opacity:0}}
+  @keyframes orionLiquidDot{0%,80%,100%{transform:translateY(0);opacity:.46}40%{transform:translateY(-4px);opacity:1}}
+  @keyframes orionLiquidCursor{0%,100%{transform:scale(.84);opacity:.68}50%{transform:scale(1.14);opacity:1}}
+  @media(max-width:700px){
+    .home-dashboard .bottom-navigation{left:9px;right:9px;bottom:calc(7px + env(safe-area-inset-bottom));border-radius:25px}
+    .history-drawer{width:min(380px,91vw);height:calc(100% - 12px);margin:6px 0 6px 6px;border-radius:27px!important}
+    .message-content{max-width:min(720px,90%)}
+  }
+  @media(prefers-reduced-motion:reduce){
+    .orion-app::before,.orion-reference-hero::before,.history-drawer-backdrop,.history-drawer,
+    .message,.message-content::after,.thinking span,.streaming-cursor{animation:none!important}
+    .home-dashboard .feature-tile,.home-dashboard .bottom-navigation button,.drawer-navigation button{transition:none!important}
+  }
+
 `;
 export default Home; 
