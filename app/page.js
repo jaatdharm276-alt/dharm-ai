@@ -1468,7 +1468,7 @@ function Home() {
                   setInput(event.target.value)
                 }
                 onKeyDown={handleKeyDown}
-                placeholder={`Message ORION AI · ${activeTask.label}`}
+                placeholder="Message..."
                 rows={1}
                 disabled={loading}
               />
@@ -3665,6 +3665,92 @@ const styles = `
   @media(prefers-reduced-motion:reduce){
     .icon-button.listening,.icon-button.listening::after{animation:none!important}
   }
+
+  /* Mobile chat polish: compact header, single-line composer and reclaimed reading space. */
+  @media(max-width:700px){
+    .orion-topbar{
+      height:62px!important;
+      min-height:62px;
+      padding:0 8px!important;
+      gap:6px!important;
+      justify-content:flex-start;
+      overflow:hidden;
+    }
+    .orion-topbar .history-toggle{
+      width:34px;height:34px;flex:0 0 34px;
+    }
+    .orion-topbar .back-home-button{
+      width:30px;height:34px;flex:0 0 30px;
+    }
+    .orion-topbar .brand-button{
+      min-width:0;flex:0 1 auto;gap:5px;padding:3px;
+    }
+    .orion-topbar .brand-orbit{
+      width:34px;height:34px;flex:0 0 34px;font-size:21px;
+    }
+    .orion-topbar .brand-copy{min-width:0}
+    .orion-topbar .brand-text{
+      font-size:12px;letter-spacing:.045em;white-space:nowrap;
+    }
+    .orion-topbar .top-actions{
+      min-width:0;flex:1 1 auto;gap:5px;justify-content:flex-end;
+    }
+    .orion-topbar .mode-pill{display:none!important}
+    .orion-topbar .top-actions>a.new-chat-button{display:none!important}
+    .orion-topbar .top-actions>button.new-chat-button{
+      width:34px;height:34px;min-width:34px;padding:0;
+      display:grid;place-items:center;font-size:0;line-height:1;
+    }
+    .orion-topbar .top-actions>button.new-chat-button::before{
+      content:"＋";font-size:21px;font-weight:500;
+    }
+    .orion-topbar .top-button{width:34px;height:34px;flex:0 0 34px}
+    .chat-screen{
+      width:calc(100% - 12px)!important;
+      height:calc(100dvh - 62px)!important;
+      min-height:0;padding:7px 0 8px!important;
+    }
+    .messages-container{
+      min-height:0;padding:5px 3px 12px!important;
+      scroll-padding-bottom:12px;
+    }
+    .chat-composer{
+      display:flex;align-items:center!important;gap:6px;
+      width:100%;min-width:0;min-height:58px!important;
+      padding:6px!important;border-radius:21px;
+      flex-wrap:nowrap;
+    }
+    .chat-composer .composer-plus-button{
+      width:34px;height:34px;flex:0 0 34px;
+      display:grid;place-items:center;font-size:21px;
+    }
+    .chat-composer textarea{
+      flex:1 1 0!important;width:0;min-width:0;
+      min-height:38px!important;height:38px;max-height:96px;
+      padding:8px 2px!important;margin:0;
+      font-size:13px!important;line-height:1.35;
+      white-space:pre-wrap;overflow-wrap:anywhere;
+    }
+    .chat-composer .voice-language-select{
+      width:48px;min-width:48px;max-width:48px;
+      height:34px;flex:0 0 48px;padding:0 2px;
+      border-radius:12px;font-size:10px;
+    }
+    .chat-composer .icon-button,.chat-composer .send-button{
+      width:38px;height:38px;flex:0 0 38px;border-radius:13px;
+    }
+    .chat-composer .icon-button svg{width:18px;height:18px}
+  }
+  @media(max-width:380px){
+    .orion-topbar{gap:4px!important;padding:0 6px!important}
+    .orion-topbar .brand-text{font-size:11px}
+    .orion-topbar .top-actions{gap:3px}
+    .chat-composer{gap:4px;padding:5px!important}
+    .chat-composer .composer-plus-button{width:31px;height:34px;flex-basis:31px}
+    .chat-composer .voice-language-select{width:44px;min-width:44px;max-width:44px;flex-basis:44px}
+    .chat-composer .icon-button,.chat-composer .send-button{width:35px;height:35px;flex-basis:35px}
+  }
+
 
 `;
 export default Home; 
