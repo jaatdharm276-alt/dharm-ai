@@ -3739,10 +3739,12 @@ const styles = `
       max-height:none!important;
       overflow-y:auto!important;
       overscroll-behavior:contain;
-      padding:4px 3px 10px!important;
+      /* Reserve a real scroll tail so the final lines can clear the fixed-height composer
+         on mobile browsers with dynamic address-bar and safe-area viewport changes. */
+      padding:4px 3px calc(104px + env(safe-area-inset-bottom))!important;
       margin:0!important;
       border:0!important;
-      scroll-padding-bottom:12px;
+      scroll-padding-bottom:calc(104px + env(safe-area-inset-bottom));
     }
     .chat-composer{
       position:relative!important;
