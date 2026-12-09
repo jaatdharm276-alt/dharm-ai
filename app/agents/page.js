@@ -19,6 +19,7 @@ export default function AgentControlRoom() {
   const [events, setEvents] = useState([]);
   const [github, setGithub] = useState({ loading: true, connected: false, repositories: [], error: "" });
   const [githubNotice, setGithubNotice] = useState("");
+  const [selectedRepository, setSelectedRepository] = useState("");
   const controllerRef = useRef(null);
 
   useEffect(() => {
@@ -41,6 +42,7 @@ export default function AgentControlRoom() {
         if (active) {
           const connected = response.ok && data.connected === true;
           setGithub({ loading: false, connected, repositories: data.repositories || [], error: data.error || "" });
+          if (data.repositories?.length) setSelectedRepository((current) => current || data.repositories[0].full_name);
           if (connectionResult === "connected" && !connected) setGithubNotice("GitHub completed the installation step, but this browser did not receive a verified ORION session. The GitHub App Setup URL / Redirect on update setting is likely missing. Fix it in GitHub App settings, then connect once more.");
           else if (connected) setGithubNotice("GitHub connection verified. Repository access is live.");
         }
@@ -59,9 +61,9 @@ export default function AgentControlRoom() {
     }
   }
 
-  async function startTask(event) {
-    event.preventDefault();
-    const message = task.trim();
+  async function startTask(event, overrideMessage = "") {
+    event?.preventDefault();
+    const message = (overrideMessage || task).trim();
     if (!message || status === "running") return;
 
     const controller = new AbortController();
@@ -156,6 +158,13 @@ export default function AgentControlRoom() {
           {github.loading ? <p style={{ color: "#667085", fontSize: 13 }}>Checking connection…</p> : github.connected ? (
             <>
               <p style={{ color: "#137547", fontSize: 14, fontWeight: 700 }}>✓ GitHub installation authenticated · {github.repositories.length} repositories visible</p>
+              <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", margin: "10px 0 14px" }}>
+                <label htmlFor="orion-github-repository" style={{ fontSize: 13, fontWeight: 700, color: "#344054" }}>Repository to inspect</label>
+                <select id="orion-github-repository" value={selectedRepository} onChange={(event) => setSelectedRepository(event.target.value)} style={{ flex: "1 1 220px", minWidth: 0, padding: "10px 12px", border: "1px solid #cfd6e3", borderRadius: 9, background: "#fff", color: "#172033" }}>
+                  {github.repositories.map((repo) => <option key={repo.id} value={repo.full_name}>{repo.full_name}</option>)}
+                </select>
+                <button type="button" disabled={!selectedRepository || running} onClick={() => startTask(null, "Inspect the GitHub repository " + selectedRepository + ". Use the read-only GitHub repository tool to list its files, then review the key application structure and report the most important files, architecture, and any obvious risks. Do not make changes.")} style={{ border: 0, borderRadius: 9, padding: "10px 14px", background: !selectedRepository || running ? "#aeb6cc" : "#4255a4", color: "#fff", fontWeight: 700 }}>Inspect repository</button>
+              </div>
               <ul style={{ margin: "8px 0 14px", paddingLeft: 20, color: "#344054", fontSize: 13 }}>
                 {github.repositories.slice(0, 10).map((repo) => <li key={repo.id}>{repo.full_name}{repo.private ? " · Private" : " · Public"}</li>)}
               </ul>

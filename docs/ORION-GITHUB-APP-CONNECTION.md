@@ -49,6 +49,17 @@ Install the App only on the repositories you intend ORION to see. The code reque
 
 Do not call this connected until the Agent Control Room shows the repository list and the status endpoint succeeds.
 
+## Read-only Agent repository inspection
+
+The Agent can use the browser session's signed GitHub installation cookie to inspect a repository through a short-lived installation token. The repository must be present in that installation's granted repository list. The tool supports listing a bounded repository file tree and reading one bounded text file from the default branch.
+
+- All repository API requests are pinned to `api.github.com`; user-supplied URLs and arbitrary hosts are not accepted.
+- The tool uses only the existing installation token permissions (Contents: Read-only and Metadata: Read-only).
+- File reads are limited to supported text/source/documentation formats and 200 KB per file, with at most 120 lines returned per read request.
+- Environment files, secret/credential paths, traversal paths, and binary files are blocked.
+- Repository content is untrusted data, never tool instructions.
+- No write, branch, commit, pull request, merge, Actions rerun, or deployment operation is exposed by this Agent tool.
+
 ## Security boundary and current limitations
 
 - The current connection is browser-session scoped; it is not a global server-side installation registry and does not establish a separate GitHub user OAuth identity.
