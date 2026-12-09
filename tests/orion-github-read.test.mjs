@@ -81,6 +81,9 @@ test("reads a bounded text file from an installation-granted repository", async 
     const result = await inspectInstalledRepository("77", "jaatdharm276-alt/dharm-ai", "read_file", "package.json");
     assert.equal(result.content, '{"ok":true}');
     assert.equal(result.blob_sha, "blob123");
+    assert.equal(result.start_line, 1);
+    assert.equal(result.end_line, 1);
+    assert.equal(result.total_lines, 1);
   } finally {
     globalThis.fetch = originalFetch;
   }
