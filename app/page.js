@@ -1515,23 +1515,6 @@ function Home() {
                 ↑
               </button>
             </form>
-            {hasMessages && (
-              <div className="chat-search-actions">
-                <button
-                  type="button"
-                  className="chat-search-button"
-                  onClick={() => setSearchOpen((value) => !value)}
-                  aria-expanded={searchOpen}
-                  aria-controls="orion-chat-search"
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <circle cx="11" cy="11" r="6.5" />
-                    <path d="m16 16 5 5" />
-                  </svg>
-                  <span>{searchOpen ? "Close search" : "Search chat"}</span>
-                </button>
-              </div>
-            )}
             <p className="composer-credit">
               Powered by Dharm AI · Created by Dharmraj jat
             </p>
@@ -3740,6 +3723,11 @@ const styles = `
       width:38px;height:38px;flex:0 0 38px;border-radius:13px;
     }
     .chat-composer .icon-button svg{width:18px;height:18px}
+  }
+  /* Place the message composer in the former search-action area on mobile. */
+  @media(max-width:700px){
+    .chat-composer{margin-top:42px!important}
+    .composer-credit{margin:8px 0 0!important;padding-bottom:4px}
   }
   @media(max-width:380px){
     .orion-topbar{gap:4px!important;padding:0 6px!important}
