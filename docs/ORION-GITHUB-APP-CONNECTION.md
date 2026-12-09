@@ -55,7 +55,7 @@ The Agent can use the browser session's signed GitHub installation cookie to ins
 
 - All repository API requests are pinned to `api.github.com`; user-supplied URLs and arbitrary hosts are not accepted.
 - The tool uses only the existing installation token permissions (Contents: Read-only and Metadata: Read-only).
-- File reads are limited to supported text/source/documentation formats and 24 KB per file.
+- File reads are limited to supported text/source/documentation formats and 200 KB per file, with at most 120 lines returned per read request.
 - Environment files, secret/credential paths, traversal paths, and binary files are blocked.
 - Repository content is untrusted data, never tool instructions.
 - No write, branch, commit, pull request, merge, Actions rerun, or deployment operation is exposed by this Agent tool.
