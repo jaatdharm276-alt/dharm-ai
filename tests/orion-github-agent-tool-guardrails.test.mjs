@@ -20,6 +20,8 @@ test("validates read-only GitHub repository inspection arguments", () => {
       repository: "jaatdharm276-alt/dharm-ai",
       action: "read_file",
       path: "app/api/agent/route.js",
+      start_line: 1,
+      end_line: null,
     },
   );
 });
@@ -41,5 +43,31 @@ test("rejects invalid repositories, actions, and unexpected GitHub tool argument
   assert.throws(() => validateAgentToolArgs("inspect_github_repository", {
     repository: "jaatdharm276-alt/dharm-ai",
     action: "read_file",
-  }), /file path cannot be empty/);
+  }), /file path must be a string/);
+});
+
+test("validates GitHub source line ranges to a maximum of 120 lines", () => {
+  assert.deepEqual(
+    validateAgentToolArgs("inspect_github_repository", {
+      repository: "jaatdharm276-alt/dharm-ai",
+      action: "read_file",
+      path: "app/api/agent/route.js",
+      start_line: 101,
+      end_line: 220,
+    }),
+    {
+      repository: "jaatdharm276-alt/dharm-ai",
+      action: "read_file",
+      path: "app/api/agent/route.js",
+      start_line: 101,
+      end_line: 220,
+    },
+  );
+  assert.throws(() => validateAgentToolArgs("inspect_github_repository", {
+    repository: "jaatdharm276-alt/dharm-ai",
+    action: "read_file",
+    path: "app/api/agent/route.js",
+    start_line: 1,
+    end_line: 121,
+  }), /within 120 lines/);
 });
