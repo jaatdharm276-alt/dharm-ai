@@ -119,4 +119,10 @@ test("rejects environment files and traversal paths before network access", asyn
     inspectInstalledRepository("77", "jaatdharm276-alt/dharm-ai", "read_file", "../package.json"),
     /safe repository file path/,
   );
+  for (const path of ["config/secrets.json", "docs/api-credentials.json", "certs/private_key.txt"]) {
+    await assert.rejects(
+      inspectInstalledRepository("77", "jaatdharm276-alt/dharm-ai", "read_file", path),
+      /Secret, credential, and private-key files/,
+    );
+  }
 });
