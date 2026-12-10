@@ -1,3 +1,5 @@
+      - "lib/orion-cloud-browser-provider.mjs"
+      - "tests/orion-cloud-browser-provider.test.mjs"
 name: ORION Workspace Security CI
 on:
   push:
