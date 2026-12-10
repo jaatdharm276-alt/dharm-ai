@@ -17,7 +17,8 @@ test("browser URL policy blocks local, private, credential and unusual-port targ
     "file:///etc/passwd", "http://localhost", "http://127.0.0.1",
     "http://10.0.0.8", "http://169.254.169.254/latest/meta-data",
     "http://192.168.1.2", "http://[::1]", "http://user:pass@example.com",
-    "https://example.com:8443", "http://service.internal",
+    "https://example.com:8443", "http://service.internal", "http://api.localhost.",
+    "http://192.88.99.1", "http://[ff02::1]", "http://[2001:db8::1]",
   ]) assert.equal(validateBrowserUrl(url).allowed, false, url);
 });
 
@@ -42,6 +43,9 @@ test("workspace paths reject traversal, absolute paths and hidden files", () => 
   }
   assert.equal(validateWorkspacePath("reports/summary.md").allowed, true);
   assert.equal(validateWorkspacePath("reports/credentials.txt").allowed, false);
+  for (const path of ["reports/name:stream.txt", "reports/trailing. ", "reports/control\\u0000.txt", "reports/" + "a".repeat(121) + ".txt"]) {
+    assert.equal(validateWorkspacePath(path).allowed, false, path);
+  }
 });
 
 test("workspace file policy enforces allowlisted MIME, matching extension and size", () => {
@@ -49,6 +53,9 @@ test("workspace file policy enforces allowlisted MIME, matching extension and si
   assert.equal(validateWorkspaceFile({ path: "notes.txt", mimeType: "application/octet-stream", sizeBytes: 100 }).allowed, false);
   assert.equal(validateWorkspaceFile({ path: "notes.txt", mimeType: "text/plain", sizeBytes: 11, maxBytes: 10 }).allowed, false);
   assert.equal(validateWorkspaceFile({ path: "payload.exe", mimeType: "application/octet-stream", sizeBytes: 10 }).allowed, false);
+  assert.equal(validateWorkspaceFile({ path: "notes.txt", mimeType: " TEXT/PLAIN ", sizeBytes: 10 }).allowed, true);
+  assert.equal(validateWorkspaceFile({ path: "notes.txt", mimeType: "text/plain", sizeBytes: 10, maxBytes: Infinity }).allowed, false);
+  assert.equal(validateWorkspaceFile({ path: "notes.txt", mimeType: "text/plain", sizeBytes: 10, maxBytes: 11 * 1024 * 1024 }).allowed, false);
 });
 
 test("workspace access is isolated by user and workspace and permission level", () => {
