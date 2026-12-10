@@ -27,6 +27,10 @@ import java.util.Locale;
 public final class BrowserActivity extends Activity {
     private WebView browser;
     private TextView addressView;
+    private String pendingAction;
+    private String pendingSelector;
+    private String pendingText;
+    private boolean commandExecutionPending;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -93,6 +97,12 @@ public final class BrowserActivity extends Activity {
             @Override public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 addressView.setText(url);
             }
+            @Override public void onPageFinished(WebView view, String url) {
+                if (commandExecutionPending) {
+                    commandExecutionPending = false;
+                    confirmPreparedAction();
+                }
+            }
             @Override public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
                 handler.cancel();
             }
@@ -121,8 +131,60 @@ public final class BrowserActivity extends Activity {
         String target = data == null ? null : data.getQueryParameter("url");
         if (target == null || target.trim().isEmpty()) target = "https://example.com";
         Uri uri = Uri.parse(target);
-        if (allowed(uri)) browser.loadUrl(uri.toString());
-        else toast("Only public HTTP/HTTPS websites are allowed.");
+        if (!allowed(uri)) { toast("Only public HTTP/HTTPS websites are allowed."); return; }
+
+        pendingAction = data == null ? null : data.getQueryParameter("action");
+        pendingSelector = data == null ? null : data.getQueryParameter("selector");
+        pendingText = data == null ? null : data.getQueryParameter("text");
+        if (pendingAction == null || pendingAction.isEmpty()) {
+            browser.loadUrl(uri.toString());
+            return;
+        }
+        if (!("open".equals(pendingAction) || "click".equals(pendingAction)
+            || "type".equals(pendingAction) || "read".equals(pendingAction))) {
+            toast("Unsupported AI browser command.");
+            pendingAction = null;
+            return;
+        }
+        if (("click".equals(pendingAction) || "type".equals(pendingAction))
+            && (pendingSelector == null || pendingSelector.trim().isEmpty() || pendingSelector.length() > 300)) {
+            toast("AI browser command has an invalid selector.");
+            pendingAction = null;
+            return;
+        }
+        if ("type".equals(pendingAction) && (pendingText == null || pendingText.length() > 1000)) {
+            toast("AI browser text is invalid or too long.");
+            pendingAction = null;
+            return;
+        }
+        new AlertDialog.Builder(this)
+            .setTitle("ORION AI wants to open a website")
+            .setMessage("Open " + uri.getHost() + " in the on-device browser? No page action will run without another confirmation.")
+            .setNegativeButton("Cancel", (dialog, which) -> { pendingAction = null; })
+            .setPositiveButton("Open", (dialog, which) -> {
+                commandExecutionPending = !"open".equals(pendingAction);
+                browser.loadUrl(uri.toString());
+                if ("open".equals(pendingAction)) pendingAction = null;
+            })
+            .show();
+    }
+
+    private void confirmPreparedAction() {
+        final String action = pendingAction;
+        if (action == null || "open".equals(action)) { pendingAction = null; return; }
+        new AlertDialog.Builder(this)
+            .setTitle("Approve ORION AI browser action?")
+            .setMessage("AI prepared a " + action + " action for the current page. Review it before allowing.")
+            .setNegativeButton("Cancel", (dialog, which) -> { pendingAction = null; pendingSelector = null; pendingText = null; })
+            .setPositiveButton("Allow once", (dialog, which) -> {
+                if ("click".equals(action)) click(pendingSelector);
+                else if ("type".equals(action)) type(pendingSelector, pendingText);
+                else if ("read".equals(action)) readPage();
+                pendingAction = null;
+                pendingSelector = null;
+                pendingText = null;
+            })
+            .show();
     }
 
     private boolean allowed(Uri uri) {
