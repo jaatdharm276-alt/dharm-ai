@@ -7,14 +7,19 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request) {
-  const url = new URL(request.url);
-  const safeRedirect = new URL("/?login=failed", url.origin);
+  let safeRedirect;
+  try {
+    const configuredOrigin = new URL(process.env.ORION_GITHUB_OAUTH_REDIRECT_URI).origin;
+    safeRedirect = new URL("/?login=failed", configuredOrigin);
+  } catch {
+    return NextResponse.json({ authenticated: false, error: "OAuth callback is not configured." }, { status: 503 });
+  }
   try {
     const code = url.searchParams.get("code");
     const state = url.searchParams.get("state");
     if (!code || code.length > 2048 || !verifyGitHubLoginState(request, state)) {
       const response = NextResponse.redirect(safeRedirect);
-      response.headers.append("Set-Cookie", "orion_login_state=; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=0" + (url.protocol === "https:" ? "; Secure" : ""));
+      response.headers.append("Set-Cookie", "orion_login_state=; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=0" + (safeRedirect.protocol === "https:" ? "; Secure" : ""));
       return response;
     }
 
@@ -30,7 +35,7 @@ export async function GET(request) {
 
     const session = createAuthSessionCookie(request);
     await store.createAuthSession({ userId: principal.userId, tokenHash: session.tokenHash, expiresAt: session.expiresAt });
-    const response = NextResponse.redirect(new URL("/?login=success", url.origin));
+    const response = NextResponse.redirect(new URL("/?login=success", safeRedirect.origin));
     response.headers.append("Set-Cookie", session.cookie);
     response.headers.append("Set-Cookie", "orion_login_state=; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=0" + (url.protocol === "https:" ? "; Secure" : ""));
     response.headers.set("Cache-Control", "no-store");
