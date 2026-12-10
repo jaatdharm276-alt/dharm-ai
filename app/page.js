@@ -7,6 +7,7 @@ import { escapeHtml } from "../lib/orion-html.mjs";
 import { formatChatTranscript } from "../lib/orion-export.mjs";
 import { mergeRecognizedSegments } from "../lib/orion-voice.mjs";
 import { shouldUseAgentMode, shouldEscalateAfterChat } from "../lib/orion-routing.mjs";
+import { finalizeIfCurrentRequest } from "../lib/orion-request-lifecycle.mjs";
 
 import {
   useCallback,
@@ -904,8 +905,12 @@ function Home() {
           )
         );
       } finally {
-        abortRef.current = null;
-        setLoading(false);
+        // A stopped request can finish after a newer request has started.
+        // Only the request that still owns abortRef may clear the active state.
+        finalizeIfCurrentRequest(abortRef.current, controller, () => {
+          abortRef.current = null;
+          setLoading(false);
+        });
 
         setTimeout(() => {
           scrollToBottom(false);
