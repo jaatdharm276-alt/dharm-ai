@@ -543,7 +543,7 @@ async function executeTool(name, rawArgs, context) {
   if (name === "analyze_text") return analyzeText(args.text);
   if (name === "inspect_github_repository") {
     if (!context.installationId) return { error: "GitHub is not connected in this browser session. Connect GitHub in Agent Control Room first." };
-    return inspectInstalledRepository(context.installationId, args.repository, args.action, args.path || "", args.start_line || 1, args.end_line ?? null);
+    return inspectInstalledRepository(context.installationId, args.repository, args.action, args.path || "", args.start_line || 1, args.end_line ?? null, context.signal);
   }
   if (name === "search_web") {
     if (context.searchResults) {
