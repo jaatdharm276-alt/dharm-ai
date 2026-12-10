@@ -12,6 +12,8 @@ on:
       - "lib/orion-cloud-browser-provider.mjs"
       - "tests/orion-cloud-browser-provider.test.mjs"
       - "lib/orion-spend-authorization.mjs"
+      - "lib/orion-owner-control.mjs"
+      - "tests/orion-owner-control.test.mjs"
       - "tests/orion-spend-authorization.test.mjs"
       - "tests/orion-agent-guardrails.test.mjs"
       - "scripts/smoke-orion-workspace.mjs"
