@@ -1,0 +1,180 @@
+package ai.dharm.orion;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.graphics.Bitmap;
+import android.net.Uri;
+import android.net.http.SslError;
+import android.os.Bundle;
+import android.view.ViewGroup;
+import android.webkit.SslErrorHandler;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+import org.json.JSONObject;
+import java.net.InetAddress;
+import java.util.Locale;
+
+public final class BrowserActivity extends Activity {
+    private WebView browser;
+    private TextView addressView;
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().setStatusBarColor(0xFFFFFFFF);
+        getWindow().setNavigationBarColor(0xFFFFFFFF);
+        getWindow().getDecorView().setSystemUiVisibility(0x00002000 | 0x00000010);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(0xFFFFFFFF);
+        LinearLayout toolbar = new LinearLayout(this);
+        toolbar.setOrientation(LinearLayout.VERTICAL);
+        toolbar.setPadding(6, 4, 6, 4);
+        toolbar.setBackgroundColor(0xFFF4F6FA);
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        addButton(actions, "←", v -> { if (browser.canGoBack()) browser.goBack(); else finish(); });
+        addButton(actions, "ORION", v -> finish());
+        addButton(actions, "Click", v -> askClick());
+        addButton(actions, "Type", v -> askType());
+        addButton(actions, "Read", v -> readPage());
+        addButton(actions, "↻", v -> browser.reload());
+        addressView = new TextView(this);
+        addressView.setTextColor(0xFF475569);
+        addressView.setTextSize(11);
+        addressView.setSingleLine(true);
+        addressView.setPadding(8, 2, 8, 5);
+        toolbar.addView(actions);
+        toolbar.addView(addressView);
+        browser = new WebView(this);
+        WebSettings settings = browser.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        settings.setSupportMultipleWindows(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setSafeBrowsingEnabled(true);
+        browser.setWebChromeClient(new WebChromeClient());
+        browser.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return !allowed(request.getUrl());
+            }
+            @Override public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                addressView.setText(url);
+            }
+            @Override public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
+                handler.cancel();
+            }
+        });
+        root.addView(toolbar, new LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(browser, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(root);
+        openFromIntent(getIntent());
+    }
+
+    private void addButton(LinearLayout row, String label, android.view.View.OnClickListener listener) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setTextSize(10);
+        button.setAllCaps(false);
+        button.setPadding(2, 0, 2, 0);
+        row.addView(button, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        button.setOnClickListener(listener);
+    }
+
+    private void openFromIntent(android.content.Intent intent) {
+        Uri data = intent == null ? null : intent.getData();
+        String target = data == null ? null : data.getQueryParameter("url");
+        if (target == null || target.trim().isEmpty()) target = "https://example.com";
+        Uri uri = Uri.parse(target);
+        if (allowed(uri)) browser.loadUrl(uri.toString());
+        else toast("Only public HTTP/HTTPS websites are allowed.");
+    }
+
+    private boolean allowed(Uri uri) {
+        String scheme = uri.getScheme();
+        if (!"https".equalsIgnoreCase(scheme) && !"http".equalsIgnoreCase(scheme)) return false;
+        String host = uri.getHost();
+        if (host == null) return false;
+        String h = host.toLowerCase(Locale.ROOT);
+        if (h.equals("localhost") || h.endsWith(".localhost") || h.equals("metadata.google.internal")) return false;
+        if (h.matches("\\d{1,3}(\\.\\d{1,3}){3}")) {
+            try {
+                byte[] b = InetAddress.getByName(h).getAddress();
+                int a=b[0]&255, c=b[1]&255;
+                if (a==0 || a==10 || a==127 || a>=224 || (a==169&&c==254) || (a==172&&c>=16&&c<=31) || (a==192&&c==168)) return false;
+            } catch (Exception e) { return false; }
+        }
+        return true;
+    }
+
+    private void askClick() {
+        EditText selector = new EditText(this);
+        selector.setHint("CSS selector, e.g. button[type=submit]");
+        new AlertDialog.Builder(this).setTitle("Click page element").setView(selector)
+            .setNegativeButton("Cancel", null).setPositiveButton("Click", (d,w) -> click(selector.getText().toString())).show();
+    }
+
+    private void askType() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        EditText selector = new EditText(this);
+        selector.setHint("CSS selector (password inputs blocked)");
+        EditText value = new EditText(this);
+        value.setHint("Text to type");
+        box.addView(selector);
+        box.addView(value);
+        new AlertDialog.Builder(this).setTitle("Type into page").setView(box)
+            .setNegativeButton("Cancel", null).setPositiveButton("Type", (d,w) -> type(selector.getText().toString(), value.getText().toString())).show();
+    }
+
+    private void click(String selector) {
+        if (selector == null || selector.length() == 0 || selector.length() > 300) { toast("Invalid selector."); return; }
+        String js = "(function(){try{var e=document.querySelector(" + JSONObject.quote(selector) + ");if(!e)return 'not-found';if(e.disabled)return 'disabled';e.click();return 'clicked';}catch(x){return 'invalid-selector';}})()";
+        browser.evaluateJavascript(js, result -> toast("Click: " + result));
+    }
+
+    private void type(String selector, String value) {
+        if (selector == null || selector.length() == 0 || selector.length() > 300 || value == null || value.length() > 5000) { toast("Input too long or invalid."); return; }
+        String js = "(function(){try{var e=document.querySelector(" + JSONObject.quote(selector) + ");if(!e)return 'not-found';if(e.disabled||e.readOnly||e.type==='password')return 'blocked';if(!(e instanceof HTMLInputElement||e instanceof HTMLTextAreaElement||e.isContentEditable))return 'not-editable';e.focus();if(e.isContentEditable)e.textContent=" + JSONObject.quote(value) + ";else{var p=e instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(p,'value').set.call(e," + JSONObject.quote(value) + ");}e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return 'typed';}catch(x){return 'error';}})()";
+        browser.evaluateJavascript(js, result -> toast("Type: " + result));
+    }
+
+    private void readPage() {
+        browser.evaluateJavascript("(function(){return document.body?document.body.innerText.slice(0,10000):''})()", result -> {
+            String text = result == null ? "" : result;
+            try { text = new org.json.JSONTokener(text).nextValue().toString(); } catch (Exception ignored) {}
+            EditText content = new EditText(this);
+            content.setText(text);
+            content.setTextIsSelectable(true);
+            new AlertDialog.Builder(this).setTitle("Page text · first 10,000 characters").setView(content).setPositiveButton("Close", null).show();
+        });
+    }
+
+    private void toast(String message) { Toast.makeText(this, message, Toast.LENGTH_SHORT).show(); }
+
+    @Override protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        openFromIntent(intent);
+    }
+
+    @Override public void onBackPressed() {
+        if (browser != null && browser.canGoBack()) browser.goBack();
+        else super.onBackPressed();
+    }
+
+    @Override protected void onDestroy() {
+        if (browser != null) { browser.stopLoading(); browser.destroy(); browser = null; }
+        super.onDestroy();
+    }
+}
