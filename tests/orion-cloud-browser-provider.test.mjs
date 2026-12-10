@@ -19,7 +19,7 @@ test("Cloudflare Browser Run URL policy accepts only public HTTPS hostnames", ()
     "http://example.com", "https://127.0.0.1", "https://2130706433",
     "https://[::1]", "https://metadata.google.internal", "https://private.example",
     "https://service.test", "https://hidden.onion", "https://user:pass@example.com",
-    "https://example.com:8443", "https://localhost.", "https://127.0.0.1.",
+    "https://example.com:8443", "https://localhost.", "https://localhost..", "https://127.0.0.1.", "https://127.0.0.1..",
     "https://metadata.google.internal.", "https://service.internal.",
     "https://foo.home.arpa", "https://intranet",
     "https://[::ffff:127.0.0.1]",
