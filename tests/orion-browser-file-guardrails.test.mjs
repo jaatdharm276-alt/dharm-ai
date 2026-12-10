@@ -43,7 +43,7 @@ test("workspace paths reject traversal, absolute paths and hidden files", () => 
   }
   assert.equal(validateWorkspacePath("reports/summary.md").allowed, true);
   assert.equal(validateWorkspacePath("reports/credentials.txt").allowed, false);
-  for (const path of ["reports/name:stream.txt", "reports/trailing. ", "reports/control\\u0000.txt", "reports/" + "a".repeat(121) + ".txt"]) {
+  for (const path of ["reports/name:stream.txt", "reports/trailing. ", "reports/control" + String.fromCharCode(0) + ".txt", "reports/" + "a".repeat(121) + ".txt"]) {
     assert.equal(validateWorkspacePath(path).allowed, false, path);
   }
 });
