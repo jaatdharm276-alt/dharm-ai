@@ -3,14 +3,25 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
 
-const connectionString = process.env.DATABASE_URL?.trim();
-if (!connectionString) throw new Error("DATABASE_URL is required to run ORION migrations.");
-if (process.env.NODE_ENV === "production" && process.env.DATABASE_SSL !== "require") {
-  throw new Error("Production migrations require DATABASE_SSL=require.");
+// Keep the privileged migration credential separate from the least-privilege
+// application credential. DATABASE_URL is the explicit fallback for local
+// disposable environments; production should set ORION_MIGRATION_DATABASE_URL.
+const connectionString = (
+  process.env.ORION_MIGRATION_DATABASE_URL || process.env.DATABASE_URL
+)?.trim();
+if (!connectionString) {
+  throw new Error("ORION_MIGRATION_DATABASE_URL (or DATABASE_URL for local CI) is required.");
+}
+const sslMode = (process.env.ORION_MIGRATION_DATABASE_SSL || process.env.DATABASE_SSL || "").trim().toLowerCase();
+if (process.env.NODE_ENV === "production" && sslMode !== "require") {
+  throw new Error("Production migrations require ORION_MIGRATION_DATABASE_SSL=require.");
+}
+if (sslMode && sslMode !== "require" && sslMode !== "disable") {
+  throw new Error("Migration SSL mode must be either require or disable.");
 }
 const pool = new Pool({
   connectionString,
-  ssl: process.env.DATABASE_SSL === "require" ? { rejectUnauthorized: true } : false,
+  ssl: sslMode === "require" ? { rejectUnauthorized: true } : false,
   max: 1,
   connectionTimeoutMillis: 5000,
   query_timeout: 15000,
@@ -29,7 +40,7 @@ try {
     applied_at timestamptz NOT NULL DEFAULT now()
   )`);
   const files = (await readdir(migrationsDir))
-    .filter(name => /^\d{3}_[a-z0-9_-]+\.sql$/i.test(name))
+    .filter(name => /^\\d{3}_[a-z0-9_-]+\\.sql$/i.test(name))
     .sort();
   if (!files.length) throw new Error("No ORION SQL migrations were found.");
   for (const name of files) {
@@ -44,11 +55,11 @@ try {
       "INSERT INTO orion_schema_migrations (migration_name) VALUES ($1)",
       [name],
     );
-    process.stdout.write("Applied " + name + "\n");
+    process.stdout.write("Applied " + name + "\\n");
   }
 } catch (error) {
   try { await client.query("ROLLBACK"); } catch {}
-  process.stderr.write("ORION migration failed: " + String(error?.message || "unknown error") + "\n");
+  process.stderr.write("ORION migration failed: " + String(error?.message || "unknown error") + "\\n");
   process.exitCode = 1;
 } finally {
   if (locked) {
