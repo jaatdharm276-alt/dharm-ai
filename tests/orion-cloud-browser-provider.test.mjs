@@ -74,7 +74,7 @@ test("Cloudflare Browser Run rejects a final URL outside the approved hostname",
     authorize: async () => ({ allowed: true, approvalId: "approval-1" }),
     fetchImpl: async (url, options) => {
       if (url.endsWith("/devtools/browser?targets=true")) return new Response(JSON.stringify({ success: true, sessionId: "12345678-1234-1234-1234-123456789abc" }), { status: 200 });
-      if (url.includes("/script/")) return new Response(JSON.stringify({ success: true, result: { url: "https://evil.example/" } }), { status: 200 });
+      if (url.includes("/script/")) return new Response(JSON.stringify({ success: true, result: { url: "https://evil.com/" } }), { status: 200 });
       if (options.method === "DELETE") { closed = true; return new Response(null, { status: 200 }); }
       throw new Error("Unexpected request");
     },
