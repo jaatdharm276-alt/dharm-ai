@@ -31,6 +31,7 @@ public final class BrowserActivity extends Activity {
     private String pendingSelector;
     private String pendingText;
     private String pendingOrigin;
+    private String pendingPageUrl;
     private boolean commandExecutionPending;
 
     @Override public void onCreate(Bundle state) {
@@ -179,7 +180,8 @@ public final class BrowserActivity extends Activity {
     private void confirmPreparedAction() {
         final String action = pendingAction;
         if (action == null || "open".equals(action)) { clearPendingCommand(); return; }
-        StringBuilder details = new StringBuilder("Website: ").append(browser.getUrl())
+        pendingPageUrl = browser.getUrl();
+        StringBuilder details = new StringBuilder("Website: ").append(pendingPageUrl)
             .append("\\nAction: ").append(action);
         if (pendingSelector != null) details.append("\\nCSS selector: ").append(pendingSelector);
         if ("type".equals(action)) details.append("\\nExact text to enter: ").append(pendingText == null ? "" : pendingText);
@@ -188,9 +190,9 @@ public final class BrowserActivity extends Activity {
             .setMessage(details.toString())
             .setNegativeButton("Cancel", (dialog, which) -> clearPendingCommand())
             .setPositiveButton("Allow once", (dialog, which) -> {
-                if (!sameOrigin(pendingOrigin, browser.getUrl())) {
+                if (!sameOrigin(pendingOrigin, browser.getUrl()) || !samePage(pendingPageUrl, browser.getUrl())) {
                     clearPendingCommand();
-                    toast("Action blocked: the website changed after approval was requested.");
+                    toast("Action blocked: the page navigated after approval was requested.");
                     return;
                 }
                 if ("click".equals(action)) click(pendingSelector);
@@ -214,11 +216,16 @@ public final class BrowserActivity extends Activity {
         return expected != null && !expected.isEmpty() && expected.equals(originOf(actual));
     }
 
+    private boolean samePage(String expected, String actual) {
+        return expected != null && !expected.isEmpty() && expected.equals(actual);
+    }
+
     private void clearPendingCommand() {
         pendingAction = null;
         pendingSelector = null;
         pendingText = null;
         pendingOrigin = null;
+        pendingPageUrl = null;
         commandExecutionPending = false;
     }
 
