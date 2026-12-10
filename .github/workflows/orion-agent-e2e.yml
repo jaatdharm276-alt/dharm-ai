@@ -42,7 +42,12 @@ jobs:
         run: |
           if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
             branch_slug="${GITHUB_HEAD_REF//\//-}"
-            deployment_base="https://dharm-ai-git-${branch_slug}-dharm-ai.vercel.app"
+            # Verified Vercel branch alias for this long feature branch.
+            if [[ "$GITHUB_HEAD_REF" == "feat/orion-browser-file-workspace-guardrails" ]]; then
+              deployment_base="https://dharm-ai-git-feat-orion-browser-file-workspace-894bc1-dharm-ai.vercel.app"
+            else
+              deployment_base="https://dharm-ai-git-${branch_slug}-dharm-ai.vercel.app"
+            fi
             expected_sha="$PR_HEAD_SHA"
           elif [[ "$GITHUB_REF_NAME" == "main" ]]; then
             deployment_base="https://dharm-ai.vercel.app"
