@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feat/orion-remote-browser-cloud-workspace
+      - feat/orion-remote-cloud-browser-runtime
     paths:
       - "lib/orion-workspace-*.mjs"
       - "app/api/workspace/**"
@@ -18,6 +19,7 @@ on:
   pull_request:
     branches:
       - main
+      - feat/orion-browser-file-workspace-v1
 permissions:
   contents: read
 jobs:
