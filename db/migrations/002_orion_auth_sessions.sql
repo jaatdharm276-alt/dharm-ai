@@ -18,7 +18,8 @@ CREATE INDEX IF NOT EXISTS orion_auth_sessions_user_active_idx
 ALTER TABLE orion_auth_sessions ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS orion_auth_session_self ON orion_auth_sessions;
 CREATE POLICY orion_auth_session_self ON orion_auth_sessions
-  USING (user_id::text = current_setting('orion.user_id', true))
+  USING (user_id::text = current_setting('orion.user_id', true)
+      OR token_hash = current_setting('orion.auth_token_hash', true))
   WITH CHECK (user_id::text = current_setting('orion.user_id', true));
 
 COMMIT;
