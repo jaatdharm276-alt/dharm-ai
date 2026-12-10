@@ -16,6 +16,7 @@ import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import org.json.JSONObject;
@@ -30,14 +31,17 @@ public final class BrowserActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(0xFFFFFFFF);
         getWindow().setNavigationBarColor(0xFFFFFFFF);
-        getWindow().getDecorView().setSystemUiVisibility(0x00002000 | 0x00000010);
+        getWindow().getDecorView().setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
+        root.setFitsSystemWindows(true);
         root.setBackgroundColor(0xFFFFFFFF);
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setOrientation(LinearLayout.VERTICAL);
         toolbar.setPadding(6, 4, 6, 4);
         toolbar.setBackgroundColor(0xFFF4F6FA);
+        HorizontalScrollView actionScroll = new HorizontalScrollView(this);
+        actionScroll.setHorizontalScrollBarEnabled(false);
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         addButton(actions, "←", v -> { if (browser.canGoBack()) browser.goBack(); else finish(); });
@@ -51,7 +55,8 @@ public final class BrowserActivity extends Activity {
         addressView.setTextSize(11);
         addressView.setSingleLine(true);
         addressView.setPadding(8, 2, 8, 5);
-        toolbar.addView(actions);
+        actionScroll.addView(actions, new HorizontalScrollView.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        toolbar.addView(actionScroll, new LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT));
         toolbar.addView(addressView);
         browser = new WebView(this);
         WebSettings settings = browser.getSettings();
@@ -84,10 +89,13 @@ public final class BrowserActivity extends Activity {
     private void addButton(LinearLayout row, String label, android.view.View.OnClickListener listener) {
         Button button = new Button(this);
         button.setText(label);
-        button.setTextSize(10);
+        button.setTextSize(12);
         button.setAllCaps(false);
-        button.setPadding(2, 0, 2, 0);
-        row.addView(button, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        button.setMinWidth(0);
+        button.setMinimumWidth(0);
+        button.setMinHeight(dp(44));
+        button.setPadding(dp(10), 0, dp(10), 0);
+        row.addView(button, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)));
         button.setOnClickListener(listener);
     }
 
@@ -159,6 +167,8 @@ public final class BrowserActivity extends Activity {
             new AlertDialog.Builder(this).setTitle("Page text · first 10,000 characters").setView(content).setPositiveButton("Close", null).show();
         });
     }
+
+    private int dp(int value) { return (int) (value * getResources().getDisplayMetrics().density + 0.5f); }
 
     private void toast(String message) { Toast.makeText(this, message, Toast.LENGTH_SHORT).show(); }
 
