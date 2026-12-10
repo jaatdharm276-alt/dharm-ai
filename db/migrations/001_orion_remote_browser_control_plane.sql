@@ -52,6 +52,10 @@ CREATE TABLE IF NOT EXISTS orion_owner_browser_policy (
   CHECK (NOT enabled OR (NOT kill_switch AND approval_id IS NOT NULL AND approval_expires_at IS NOT NULL))
 );
 
+INSERT INTO orion_owner_browser_policy (policy_key, enabled, kill_switch)
+VALUES ('global', false, true)
+ON CONFLICT (policy_key) DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS orion_browser_approvals (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id text NOT NULL REFERENCES orion_tenants(id) ON DELETE RESTRICT,
