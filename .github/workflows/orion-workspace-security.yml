@@ -6,6 +6,10 @@ on:
     paths:
       - "lib/orion-workspace-*.mjs"
       - "app/api/workspace/**"
+      - "app/api/agent/route.js"
+      - "lib/orion-agent-guardrails.mjs"
+      - "tests/orion-agent-guardrails.test.mjs"
+      - "android/**"
       - "tests/orion-workspace-*.test.mjs"
       - "package.json"
       - "package-lock.json"
