@@ -64,7 +64,7 @@ test("Cloudflare Browser Run sends a bounded read-only task only after approval"
       });
     },
   });
-  assert.match(request.url, /browser-run\\/script$/);
+  assert.equal(request.url.endsWith("/browser-run/script"), true);
   assert.equal(request.options.method, "POST");
   assert.equal(request.options.headers.Authorization, "Bearer " + "x".repeat(32));
   assert.equal(JSON.parse(request.options.body).library, "playwright");
