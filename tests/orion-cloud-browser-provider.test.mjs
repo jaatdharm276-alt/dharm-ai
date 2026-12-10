@@ -12,11 +12,17 @@ test("Cloudflare Browser Run URL policy accepts only public HTTPS hostnames", ()
   assert.deepEqual(normalizePublicHttpsUrl("https://example.com/path"), {
     url: "https://example.com/path", host: "example.com",
   });
+  assert.deepEqual(normalizePublicHttpsUrl("https://example.com./path"), {
+    url: "https://example.com/path", host: "example.com",
+  });
   for (const url of [
     "http://example.com", "https://127.0.0.1", "https://2130706433",
     "https://[::1]", "https://metadata.google.internal", "https://private.example",
     "https://service.test", "https://hidden.onion", "https://user:pass@example.com",
-    "https://example.com:8443",
+    "https://example.com:8443", "https://localhost.", "https://127.0.0.1.",
+    "https://metadata.google.internal.", "https://service.internal.",
+    "https://foo.home.arpa", "https://intranet",
+    "https://[::ffff:127.0.0.1]",
   ]) assert.throws(() => normalizePublicHttpsUrl(url), undefined, url);
 });
 
