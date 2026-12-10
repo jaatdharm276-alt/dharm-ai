@@ -18,6 +18,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.TextView;
+import android.widget.ScrollView;
 import android.widget.Toast;
 import org.json.JSONObject;
 import java.net.InetAddress;
@@ -161,10 +162,22 @@ public final class BrowserActivity extends Activity {
         browser.evaluateJavascript("(function(){return document.body?document.body.innerText.slice(0,10000):''})()", result -> {
             String text = result == null ? "" : result;
             try { text = new org.json.JSONTokener(text).nextValue().toString(); } catch (Exception ignored) {}
-            EditText content = new EditText(this);
+            TextView content = new TextView(this);
             content.setText(text);
+            content.setTextSize(15);
+            content.setTextColor(0xFF1F2937);
             content.setTextIsSelectable(true);
-            new AlertDialog.Builder(this).setTitle("Page text · first 10,000 characters").setView(content).setPositiveButton("Close", null).show();
+            content.setPadding(dp(16), dp(12), dp(16), dp(12));
+            ScrollView scroll = new ScrollView(this);
+            scroll.setFillViewport(true);
+            scroll.addView(content, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ));
+            new AlertDialog.Builder(this)
+                .setTitle("Page text · first 10,000 characters")
+                .setView(scroll)
+                .setPositiveButton("Close", null)
+                .show();
         });
     }
 
