@@ -105,3 +105,5 @@ public final class MainActivity extends Activity {
         super.onDestroy();
     }
 }
+
+// Release candidate: HTTPS-only external navigation and explicit ORION deep-link routing.
