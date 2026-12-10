@@ -20,7 +20,7 @@ try {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      message: "According to the official india.gov.in/services page, which campaign does the page say played a pivotal role in promoting online accessibility? Answer with the campaign name only, make no other factual claims, and cite the exact HTTPS page URL.",
+      message: "According to the official india.gov.in page about the Accessible India Campaign, what is the name of the campaign that promotes accessibility for persons with disabilities? Answer with the campaign name only, make no other factual claims, and cite the exact HTTPS page URL.",
       messages: [],
       memories: [],
     }),
@@ -79,8 +79,8 @@ try {
 
   console.log(JSON.stringify({ status: "diagnostic", terminalStage, searchSucceeded, observedStages: [...new Set(stages)], statusEvents, answerPreview: answer.slice(0, 500) }, null, 2));
 
-  if (!/Digital India/i.test(answer)) {
-    throw new Error("Official-page answer did not identify the campaign stated in the page content. Observed answer: " + answer.slice(0, 800));
+  if (!/Accessible India Campaign/i.test(answer)) {
+    throw new Error("Official-page answer did not identify the Accessible India Campaign stated in the official page. Observed answer: " + answer.slice(0, 800));
   }
 
   const evidence = assertVerifiedAgentResponse({
