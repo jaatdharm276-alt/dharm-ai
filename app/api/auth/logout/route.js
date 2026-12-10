@@ -7,6 +7,10 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(request) {
+  const origin = request.headers.get("origin");
+  if (!origin || new URL(origin).origin !== new URL(request.url).origin) {
+    return NextResponse.json({ authenticated: false, error: "Same-origin request required." }, { status: 403 });
+  }
   try {
     const tokenHash = hashAuthToken(readAuthToken(request));
     if (tokenHash) {
