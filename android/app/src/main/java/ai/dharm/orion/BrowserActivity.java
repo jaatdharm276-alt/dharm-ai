@@ -161,6 +161,52 @@ public final class BrowserActivity extends Activity {
         return true;
     }
 
+    private boolean resolvesOnlyToPublicAddresses(String host) {
+        if (host == null || host.isEmpty()) return false;
+        try {
+            // Literal addresses and DNS names use the same policy.
+            InetAddress[] answers = InetAddress.getAllByName(host);
+            if (answers.length == 0) return false;
+            for (InetAddress address : answers) {
+                if (isNonPublicAddress(address)) return false;
+            }
+            return true;
+        } catch (Exception error) {
+            return false; // fail closed on DNS errors
+        }
+    }
+
+    private boolean isNonPublicAddress(InetAddress address) {
+        if (address.isAnyLocalAddress() || address.isLoopbackAddress()
+            || address.isLinkLocalAddress() || address.isSiteLocalAddress()
+            || address.isMulticastAddress()) return true;
+        byte[] b = address.getAddress();
+        if (b.length == 4) {
+            int a=b[0]&255, c=b[1]&255, d=b[2]&255;
+            return a==0 || a==10 || a==127 || a>=224
+                || (a==100&&c>=64&&c<=127)
+                || (a==169&&c==254)
+                || (a==172&&c>=16&&c<=31)
+                || (a==192&&(c==0||c==168))
+                || (a==192&&c==0&&d==2)
+                || (a==198&&(c==18||c==19||c==51&&d==100))
+                || (a==203&&c==0&&d==113);
+        }
+        if (b.length == 16) {
+            // IPv6 unique-local fc00::/7 and IPv4-mapped addresses.
+            if ((b[0] & 0xFE) == 0xFC) return true;
+            boolean mapped = true;
+            for (int i=0;i<10;i++) if (b[i] != 0) mapped = false;
+            if (mapped && b[10] == (byte)0xFF && b[11] == (byte)0xFF) {
+                try {
+                    byte[] v4 = java.util.Arrays.copyOfRange(b, 12, 16);
+                    return isNonPublicAddress(InetAddress.getByAddress(v4));
+                } catch (Exception ignored) { return true; }
+            }
+        }
+        return false;
+    }
+
     private void askClick() {
         EditText selector = new EditText(this);
         selector.setHint("CSS selector, e.g. button[type=submit]");
