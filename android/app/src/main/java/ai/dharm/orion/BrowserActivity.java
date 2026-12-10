@@ -189,9 +189,9 @@ public final class BrowserActivity extends Activity {
 
     private boolean allowed(Uri uri) {
         String scheme = uri.getScheme();
-        if (!"https".equalsIgnoreCase(scheme) && !"http".equalsIgnoreCase(scheme)) return false;
+        if (!"https".equalsIgnoreCase(scheme)) return false;
         String host = uri.getHost();
-        if (host == null) return false;
+        if (host == null || uri.getUserInfo() != null || (uri.getPort() != -1 && uri.getPort() != 443)) return false;
         String h = host.toLowerCase(Locale.ROOT);
         while (h.endsWith(".")) h = h.substring(0, h.length() - 1);
         if (h.isEmpty() || h.equals("localhost") || h.endsWith(".localhost") || h.equals("metadata.google.internal")) return false;
