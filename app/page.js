@@ -1430,12 +1430,6 @@ function Home() {
               )}
             </div>
 
-            {!loading &&
-              messages.length > 0 && (
-                <div className="chat-hint">
-                  ORION AI
-                </div>
-              )}
             {searchOpen && hasMessages && (
               <div id="orion-chat-search" className="search-panel search-panel-bottom">
                 <input
@@ -1448,7 +1442,14 @@ function Home() {
               </div>
             )}
             {composerToolsOpen && (
-              <div className="composer-tools-panel" role="group" aria-label="Choose response mode">
+              <div className="composer-tools-panel" role="group" aria-label="Composer options">
+                <label className="voice-language-option">
+                  <span>Voice input language</span>
+                  <select className="voice-language-select" aria-label="Voice input language" value={voiceLanguage} onChange={(event) => setVoiceLanguage(event.target.value)} disabled={listening || loading}>
+                    <option value="hi-IN">हिंदी</option>
+                    <option value="en-IN">English</option>
+                  </select>
+                </label>
                 {TASK_MODES.map((mode) => (
                   <button key={mode.id} type="button" className={taskMode === mode.id ? "active" : ""} onClick={() => { setTaskMode(mode.id); setComposerToolsOpen(false); }}>
                     <span>{mode.icon}</span>{mode.label}
@@ -1460,78 +1461,45 @@ function Home() {
               className="composer chat-composer"
               onSubmit={handleSubmit}
             >
-              <button type="button" className="composer-plus-button" aria-label="Choose mode" aria-expanded={composerToolsOpen} onClick={() => setComposerToolsOpen((open) => !open)}>+</button>
-              <textarea
-                ref={composerRef}
-                value={input}
-                onChange={(event) =>
-                  setInput(event.target.value)
-                }
-                onKeyDown={handleKeyDown}
-                placeholder={`Message ORION AI · ${activeTask.label}`}
-                rows={1}
-                disabled={loading}
-              />
-
-              <select className="voice-language-select" aria-label="Voice input language" title="Voice input language" value={voiceLanguage} onChange={(event) => setVoiceLanguage(event.target.value)} disabled={listening || loading}><option value="hi-IN">हिंदी</option><option value="en-IN">English</option></select>
-              <button
-                type="button"
-                className={
-                  listening
-                    ? "icon-button listening"
-                    : "icon-button"
-                }
-                onClick={startVoice}
-                disabled={loading}
-                aria-label={listening ? "Stop voice input" : "Start voice input"}
-                aria-pressed={listening}
-                title={listening ? "Listening… tap to stop" : "Speak in Hindi"}
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <rect
-                    x="9"
-                    y="3"
-                    width="6"
-                    height="12"
-                    rx="3"
-                  />
-                  <path d="M5 11a7 7 0 0 0 14 0" />
-                  <path d="M12 18v3" />
-                  <path d="M9 21h6" />
-                </svg>
-              </button>
-
-              <button
-                type="submit"
-                className="send-button"
-                disabled={
-                  !input.trim() || loading
-                }
-                aria-label="Send message"
-              >
-                ↑
-              </button>
-            </form>
-            {hasMessages && (
-              <div className="chat-search-actions">
+              <div className="chat-composer-dock">
+                <button type="button" className="composer-plus-button" aria-label="Choose mode and voice language" aria-expanded={composerToolsOpen} onClick={() => setComposerToolsOpen((open) => !open)}>+</button>
+                <textarea
+                  ref={composerRef}
+                  className="chat-input-line"
+                  value={input}
+                  onChange={(event) => setInput(event.target.value)}
+                  onKeyDown={handleKeyDown}
+                  placeholder="यहाँ संदेश लिखें…"
+                  aria-label="Write a message to ORION AI"
+                  rows={1}
+                  disabled={loading}
+                />
                 <button
                   type="button"
-                  className="chat-search-button"
-                  onClick={() => setSearchOpen((value) => !value)}
-                  aria-expanded={searchOpen}
-                  aria-controls="orion-chat-search"
+                  className={listening ? "icon-button listening" : "icon-button"}
+                  onClick={startVoice}
+                  disabled={loading}
+                  aria-label={listening ? "Stop voice input" : "Start voice input"}
+                  aria-pressed={listening}
+                  title={listening ? "Listening… tap to stop" : "Speak in Hindi"}
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <circle cx="11" cy="11" r="6.5" />
-                    <path d="m16 16 5 5" />
+                    <rect x="9" y="3" width="6" height="12" rx="3" />
+                    <path d="M5 11a7 7 0 0 0 14 0" />
+                    <path d="M12 18v3" />
+                    <path d="M9 21h6" />
                   </svg>
-                  <span>{searchOpen ? "Close search" : "Search chat"}</span>
+                </button>
+                <button
+                  type="submit"
+                  className="send-button"
+                  disabled={!input.trim() || loading}
+                  aria-label="Send message"
+                >
+                  ↑
                 </button>
               </div>
-            )}
+            </form>
             <p className="composer-credit">
               Powered by Dharm AI · Created by Dharmraj jat
             </p>
@@ -3665,6 +3633,296 @@ const styles = `
   @media(prefers-reduced-motion:reduce){
     .icon-button.listening,.icon-button.listening::after{animation:none!important}
   }
+
+  /* Mobile chat polish: compact header, single-line composer and reclaimed reading space. */
+  @media(max-width:700px){
+    .orion-topbar{
+      height:62px!important;
+      min-height:62px;
+      padding:0 8px!important;
+      gap:6px!important;
+      justify-content:flex-start;
+      overflow:hidden;
+    }
+    .orion-topbar .history-toggle{
+      width:34px;height:34px;flex:0 0 34px;
+    }
+    .orion-topbar .back-home-button{
+      width:30px;height:34px;flex:0 0 30px;
+    }
+    .orion-topbar .brand-button{
+      min-width:0;flex:0 1 auto;gap:5px;padding:3px;
+    }
+    .orion-topbar .brand-orbit{
+      width:34px;height:34px;flex:0 0 34px;font-size:21px;
+    }
+    .orion-topbar .brand-copy{min-width:0}
+    .orion-topbar .brand-text{
+      font-size:12px;letter-spacing:.045em;white-space:nowrap;
+    }
+    .orion-topbar .top-actions{
+      min-width:0;flex:1 1 auto;gap:5px;justify-content:flex-end;
+    }
+    .orion-topbar .mode-pill{display:none!important}
+    .orion-topbar .top-actions>a.new-chat-button{display:none!important}
+    .orion-topbar .top-actions>button.new-chat-button{
+      width:34px;height:34px;min-width:34px;padding:0;
+      display:grid;place-items:center;font-size:0;line-height:1;
+    }
+    .orion-topbar .top-actions>button.new-chat-button::before{
+      content:"＋";font-size:21px;font-weight:500;
+    }
+    .orion-topbar .top-button{width:34px;height:34px;flex:0 0 34px}
+    .chat-screen{
+      width:calc(100% - 12px)!important;
+      height:calc(100dvh - 62px)!important;
+      min-height:0;padding:7px 0 8px!important;
+    }
+    .messages-container{
+      min-height:0;padding:5px 3px 12px!important;
+      scroll-padding-bottom:12px;
+    }
+    .chat-composer{
+      display:flex;align-items:center!important;gap:6px;
+      width:100%;min-width:0;min-height:58px!important;
+      padding:6px!important;border-radius:21px;
+      flex-wrap:nowrap;
+    }
+    .chat-composer .composer-plus-button{
+      width:34px;height:34px;flex:0 0 34px;
+      display:grid;place-items:center;font-size:21px;
+    }
+    .chat-composer textarea{
+      flex:1 1 0!important;width:0;min-width:0;
+      min-height:38px!important;height:38px;max-height:96px;
+      padding:8px 2px!important;margin:0;
+      font-size:13px!important;line-height:1.35;
+      white-space:pre-wrap;overflow-wrap:anywhere;
+    }
+    .chat-composer .voice-language-select{
+      width:48px;min-width:48px;max-width:48px;
+      height:34px;flex:0 0 48px;padding:0 2px;
+      border-radius:12px;font-size:10px;
+    }
+    .chat-composer .icon-button,.chat-composer .send-button{
+      width:38px;height:38px;flex:0 0 38px;border-radius:13px;
+    }
+    .chat-composer .icon-button svg{width:18px;height:18px}
+  }
+  /* Final mobile viewport fix: keep the message scroller and composer in separate flex rows. */
+  @media(max-width:700px){
+    .orion-topbar,.topbar{
+      border-bottom:0!important;
+      box-shadow:none!important;
+    }
+    .chat-screen{
+      display:flex!important;
+      flex-direction:column!important;
+      height:calc(100dvh - 62px)!important;
+      min-height:0!important;
+      padding:4px 0 max(4px, env(safe-area-inset-bottom))!important;
+      box-sizing:border-box!important;
+      overflow:hidden!important;
+    }
+    .messages-container{
+      flex:1 1 0!important;
+      min-height:0!important;
+      max-height:none!important;
+      overflow-y:auto!important;
+      overscroll-behavior:contain;
+      /* Reserve a real scroll tail so the final lines can clear the fixed-height composer
+         on mobile browsers with dynamic address-bar and safe-area viewport changes. */
+      padding:4px 3px calc(104px + env(safe-area-inset-bottom))!important;
+      margin:0!important;
+      border:0!important;
+      scroll-padding-bottom:calc(104px + env(safe-area-inset-bottom));
+    }
+    .chat-composer{
+      position:relative!important;
+      flex:0 0 auto!important;
+      width:100%!important;
+      margin:4px 0 0!important;
+      transform:none!important;
+    }
+    .composer-credit{
+      flex:0 0 auto;
+      margin:3px 0 0!important;
+      padding:0 0 2px!important;
+      line-height:1.2;
+    }
+  }
+  /* Keep the composer directly beneath the message viewport; remove the spacer seam. */
+  .chat-hint{display:none!important}
+  @media(max-width:700px){
+    .chat-composer{margin-top:8px!important}
+    .messages-container{padding-bottom:4px!important;scroll-padding-bottom:8px}
+    .composer-credit{margin:7px 0 0!important;padding-bottom:2px}
+  }
+  @media(max-width:380px){
+    .orion-topbar{gap:4px!important;padding:0 6px!important}
+    .orion-topbar .brand-text{font-size:11px}
+    .orion-topbar .top-actions{gap:3px}
+    .chat-composer{gap:4px;padding:5px!important}
+    .chat-composer .composer-plus-button{width:31px;height:34px;flex-basis:31px}
+    .chat-composer .voice-language-select{width:44px;min-width:44px;max-width:44px;flex-basis:44px}
+    .chat-composer .icon-button,.chat-composer .send-button{width:35px;height:35px;flex-basis:35px}
+  }
+
+
+  /* ORION Instagram-style message flow: the translucent action dock floats above the live scroller. */
+  .chat-composer-dock{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+  }
+  .voice-language-option{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    width:100%;padding:8px 10px;color:#315e79;font-size:12px;
+  }
+  .chat-input-line{
+    display:block;flex:1 1 auto;width:100%;min-width:0;
+    min-height:38px;max-height:112px;resize:none;overflow-y:auto;
+    border:0!important;border-radius:0!important;outline:none!important;
+    padding:8px 10px!important;margin:0!important;
+    background:transparent!important;color:#173d59!important;
+    box-shadow:none!important;font:inherit;
+  }
+  .chat-input-line::placeholder{color:#7895a9}
+  @media(max-width:700px){
+    .chat-screen{
+      position:relative!important;display:block!important;
+      height:calc(100dvh - 62px)!important;min-height:0!important;
+      padding:0!important;overflow:hidden!important;
+    }
+    .messages-container{
+      position:absolute!important;inset:0!important;
+      width:100%;height:100%!important;min-height:0!important;
+      overflow-y:auto!important;overflow-x:hidden!important;
+      padding:8px 3px calc(112px + env(safe-area-inset-bottom))!important;
+      margin:0!important;border:0!important;
+      scroll-padding-top:12px;
+      scroll-padding-bottom:calc(112px + env(safe-area-inset-bottom));
+      overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;
+      scrollbar-width:none;
+    }
+    .messages-container::-webkit-scrollbar{display:none}
+    .chat-composer{
+      position:absolute!important;z-index:8!important;
+      left:12px!important;right:12px!important;
+      bottom:calc(7px + env(safe-area-inset-bottom))!important;
+      width:auto!important;max-width:none!important;
+      display:block!important;margin:0!important;padding:0!important;
+      border:0!important;border-radius:0!important;
+      background:transparent!important;box-shadow:none!important;
+      overflow:visible!important;
+    }
+    .chat-composer-dock{
+      display:flex!important;flex-direction:row!important;
+      align-items:center!important;justify-content:space-between!important;
+      gap:8px!important;width:100%!important;min-height:68px!important;
+      padding:7px 9px!important;
+      border:1px solid rgba(255,255,255,.96)!important;border-radius:38px!important;
+      background:linear-gradient(125deg,rgba(255,255,255,.76),rgba(198,229,247,.48) 52%,rgba(255,255,255,.72))!important;
+      box-shadow:inset 0 1.5px 1px rgba(255,255,255,.98),inset 0 -1px rgba(86,151,188,.12),0 10px 28px rgba(54,118,157,.20)!important;
+      -webkit-backdrop-filter:blur(30px) saturate(190%)!important;
+      backdrop-filter:blur(30px) saturate(190%)!important;
+      pointer-events:auto;
+    }
+    .chat-composer .composer-plus-button,
+    .chat-composer .icon-button,
+    .chat-composer .send-button{
+      width:46px!important;height:46px!important;min-width:46px!important;
+      flex:0 0 46px!important;border-radius:50%!important;
+      display:grid!important;place-items:center!important;
+      border:1px solid rgba(255,255,255,.98)!important;
+      background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(207,234,248,.78))!important;
+      color:#174d78!important;
+      box-shadow:inset 0 1px rgba(255,255,255,.98),0 5px 14px rgba(52,119,158,.14)!important;
+    }
+    .chat-composer .composer-plus-button{font-size:27px!important;font-weight:400}
+    .chat-composer .chat-input-line{
+      order:0!important;display:block!important;
+      flex:1 1 auto!important;width:0!important;min-width:0!important;
+      min-height:42px!important;height:42px!important;max-height:88px!important;
+      padding:8px 4px!important;margin:0!important;
+      border:0!important;border-radius:0!important;
+      background:transparent!important;color:#153e5e!important;
+      font-size:15px!important;line-height:1.4!important;
+      box-shadow:none!important;resize:none!important;
+      -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+    }
+    .chat-composer .chat-input-line::placeholder{color:rgba(54,96,124,.70)}
+    .chat-composer .icon-button svg{width:22px;height:22px}
+    .chat-composer .send-button{
+      background:linear-gradient(145deg,#56c6f5,#188bd4)!important;
+      color:#fff!important;font-size:25px!important;
+      box-shadow:inset 0 1px rgba(255,255,255,.60),0 7px 17px rgba(26,139,211,.28)!important;
+    }
+    .composer-credit{display:none!important}
+    .composer-tools-panel{
+      position:absolute!important;z-index:10!important;
+      left:14px!important;right:14px!important;
+      bottom:calc(84px + env(safe-area-inset-bottom))!important;
+      width:auto!important;max-width:none!important;
+      border:1px solid rgba(255,255,255,.92)!important;border-radius:22px!important;
+      background:linear-gradient(145deg,rgba(255,255,255,.90),rgba(201,230,247,.76))!important;
+      box-shadow:inset 0 1px #fff,0 10px 26px rgba(52,115,154,.18)!important;
+      -webkit-backdrop-filter:blur(28px) saturate(180%)!important;
+      backdrop-filter:blur(28px) saturate(180%)!important;
+    }
+    .voice-language-option .voice-language-select{
+      width:100px;min-width:100px;max-width:100px;height:36px;
+      border:1px solid rgba(255,255,255,.96);border-radius:12px;
+      background:rgba(255,255,255,.78);color:#285b7a;
+    }
+  }
+  @media(max-width:380px){
+    .chat-composer{left:8px!important;right:8px!important}
+    .chat-composer-dock{min-height:60px;padding:6px 8px;gap:8px}
+    .chat-composer .composer-plus-button,.chat-composer .icon-button,.chat-composer .send-button{
+      width:44px!important;height:44px!important;min-width:44px!important;flex-basis:44px!important;
+    }
+  }
+
+
+  /* Final polish: true capsule dock, no square pseudo-frame, with a visible scroll-through gap below. */
+  @media(max-width:700px){
+    .chat-screen .chat-composer,
+    .chat-screen form.chat-composer{
+      left:12px!important;right:12px!important;
+      bottom:calc(34px + env(safe-area-inset-bottom))!important;
+      border:0!important;border-radius:999px!important;
+      outline:0!important;background:transparent!important;
+      box-shadow:none!important;overflow:visible!important;
+    }
+    .chat-screen .chat-composer::before,
+    .chat-screen .chat-composer::after{
+      content:none!important;display:none!important;
+      border:0!important;background:none!important;box-shadow:none!important;
+    }
+    .chat-screen .chat-composer-dock{
+      width:100%!important;min-height:70px!important;
+      border:1px solid rgba(255,255,255,.98)!important;
+      border-radius:999px!important;
+      background:linear-gradient(125deg,rgba(255,255,255,.62),rgba(190,225,246,.34) 52%,rgba(255,255,255,.56))!important;
+      box-shadow:inset 0 1.5px 1px rgba(255,255,255,.98),inset 0 -1px rgba(86,151,188,.10),0 9px 24px rgba(54,118,157,.17)!important;
+      -webkit-backdrop-filter:blur(25px) saturate(185%)!important;
+      backdrop-filter:blur(25px) saturate(185%)!important;
+      overflow:visible!important;
+    }
+    /* Let the last message scroll behind the translucent capsule and remain visible in the lower gap. */
+    .chat-screen .messages-container{
+      padding-bottom:calc(5px + env(safe-area-inset-bottom))!important;
+      scroll-padding-bottom:calc(5px + env(safe-area-inset-bottom))!important;
+    }
+  }
+  @media(max-width:380px){
+    .chat-screen .chat-composer,
+    .chat-screen form.chat-composer{
+      left:9px!important;right:9px!important;
+      bottom:calc(30px + env(safe-area-inset-bottom))!important;
+    }
+    .chat-screen .chat-composer-dock{min-height:64px!important}
+  }
+
 
 `;
 export default Home; 
