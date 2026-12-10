@@ -3,16 +3,18 @@ import assert from "node:assert/strict";
 import { createSpendAuthorizationGate } from "../lib/orion-spend-authorization.mjs";
 
 const validDeps = () => ({
-  loadPolicy: async () => ({ enabled: true, killSwitch: false, provider: "cloudflare-browser-run", approvalId: "owner-approval-1" }),
+  loadPolicy: async () => ({ enabled: true, killSwitch: false, provider: "cloudflare-browser-run", approvalId: "owner-approval-1", maxBrowserMs: 15000 }),
   verifyOwnerApproval: async ({ approvalId, provider, operation, tenantId }) => ({
     valid: true, approvalId, provider, operations: [operation], tenantId,
-    expiresAt: Date.now() + 60_000, maxBrowserMs: 30_000,
+    expiresAt: Date.now() + 60_000, maxBrowserMs: 30_000, maxSpendMinor: 500,
   }),
   reserveUsageAtomically: async () => ({ reserved: true, reservationId: "reservation-1" }),
+  estimateSpendMinor: async () => 10,
 });
 
 const intent = {
   provider: "cloudflare-browser-run", operation: "read",
+  userId: "00000000-0000-0000-0000-000000000001",
   tenantId: "tenant-1", idempotencyKey: "task-1",
 };
 
@@ -54,5 +56,32 @@ test("spend gate only allows after an atomic reservation", async () => {
   assert.equal(result.allowed, true);
   assert.equal(result.approvalId, "owner-approval-1");
   assert.equal(result.reservationId, "reservation-1");
-  assert.equal(result.maxBrowserMs, 30_000);
+  assert.equal(result.maxBrowserMs, 15_000);
+});
+
+test("spend gate denies if trusted server-side pricing is missing", async () => {
+  const deps = validDeps();
+  delete deps.estimateSpendMinor;
+  const authorize = createSpendAuthorizationGate(deps);
+  assert.equal((await authorize(intent)).reason, "authorization_dependencies_missing");
+});
+
+test("spend gate never trusts a client-provided cost estimate", async () => {
+  let reserved;
+  const deps = validDeps();
+  deps.estimateSpendMinor = async () => 37;
+  deps.reserveUsageAtomically = async input => {
+    reserved = input.reservedSpendMinor;
+    return { reserved: true, reservationId: "reservation-2" };
+  };
+  const authorize = createSpendAuthorizationGate(deps);
+  await authorize({ ...intent, reservedSpendMinor: 0 });
+  assert.equal(reserved, 37);
+});
+
+test("spend gate denies an estimate exceeding the owner approval", async () => {
+  const deps = validDeps();
+  deps.estimateSpendMinor = async () => 501;
+  const authorize = createSpendAuthorizationGate(deps);
+  assert.equal((await authorize(intent)).reason, "spend_estimate_invalid_or_over_approval");
 });
