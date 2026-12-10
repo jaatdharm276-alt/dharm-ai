@@ -3888,7 +3888,7 @@ const styles = `
     .chat-screen .chat-composer,
     .chat-screen form.chat-composer{
       left:12px!important;right:12px!important;
-      bottom:calc(16px + env(safe-area-inset-bottom))!important;
+      bottom:calc(34px + env(safe-area-inset-bottom))!important;
       border:0!important;border-radius:999px!important;
       outline:0!important;background:transparent!important;
       box-shadow:none!important;overflow:visible!important;
@@ -3918,7 +3918,7 @@ const styles = `
     .chat-screen .chat-composer,
     .chat-screen form.chat-composer{
       left:9px!important;right:9px!important;
-      bottom:calc(14px + env(safe-area-inset-bottom))!important;
+      bottom:calc(30px + env(safe-area-inset-bottom))!important;
     }
     .chat-screen .chat-composer-dock{min-height:64px!important}
   }
