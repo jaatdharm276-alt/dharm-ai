@@ -32,7 +32,7 @@ test("Cloudflare Browser Run denies missing authorization before provider networ
 test("Cloudflare Browser Run guards host, reads result and closes session", async () => {
   const requests = [];
   const result = await runCloudflareBrowserRead({
-    accountId: "a".repeat(32), apiToken: "x".repeat(32), url: "https://example.com",
+    accountId: "a".repeat(32), apiToken: "x".repeat(32), url: "https://example.com", tenantId: "tenant-1", idempotencyKey: "task-1",
     authorize: async (intent) => {
       assert.equal(intent.provider, "cloudflare-browser-run");
       assert.equal(intent.operation, "read");
