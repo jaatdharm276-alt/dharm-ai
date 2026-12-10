@@ -34,6 +34,6 @@ Set these values in the deployment environment, never in NEXT_PUBLIC_* variables
 5. Set the environment variables and verify /api/auth/github, /api/auth/session, and /api/auth/logout.
 6. Confirm a session row stores only the SHA-256 token hash, not the browser token.
 
-## Current release gate
+## Migration runner and runtime wiring\n\nUse `npm run db:migrate` after DATABASE_URL and DATABASE_SSL are configured to apply numbered migrations in order. The login callback provisions a personal tenant and active membership from the verified GitHub user ID. The optional ORION_BOOTSTRAP_GITHUB_USER_ID assigns the owner role only to that exact GitHub account. The auth identity resolver maps the opaque session cookie to the internal database UUID, then resolves the active tenant membership; request-supplied user or tenant IDs are not used.\n\n## Current release gate
 
 The OAuth and PostgreSQL runtime code is implemented but external credentials/accounts are not connected in this repository session. No production database has been provisioned, no OAuth App credentials have been supplied, and no live login has been completed. Keep the feature fail-closed until those values are configured and tested. This does not authorize spending, merge, deployment, or the next Owner Control Room workstream.
