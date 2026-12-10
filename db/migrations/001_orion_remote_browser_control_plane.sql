@@ -172,7 +172,7 @@ CREATE POLICY orion_session_tenant_scope ON orion_browser_sessions
 
 DROP POLICY IF EXISTS orion_audit_tenant_scope ON orion_security_audit_events;
 CREATE POLICY orion_audit_tenant_scope ON orion_security_audit_events
-  USING (tenant_id IS NULL OR tenant_id = current_setting('orion.tenant_id', true))
-  WITH CHECK (tenant_id IS NULL OR tenant_id = current_setting('orion.tenant_id', true));
+  USING (tenant_id = current_setting('orion.tenant_id', true))
+  WITH CHECK (tenant_id = current_setting('orion.tenant_id', true));
 
 COMMIT;
