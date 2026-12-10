@@ -66,3 +66,22 @@ test("prepares only bounded public HTTPS browser actions for user approval", () 
   assert.throws(() => validateAgentToolArgs("prepare_browser_command", { url: "https://example.com", action: "type", selector: "#x", text: "x".repeat(1001) }), /character limit/);
   assert.throws(() => validateAgentToolArgs("prepare_browser_command", { url: "https://example.com", action: "delete" }), /Unsupported browser action/);
 });
+
+test("blocks alternate numeric IP encodings and reserved destination domains", () => {
+  for (const url of [
+    "https://127.0.0.1/",
+    "https://2130706433/",
+    "https://0x7f000001/",
+    "https://0177.0.0.1/",
+    "https://[::1]/",
+    "https://metadata.google.internal/",
+    "https://service.example/",
+    "https://hidden.onion/",
+  ]) {
+    assert.throws(
+      () => validateAgentToolArgs("prepare_browser_command", { url, action: "open" }),
+      /Private, literal-IP and local browser destinations are blocked/,
+      url,
+    );
+  }
+});
