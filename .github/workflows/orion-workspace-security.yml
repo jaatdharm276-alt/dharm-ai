@@ -43,6 +43,9 @@ on:
       - feat/orion-browser-file-workspace-v1
 permissions:
   contents: write
+concurrency:
+  group: orion-workspace-security-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   workspace-security:
     runs-on: ubuntu-latest
@@ -86,8 +89,10 @@ jobs:
           git add package-lock.json
           if ! git diff --cached --quiet; then
             git commit -m 'chore: sync PostgreSQL runtime dependency lockfile'
-            git push origin HEAD:feat/orion-remote-cloud-browser-runtime
           fi
+          git fetch origin feat/orion-remote-cloud-browser-runtime
+          git rebase origin/feat/orion-remote-cloud-browser-runtime
+          git push origin HEAD:feat/orion-remote-cloud-browser-runtime
       - name: Export resolved npm lockfile for repository synchronization
         uses: actions/upload-artifact@v4
         with:
