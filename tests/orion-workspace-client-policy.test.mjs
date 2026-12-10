@@ -7,7 +7,7 @@ test("browser URL policy accepts public HTTP(S) and normalizes bare domains", ()
   assert.equal(validateWorkspaceBrowserUrl("https://example.com/a#x").url, "https://example.com/a");
 });
 test("browser URL policy blocks local/private and unsafe URL forms", () => {
-  for (const url of ["file:///etc/passwd", "http://localhost", "http://127.0.0.1", "http://10.0.0.1", "http://192.168.1.2", "http://169.254.169.254", "http://service.internal", "http://user:pass@example.com", "https://example.com:8443", "http://[::1]"]) {
+  for (const url of ["file:///etc/passwd", "http://localhost", "http://127.0.0.1", "http://10.0.0.1", "http://192.168.1.2", "http://169.254.169.254", "http://service.internal", "https://localhost.", "https://localhost..", "https://127.0.0.1.", "https://127.0.0.1..", "https://metadata.google.internal.", "http://user:pass@example.com", "https://example.com:8443", "http://[::1]"]) {
     assert.equal(validateWorkspaceBrowserUrl(url).allowed, false, url);
   }
 });
