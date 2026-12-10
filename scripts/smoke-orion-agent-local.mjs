@@ -79,8 +79,8 @@ try {
 
   console.log(JSON.stringify({ status: "diagnostic", terminalStage, searchSucceeded, observedStages: [...new Set(stages)], statusEvents, answerPreview: answer.slice(0, 500) }, null, 2));
 
-  if (!/Accessible India Campaign/i.test(answer)) {
-    throw new Error("Official-page answer did not identify the Accessible India Campaign stated in the official page. Observed answer: " + answer.slice(0, 800));
+  if (!/(?:Accessible India Campaign|Sugamya Bharat Abhiyan)/i.test(answer)) {
+    throw new Error("Official-page answer did not identify the campaign by its official English or Hindi name. Observed answer: " + answer.slice(0, 800));
   }
 
   const evidence = assertVerifiedAgentResponse({
