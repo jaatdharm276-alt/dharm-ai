@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --test"
+    "test": "node --test",
+    "db:migrate": "node scripts/migrate-orion-db.mjs"
   },
   "dependencies": {
     "@vercel/blob": "^2.9.0",
