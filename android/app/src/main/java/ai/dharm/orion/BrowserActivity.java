@@ -30,6 +30,7 @@ public final class BrowserActivity extends Activity {
     private String pendingAction;
     private String pendingSelector;
     private String pendingText;
+    private String pendingOrigin;
     private boolean commandExecutionPending;
 
     @Override public void onCreate(Bundle state) {
@@ -100,7 +101,12 @@ public final class BrowserActivity extends Activity {
             @Override public void onPageFinished(WebView view, String url) {
                 if (commandExecutionPending) {
                     commandExecutionPending = false;
-                    confirmPreparedAction();
+                    if (!sameOrigin(pendingOrigin, url)) {
+                        clearPendingCommand();
+                        toast("AI action cancelled because the page redirected to another website.");
+                    } else {
+                        confirmPreparedAction();
+                    }
                 }
             }
             @Override public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
@@ -133,6 +139,7 @@ public final class BrowserActivity extends Activity {
         Uri uri = Uri.parse(target);
         if (!allowed(uri)) { toast("Only public HTTP/HTTPS websites are allowed."); return; }
 
+        pendingOrigin = originOf(uri.toString());
         pendingAction = data == null ? null : data.getQueryParameter("action");
         pendingSelector = data == null ? null : data.getQueryParameter("selector");
         pendingText = data == null ? null : data.getQueryParameter("text");
@@ -171,20 +178,48 @@ public final class BrowserActivity extends Activity {
 
     private void confirmPreparedAction() {
         final String action = pendingAction;
-        if (action == null || "open".equals(action)) { pendingAction = null; return; }
+        if (action == null || "open".equals(action)) { clearPendingCommand(); return; }
+        StringBuilder details = new StringBuilder("Website: ").append(browser.getUrl())
+            .append("\\nAction: ").append(action);
+        if (pendingSelector != null) details.append("\\nCSS selector: ").append(pendingSelector);
+        if ("type".equals(action)) details.append("\\nExact text to enter: ").append(pendingText == null ? "" : pendingText);
         new AlertDialog.Builder(this)
-            .setTitle("Approve ORION AI browser action?")
-            .setMessage("AI prepared a " + action + " action for the current page. Review it before allowing.")
-            .setNegativeButton("Cancel", (dialog, which) -> { pendingAction = null; pendingSelector = null; pendingText = null; })
+            .setTitle("Review exact ORION AI browser action")
+            .setMessage(details.toString())
+            .setNegativeButton("Cancel", (dialog, which) -> clearPendingCommand())
             .setPositiveButton("Allow once", (dialog, which) -> {
+                if (!sameOrigin(pendingOrigin, browser.getUrl())) {
+                    clearPendingCommand();
+                    toast("Action blocked: the website changed after approval was requested.");
+                    return;
+                }
                 if ("click".equals(action)) click(pendingSelector);
                 else if ("type".equals(action)) type(pendingSelector, pendingText);
                 else if ("read".equals(action)) readPage();
-                pendingAction = null;
-                pendingSelector = null;
-                pendingText = null;
+                clearPendingCommand();
             })
             .show();
+    }
+
+    private String originOf(String value) {
+        if (value == null) return "";
+        Uri uri = Uri.parse(value);
+        if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) return "";
+        String host = uri.getHost().toLowerCase(Locale.ROOT);
+        int port = uri.getPort();
+        return "https://" + host + (port == -1 || port == 443 ? "" : ":" + port);
+    }
+
+    private boolean sameOrigin(String expected, String actual) {
+        return expected != null && !expected.isEmpty() && expected.equals(originOf(actual));
+    }
+
+    private void clearPendingCommand() {
+        pendingAction = null;
+        pendingSelector = null;
+        pendingText = null;
+        pendingOrigin = null;
+        commandExecutionPending = false;
     }
 
     private boolean allowed(Uri uri) {
