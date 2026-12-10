@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 
-const base = String(process.env.ORION_WORKSPACE_URL || "").replace(/\/$/, "");
-if (!base) throw new Error("ORION_WORKSPACE_URL is required.");
+const suppliedUrl = String(process.env.ORION_WORKSPACE_URL || "");
+if (!suppliedUrl) throw new Error("ORION_WORKSPACE_URL is required.");
+const base = new URL(suppliedUrl).origin;
 const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET || "";
 const origin = new URL(base).origin;
 const commonHeaders = bypass ? { "x-vercel-protection-bypass": bypass } : {};
@@ -13,8 +14,15 @@ async function request(path, options = {}, cookie = "") {
   return response;
 }
 async function createSession() {
-  const response = await request("/api/workspace/files");
-  assert.equal(response.status, 200, "session list endpoint must return HTTP 200");
+  let response;
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    try {
+      response = await request("/api/workspace/files");
+      if (response.status === 200) break;
+    } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+  }
+  assert.equal(response?.status, 200, "session list endpoint must return HTTP 200 after deployment becomes ready");
   const setCookie = response.headers.get("set-cookie") || "";
   const cookie = setCookie.split(";")[0];
   assert.match(cookie, /^orion_workspace_session=/, "session cookie must be issued");
