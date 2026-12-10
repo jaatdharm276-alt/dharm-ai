@@ -3883,5 +3883,46 @@ const styles = `
   }
 
 
+  /* Final polish: true capsule dock, no square pseudo-frame, with a visible scroll-through gap below. */
+  @media(max-width:700px){
+    .chat-screen .chat-composer,
+    .chat-screen form.chat-composer{
+      left:12px!important;right:12px!important;
+      bottom:calc(16px + env(safe-area-inset-bottom))!important;
+      border:0!important;border-radius:999px!important;
+      outline:0!important;background:transparent!important;
+      box-shadow:none!important;overflow:visible!important;
+    }
+    .chat-screen .chat-composer::before,
+    .chat-screen .chat-composer::after{
+      content:none!important;display:none!important;
+      border:0!important;background:none!important;box-shadow:none!important;
+    }
+    .chat-screen .chat-composer-dock{
+      width:100%!important;min-height:70px!important;
+      border:1px solid rgba(255,255,255,.98)!important;
+      border-radius:999px!important;
+      background:linear-gradient(125deg,rgba(255,255,255,.62),rgba(190,225,246,.34) 52%,rgba(255,255,255,.56))!important;
+      box-shadow:inset 0 1.5px 1px rgba(255,255,255,.98),inset 0 -1px rgba(86,151,188,.10),0 9px 24px rgba(54,118,157,.17)!important;
+      -webkit-backdrop-filter:blur(25px) saturate(185%)!important;
+      backdrop-filter:blur(25px) saturate(185%)!important;
+      overflow:visible!important;
+    }
+    /* Let the last message scroll behind the translucent capsule and remain visible in the lower gap. */
+    .chat-screen .messages-container{
+      padding-bottom:calc(5px + env(safe-area-inset-bottom))!important;
+      scroll-padding-bottom:calc(5px + env(safe-area-inset-bottom))!important;
+    }
+  }
+  @media(max-width:380px){
+    .chat-screen .chat-composer,
+    .chat-screen form.chat-composer{
+      left:9px!important;right:9px!important;
+      bottom:calc(14px + env(safe-area-inset-bottom))!important;
+    }
+    .chat-screen .chat-composer-dock{min-height:64px!important}
+  }
+
+
 `;
 export default Home; 
