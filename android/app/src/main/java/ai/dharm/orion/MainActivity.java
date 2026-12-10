@@ -58,10 +58,15 @@ public final class MainActivity extends Activity {
                 if ("https".equalsIgnoreCase(uri.getScheme()) && APP_HOST.equalsIgnoreCase(uri.getHost())) {
                     return false;
                 }
+                if ("orion".equalsIgnoreCase(uri.getScheme()) && "browser".equalsIgnoreCase(uri.getHost())) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); } catch (Exception ignored) {}
+                    return true;
+                }
+                if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getUserInfo() != null) return true;
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, uri));
                 } catch (Exception ignored) {
-                    // Keep unsupported external schemes inside the safe app boundary.
+                    // Unsupported external hosts remain outside the app.
                 }
                 return true;
             }
