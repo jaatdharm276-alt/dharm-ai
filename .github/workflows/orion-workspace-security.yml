@@ -13,6 +13,8 @@ on:
       - "tests/orion-cloud-browser-provider.test.mjs"
       - "lib/orion-spend-authorization.mjs"
       - "lib/orion-owner-control.mjs"
+      - "lib/orion-tenant-identity.mjs"
+      - "tests/orion-tenant-identity.test.mjs"
       - "tests/orion-owner-control.test.mjs"
       - "tests/orion-spend-authorization.test.mjs"
       - "tests/orion-agent-guardrails.test.mjs"
