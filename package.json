@@ -9,6 +9,8 @@
     "test": "node --test"
   },
   "dependencies": {
+    "@vercel/blob": "^2.9.0",
+    "@vercel/sandbox": "^5.2.0",
     "next": "16.4.6",
     "openai": "7.57.0",
     "react": "19.3.1",
