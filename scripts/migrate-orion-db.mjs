@@ -40,7 +40,7 @@ try {
     applied_at timestamptz NOT NULL DEFAULT now()
   )`);
   const files = (await readdir(migrationsDir))
-    .filter(name => /^\\d{3}_[a-z0-9_-]+\\.sql$/i.test(name))
+    .filter(name => /^\d{3}_[a-z0-9_-]+\.sql$/i.test(name))
     .sort();
   if (!files.length) throw new Error("No ORION SQL migrations were found.");
   for (const name of files) {
@@ -55,11 +55,11 @@ try {
       "INSERT INTO orion_schema_migrations (migration_name) VALUES ($1)",
       [name],
     );
-    process.stdout.write("Applied " + name + "\\n");
+    process.stdout.write("Applied " + name + "\n");
   }
 } catch (error) {
   try { await client.query("ROLLBACK"); } catch {}
-  process.stderr.write("ORION migration failed: " + String(error?.message || "unknown error") + "\\n");
+  process.stderr.write("ORION migration failed: " + String(error?.message || "unknown error") + "\n");
   process.exitCode = 1;
 } finally {
   if (locked) {
