@@ -1215,7 +1215,7 @@ function Home() {
           <button type="button" className="history-new-chat" onClick={() => { startNewChat(); setHistoryQuery(""); setHistoryDrawerOpen(false); }}>＋ New chat</button>
           <nav className="drawer-navigation" aria-label="ORION navigation">
             <button type="button" className="active" onClick={() => { startNewChat(); setHistoryDrawerOpen(false); }}>⌂ <span>Home</span></button>
-            <button type="button" onClick={() => { startNewChat(); setHistoryDrawerOpen(false); }}>▦ <span>Tools</span></button>
+            <button type="button" onClick={() => { window.location.assign("/workspace"); }}>▦ <span>Tools</span></button>
             <button type="button" onClick={() => { setTaskMode("agent"); setHistoryDrawerOpen(false); composerRef.current?.focus(); }}>✧ <span>Agent</span></button>
             <button type="button" onClick={() => { document.querySelector('[aria-label="Manage ORION memory"]')?.click(); setHistoryDrawerOpen(false); }}>◈ <span>Memory</span></button>
           </nav>
@@ -1295,7 +1295,7 @@ function Home() {
             <button type="button" className="feature-tile tile-create" onClick={() => runQuickAction("agent", "Research this topic using available web search and cite sources.")}>
               <span className="tile-icon">◎</span><strong>Web research</strong><small>Sources & references</small><span className="tile-arrow">↗</span>
             </button>
-            <button type="button" className="feature-tile tile-work" onClick={() => document.getElementById("orion-home-tools")?.scrollIntoView({ behavior: "smooth", block: "center" })}>
+            <button type="button" className="feature-tile tile-work" onClick={() => window.location.assign("/workspace")}>
               <span className="tile-icon">▦</span><strong>Tools</strong><small>Quick actions & utilities</small><span className="tile-arrow">↗</span>
             </button>
           </div>
@@ -1332,7 +1332,7 @@ function Home() {
           <nav className="bottom-navigation" aria-label="Main navigation">
             <button type="button" className="active" onClick={startNewChat}><span>⌂</span>Home</button>
             <button type="button" onClick={() => document.getElementById("orion-home-features")?.scrollIntoView({ behavior: "smooth", block: "start" })}><span>⌕</span>Explore</button>
-            <button type="button" onClick={() => document.getElementById("orion-home-tools")?.scrollIntoView({ behavior: "smooth", block: "center" })}><span>✧</span>Tools</button>
+            <button type="button" onClick={() => window.location.assign("/workspace")}><span>✧</span>Tools</button>
             <button type="button" onClick={() => setHistoryDrawerOpen(true)}><span>◷</span>History</button>
             <button type="button" onClick={() => document.querySelector('[aria-label="Manage ORION memory"]')?.click()}><span>▦</span>More</button>
           </nav>
