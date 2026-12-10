@@ -28,7 +28,7 @@ test("Cloudflare Browser Run denies missing authorization before provider networ
   }), /authorization gate is required/);
   await assert.rejects(runCloudflareBrowserRead({
     accountId: "a".repeat(32), apiToken: "x".repeat(32),
-    url: "https://example.com", authorize: async () => ({ allowed: false }), fetchImpl,
+    url: "https://example.com", tenantId: "tenant-1", idempotencyKey: "task-denied", authorize: async () => ({ allowed: false }), fetchImpl,
   }), /denied by spend authorization/);
   assert.equal(called, false);
 });
