@@ -15,6 +15,7 @@ export async function GET(request) {
     return NextResponse.json({ authenticated: false, error: "OAuth callback is not configured." }, { status: 503 });
   }
   try {
+    const url = new URL(request.url);
     const code = url.searchParams.get("code");
     const state = url.searchParams.get("state");
     if (!code || code.length > 2048 || !verifyGitHubLoginState(request, state)) {
