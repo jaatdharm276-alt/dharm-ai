@@ -73,6 +73,12 @@ jobs:
           psql -h 127.0.0.1 -U orion_test -d orion_test -v ON_ERROR_STOP=1 -f db/migrations/001_orion_remote_browser_control_plane.sql
           psql -h 127.0.0.1 -U orion_test -d orion_test -v ON_ERROR_STOP=1 -f db/migrations/002_orion_auth_sessions.sql
       - run: npm install --no-audit --no-fund
+      - name: Export resolved npm lockfile for repository synchronization
+        uses: actions/upload-artifact@v4
+        with:
+          name: orion-runtime-package-lock
+          path: package-lock.json
+          retention-days: 1
       - name: Run complete test suite
         run: npm test
       - name: Production dependency audit
