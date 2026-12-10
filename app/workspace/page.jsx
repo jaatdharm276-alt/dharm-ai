@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { validateWorkspaceBrowserUrl, validateWorkspaceUpload } from "../../lib/orion-workspace-client-policy.mjs";
 
 const styles = {
   shell: { minHeight: "100vh", background: "#f7f9fc", color: "#172033", fontFamily: "Arial,sans-serif", padding: 20, boxSizing: "border-box" },
@@ -39,9 +38,10 @@ export default function OrionWorkspacePage() {
 
   function navigate(event) {
     event.preventDefault();
-    const checked = validateWorkspaceBrowserUrl(address);
-    if (!checked.allowed) { setNotice(checked.reason); return; }
-    const url = new URL(checked.url);
+    let url;
+    try { url = new URL(/^https?:\/\//i.test(address) ? address : "https://" + address); }
+    catch { setNotice("Enter a valid website address."); return; }
+    if (!["http:", "https:"].includes(url.protocol)) { setNotice("Only HTTP and HTTPS websites are supported."); return; }
     setAddress(url.toString());
     if (nativeAndroid) {
       window.location.href = "orion://browser?url=" + encodeURIComponent(url.toString());
@@ -58,22 +58,15 @@ export default function OrionWorkspacePage() {
     if (!selected.length) return;
     setBusy(true); setNotice("");
     try {
-      const rejected = [];
-      let uploadedCount = 0;
       for (const file of selected) {
-        const checked = validateWorkspaceUpload(file);
-        if (!checked.allowed) { rejected.push(file.name + ": " + checked.reason); continue; }
         const form = new FormData();
         form.append("file", file);
         const response = await fetch("/api/workspace/files", { method: "POST", body: form });
         const data = await response.json();
         if (!response.ok) throw new Error(file.name + ": " + (data.error || "Upload failed."));
-        uploadedCount += 1;
       }
       await refreshFiles();
-      setNotice(rejected.length
-        ? "Uploaded " + uploadedCount + " file(s). Skipped: " + rejected.join("; ")
-        : "Upload complete. Files are stored in your private cloud workspace.");
+      setNotice("Upload complete. Files are stored in your private cloud workspace.");
     } catch (error) { setNotice(error.message); }
     finally { setBusy(false); }
   }
