@@ -71,6 +71,22 @@ public final class BrowserActivity extends Activity {
         settings.setSafeBrowsingEnabled(true);
         browser.setWebChromeClient(new WebChromeClient());
         browser.setWebViewClient(new WebViewClient() {
+            // WebView has no DNS-pinning API. Re-resolve every top-level and
+            // subresource request and fail closed if any answer is non-public.
+            // This materially reduces private-network access, but is not a
+            // substitute for a network stack with connection-level IP pinning.
+            @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (!allowed(uri) || !resolvesOnlyToPublicAddresses(uri.getHost())) {
+                    return new android.webkit.WebResourceResponse(
+                        "text/plain", "UTF-8", 403, "Blocked by ORION network policy",
+                        java.util.Collections.singletonMap("Cache-Control", "no-store"),
+                        new java.io.ByteArrayInputStream("Blocked by ORION network policy".getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                    );
+                }
+                return super.shouldInterceptRequest(view, request);
+            }
+
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return !allowed(request.getUrl());
             }
