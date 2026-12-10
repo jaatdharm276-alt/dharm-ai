@@ -126,3 +126,47 @@ test("rejects environment files and traversal paths before network access", asyn
     );
   }
 });
+
+test("stops GitHub installation-token requests when the Agent is cancelled", async () => {
+  const originalFetch = globalThis.fetch;
+  const controller = new AbortController();
+  let calls = 0;
+  globalThis.fetch = async (_url, init = {}) => {
+    calls += 1;
+    assert.equal(init.signal?.aborted, false);
+    return new Promise((_resolve, reject) => {
+      init.signal.addEventListener("abort", () => {
+        const error = new Error("cancelled");
+        error.name = "AbortError";
+        reject(error);
+      }, { once: true });
+      controller.abort(new DOMException("User cancelled", "AbortError"));
+    });
+  };
+  try {
+    await assert.rejects(
+      inspectInstalledRepository("77", "jaatdharm276-alt/dharm-ai", "list_files", "", 1, null, controller.signal),
+      (error) => error?.name === "AbortError",
+    );
+    assert.equal(calls, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("does not make a GitHub request when the Agent signal is already aborted", async () => {
+  const originalFetch = globalThis.fetch;
+  const controller = new AbortController();
+  controller.abort(new DOMException("User cancelled", "AbortError"));
+  let calls = 0;
+  globalThis.fetch = async () => { calls += 1; throw new Error("must not fetch"); };
+  try {
+    await assert.rejects(
+      inspectInstalledRepository("77", "jaatdharm276-alt/dharm-ai", "list_files", "", 1, null, controller.signal),
+      (error) => error?.name === "AbortError",
+    );
+    assert.equal(calls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
