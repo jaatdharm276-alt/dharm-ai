@@ -7,7 +7,7 @@ This is the first persistence foundation for the remote-browser security control
 - `orion_users`: maps verified external auth subjects to internal user IDs.
 - `orion_tenants` and `orion_tenant_memberships`: active tenant membership and role.
 - `orion_owner_browser_policy`: one global owner-controlled policy row, disabled and kill-switched by default, with optimistic version number.
-- `orion_browser_approvals`: bounded, expiring provider/operation approvals.
+- `orion_browser_approvals`: bounded, expiring provider/operation approvals scoped to one tenant.
 - `orion_usage_reservations`: unique per-tenant idempotency key and reservation state for transactional spend accounting.
 - `orion_browser_sessions`: durable registry for cross-instance emergency termination.
 - `orion_security_audit_events`: metadata-only append-only audit events.
@@ -15,8 +15,8 @@ This is the first persistence foundation for the remote-browser security control
 ## Required production transaction rules
 
 1. Authenticate with the chosen identity provider, then map its verified immutable subject to `orion_users`.
-2. Load active membership server-side. Never accept tenant IDs or roles from request input.
-3. Start a database transaction and set `SET LOCAL orion.tenant_id = '<verified tenant>'` using a parameterized safe transaction-local setting (e.g. `select set_config('orion.tenant_id', $1, true)`). Do not interpolate request strings into SQL.
+2. Before tenant resolution, set the verified internal user ID transaction-locally with parameterized `set_config('orion.user_id', $1, true)`; this permits the authenticated user to read only their own membership rows. Never take this value from request input.
+3. Load active membership server-side, then set the verified tenant with parameterized `set_config('orion.tenant_id', $1, true)`. Never accept tenant IDs or roles from request input.
 4. Lock the owner policy and applicable approval rows; verify approval scope/expiry and policy version.
 5. Reserve usage with a unique `(tenant_id, idempotency_key)` and atomic aggregate/cap check in the same transaction. Concurrent reservations must not exceed approved budget or concurrency.
 6. Insert the browser-session row before/with provider allocation; update its state as the provider session is acquired and terminated.
