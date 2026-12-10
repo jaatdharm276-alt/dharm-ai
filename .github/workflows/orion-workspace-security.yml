@@ -1,0 +1,32 @@
+name: ORION Workspace Security CI
+on:
+  push:
+    branches:
+      - feat/orion-remote-browser-cloud-workspace
+    paths:
+      - "lib/orion-workspace-*.mjs"
+      - "app/api/workspace/**"
+      - "tests/orion-workspace-*.test.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/orion-workspace-security.yml"
+  pull_request:
+    branches:
+      - main
+permissions:
+  contents: read
+jobs:
+  workspace-security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Run complete test suite
+        run: npm test
+      - name: Production dependency audit
+        run: npm audit --omit=dev --audit-level=high
+      - name: Production build
+        run: npm run build
