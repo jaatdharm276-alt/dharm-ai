@@ -1,3 +1,4 @@
+// Provider adapter is deny-by-default until an atomic owner-approved spend ledger is connected.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizePublicHttpsUrl, runCloudflareBrowserRead } from "../lib/orion-cloud-browser-provider.mjs";
