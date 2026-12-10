@@ -1,5 +1,3 @@
-      - "lib/orion-cloud-browser-provider.mjs"
-      - "tests/orion-cloud-browser-provider.test.mjs"
 name: ORION Workspace Security CI
 on:
   push:
@@ -11,6 +9,8 @@ on:
       - "app/api/workspace/**"
       - "app/api/agent/route.js"
       - "lib/orion-agent-guardrails.mjs"
+      - "lib/orion-cloud-browser-provider.mjs"
+      - "tests/orion-cloud-browser-provider.test.mjs"
       - "tests/orion-agent-guardrails.test.mjs"
       - "scripts/smoke-orion-workspace.mjs"
       - "android/**"
