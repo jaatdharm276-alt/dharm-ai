@@ -13,8 +13,8 @@ import android.webkit.WebViewClient;
 import androidx.browser.customtabs.CustomTabsIntent;
 
 public final class MainActivity extends Activity {
-    private static final String APP_URL = "https://dharm-ai.vercel.app/";
-    private static final String APP_HOST = "dharm-ai.vercel.app";
+    private static final String APP_URL = "https://dharm-ai-git-feat-orion-remote-browser-cloud-workspace-dharm-ai.vercel.app/";
+    private static final String APP_HOST = "dharm-ai-git-feat-orion-remote-browser-cloud-workspace-dharm-ai.vercel.app";
     private WebView webView;
 
     @Override
@@ -58,10 +58,15 @@ public final class MainActivity extends Activity {
                 if ("https".equalsIgnoreCase(uri.getScheme()) && APP_HOST.equalsIgnoreCase(uri.getHost())) {
                     return false;
                 }
+                if ("orion".equalsIgnoreCase(uri.getScheme()) && "browser".equalsIgnoreCase(uri.getHost())) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); } catch (Exception ignored) {}
+                    return true;
+                }
+                if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getUserInfo() != null) return true;
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, uri));
                 } catch (Exception ignored) {
-                    // Keep unsupported external schemes inside the safe app boundary.
+                    // Unsupported external hosts remain outside the app.
                 }
                 return true;
             }
@@ -100,3 +105,5 @@ public final class MainActivity extends Activity {
         super.onDestroy();
     }
 }
+
+// Release candidate: HTTPS-only external navigation and explicit ORION deep-link routing.

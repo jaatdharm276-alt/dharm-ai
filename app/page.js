@@ -7,7 +7,6 @@ import { escapeHtml } from "../lib/orion-html.mjs";
 import { formatChatTranscript } from "../lib/orion-export.mjs";
 import { mergeRecognizedSegments } from "../lib/orion-voice.mjs";
 import { shouldUseAgentMode, shouldEscalateAfterChat } from "../lib/orion-routing.mjs";
-import { finalizeIfCurrentRequest } from "../lib/orion-request-lifecycle.mjs";
 
 import {
   useCallback,
@@ -155,7 +154,7 @@ function renderInline(value) {
       "<code>$1</code>"
     )
     .replace(
-      /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+      /\[([^\]]+)\]\((https?:\/\/[^\s)]+|orion:\/\/browser\?[^\s)]+)\)/g,
       '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
     );
 }
@@ -905,12 +904,8 @@ function Home() {
           )
         );
       } finally {
-        // A stopped request can finish after a newer request has started.
-        // Only the request that still owns abortRef may clear the active state.
-        finalizeIfCurrentRequest(abortRef.current, controller, () => {
-          abortRef.current = null;
-          setLoading(false);
-        });
+        abortRef.current = null;
+        setLoading(false);
 
         setTimeout(() => {
           scrollToBottom(false);
@@ -3913,10 +3908,11 @@ const styles = `
       backdrop-filter:blur(25px) saturate(185%)!important;
       overflow:visible!important;
     }
-    /* Let the last message scroll behind the translucent capsule and remain visible in the lower gap. */
+    /* Reserve space for the floating composer so the final message can scroll fully
+       above it instead of remaining hidden underneath the translucent input dock. */
     .chat-screen .messages-container{
-      padding-bottom:calc(5px + env(safe-area-inset-bottom))!important;
-      scroll-padding-bottom:calc(5px + env(safe-area-inset-bottom))!important;
+      padding-bottom:calc(124px + env(safe-area-inset-bottom))!important;
+      scroll-padding-bottom:calc(124px + env(safe-area-inset-bottom))!important;
     }
   }
   @media(max-width:380px){

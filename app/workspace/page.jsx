@@ -41,7 +41,7 @@ export default function OrionWorkspacePage() {
     let url;
     try { url = new URL(/^https?:\/\//i.test(address) ? address : "https://" + address); }
     catch { setNotice("Enter a valid website address."); return; }
-    if (!["http:", "https:"].includes(url.protocol)) { setNotice("Only HTTP and HTTPS websites are supported."); return; }
+    if (url.protocol !== "https:") { setNotice("For browser security, only HTTPS websites are supported."); return; }
     setAddress(url.toString());
     if (nativeAndroid) {
       window.location.href = "orion://browser?url=" + encodeURIComponent(url.toString());
