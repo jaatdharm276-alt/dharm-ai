@@ -45,7 +45,7 @@ test("auth session insert, lookup and revoke are transaction-scoped and paramete
   assert.ok(calls.some(x => x.sql.includes("set_config('orion.auth_token_hash'")));
   assert.ok(calls.some(x => x.sql.includes("set_config('orion.user_id'")));
   const lookupIndex = calls.findIndex(x => x.sql.includes("SELECT user_id::text AS"));
-  const userScopeIndex = calls.findIndex(x => x.sql.includes("set_config('orion.user_id'"));
+  const userScopeIndex = calls.findLastIndex(x => x.sql.includes("set_config('orion.user_id'"));
   const revokeIndex = calls.findIndex(x => x.sql.includes("UPDATE orion_auth_sessions"));
   assert.ok(lookupIndex >= 0 && lookupIndex < userScopeIndex && userScopeIndex < revokeIndex);
   assert.ok(calls.every(x => !x.values?.includes(undefined)));
