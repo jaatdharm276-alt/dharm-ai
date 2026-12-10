@@ -115,12 +115,31 @@ public final class BrowserActivity extends Activity {
         String host = uri.getHost();
         if (host == null) return false;
         String h = host.toLowerCase(Locale.ROOT);
-        if (h.equals("localhost") || h.endsWith(".localhost") || h.equals("metadata.google.internal")) return false;
+        while (h.endsWith(".")) h = h.substring(0, h.length() - 1);
+        if (h.isEmpty() || h.equals("localhost") || h.endsWith(".localhost") || h.equals("metadata.google.internal")) return false;
+
+        // Reject literal IPv6 addresses that point to local, private, link-local,
+        // multicast, or otherwise non-public interfaces.
+        if (h.indexOf(':') >= 0) {
+            try {
+                InetAddress address = InetAddress.getByName(h);
+                if (address.isAnyLocalAddress() || address.isLoopbackAddress()
+                    || address.isLinkLocalAddress() || address.isSiteLocalAddress()
+                    || address.isMulticastAddress()) return false;
+                byte[] bytes = address.getAddress();
+                if (bytes.length == 16 && (bytes[0] & 0xFE) == 0xFC) return false; // IPv6 ULA fc00::/7
+            } catch (Exception e) { return false; }
+        }
+
+        // Reject private/reserved IPv4 literals, including common special-use ranges.
         if (h.matches("\\d{1,3}(\\.\\d{1,3}){3}")) {
             try {
                 byte[] b = InetAddress.getByName(h).getAddress();
+                if (b.length != 4) return false;
                 int a=b[0]&255, c=b[1]&255;
-                if (a==0 || a==10 || a==127 || a>=224 || (a==169&&c==254) || (a==172&&c>=16&&c<=31) || (a==192&&c==168)) return false;
+                if (a==0 || a==10 || a==127 || a>=224 || (a==100&&c>=64&&c<=127)
+                    || (a==169&&c==254) || (a==172&&c>=16&&c<=31)
+                    || (a==192&&c==168) || (a==198&&(c==18||c==19))) return false;
             } catch (Exception e) { return false; }
         }
         return true;
