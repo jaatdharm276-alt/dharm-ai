@@ -37,11 +37,32 @@ permissions:
 jobs:
   workspace-security:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: orion_test
+          POSTGRES_PASSWORD: test_only_password
+          POSTGRES_DB: orion_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U orion_test -d orion_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Apply PostgreSQL control-plane migration in disposable CI database
+        env:
+          PGPASSWORD: test_only_password
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          psql -h 127.0.0.1 -U orion_test -d orion_test -v ON_ERROR_STOP=1 -f db/migrations/001_orion_remote_browser_control_plane.sql
       - run: npm install --no-audit --no-fund
       - name: Run complete test suite
         run: npm test
