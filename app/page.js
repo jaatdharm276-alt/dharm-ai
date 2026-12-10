@@ -1463,6 +1463,17 @@ function Home() {
             >
               <div className="chat-composer-dock">
                 <button type="button" className="composer-plus-button" aria-label="Choose mode and voice language" aria-expanded={composerToolsOpen} onClick={() => setComposerToolsOpen((open) => !open)}>+</button>
+                <textarea
+                  ref={composerRef}
+                  className="chat-input-line"
+                  value={input}
+                  onChange={(event) => setInput(event.target.value)}
+                  onKeyDown={handleKeyDown}
+                  placeholder="यहाँ संदेश लिखें…"
+                  aria-label="Write a message to ORION AI"
+                  rows={1}
+                  disabled={loading}
+                />
                 <button
                   type="button"
                   className={listening ? "icon-button listening" : "icon-button"}
@@ -1488,17 +1499,6 @@ function Home() {
                   ↑
                 </button>
               </div>
-              <textarea
-                ref={composerRef}
-                className="chat-input-line"
-                value={input}
-                onChange={(event) => setInput(event.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="यहाँ संदेश लिखें…"
-                aria-label="Write a message to ORION AI"
-                rows={1}
-                disabled={loading}
-              />
             </form>
             <p className="composer-credit">
               Powered by Dharm AI · Created by Dharmraj jat
@@ -3783,7 +3783,7 @@ const styles = `
     border:0!important;border-radius:0!important;outline:none!important;
     padding:8px 10px!important;margin:0!important;
     background:transparent!important;color:#173d59!important;
-    box-shadow:none!important;font:500 14px/1.45 inherit;
+    box-shadow:none!important;font:inherit;
   }
   .chat-input-line::placeholder{color:#7895a9}
   @media(max-width:700px){
@@ -3796,75 +3796,73 @@ const styles = `
       position:absolute!important;inset:0!important;
       width:100%;height:100%!important;min-height:0!important;
       overflow-y:auto!important;overflow-x:hidden!important;
-      padding:8px 3px calc(172px + env(safe-area-inset-bottom))!important;
+      padding:8px 3px calc(112px + env(safe-area-inset-bottom))!important;
       margin:0!important;border:0!important;
       scroll-padding-top:12px;
-      scroll-padding-bottom:calc(172px + env(safe-area-inset-bottom));
-      overscroll-behavior-y:contain;
-      -webkit-overflow-scrolling:touch;
+      scroll-padding-bottom:calc(112px + env(safe-area-inset-bottom));
+      overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;
       scrollbar-width:none;
     }
     .messages-container::-webkit-scrollbar{display:none}
     .chat-composer{
       position:absolute!important;z-index:8!important;
       left:12px!important;right:12px!important;
-      bottom:calc(4px + env(safe-area-inset-bottom))!important;
+      bottom:calc(7px + env(safe-area-inset-bottom))!important;
       width:auto!important;max-width:none!important;
-      display:flex!important;flex-direction:column!important;
-      align-items:stretch!important;justify-content:flex-start!important;
-      gap:2px!important;padding:0!important;margin:0!important;
-      overflow:visible!important;border:0!important;
-      border-radius:0!important;background:transparent!important;
-      box-shadow:none!important;backdrop-filter:none!important;
-      -webkit-backdrop-filter:none!important;
+      display:block!important;margin:0!important;padding:0!important;
+      border:0!important;border-radius:0!important;
+      background:transparent!important;box-shadow:none!important;
+      overflow:visible!important;
     }
     .chat-composer-dock{
-      order:0;display:flex;align-items:center;justify-content:space-between;
-      gap:12px;width:100%;min-height:66px;padding:8px 10px;
-      border:1px solid rgba(255,255,255,.94);border-radius:36px;
-      background:linear-gradient(125deg,rgba(255,255,255,.66),rgba(198,229,247,.36) 52%,rgba(255,255,255,.58));
-      box-shadow:inset 0 1.5px 1px rgba(255,255,255,.98),inset 0 -1px rgba(86,151,188,.12),0 10px 28px rgba(54,118,157,.20);
-      -webkit-backdrop-filter:blur(30px) saturate(190%);
-      backdrop-filter:blur(30px) saturate(190%);
+      display:flex!important;flex-direction:row!important;
+      align-items:center!important;justify-content:space-between!important;
+      gap:8px!important;width:100%!important;min-height:68px!important;
+      padding:7px 9px!important;
+      border:1px solid rgba(255,255,255,.96)!important;border-radius:38px!important;
+      background:linear-gradient(125deg,rgba(255,255,255,.76),rgba(198,229,247,.48) 52%,rgba(255,255,255,.72))!important;
+      box-shadow:inset 0 1.5px 1px rgba(255,255,255,.98),inset 0 -1px rgba(86,151,188,.12),0 10px 28px rgba(54,118,157,.20)!important;
+      -webkit-backdrop-filter:blur(30px) saturate(190%)!important;
+      backdrop-filter:blur(30px) saturate(190%)!important;
       pointer-events:auto;
     }
     .chat-composer .composer-plus-button,
     .chat-composer .icon-button,
     .chat-composer .send-button{
-      width:48px!important;height:48px!important;min-width:48px!important;
-      flex:0 0 48px!important;border-radius:50%!important;
+      width:46px!important;height:46px!important;min-width:46px!important;
+      flex:0 0 46px!important;border-radius:50%!important;
       display:grid!important;place-items:center!important;
-      border:1px solid rgba(255,255,255,.96)!important;
-      background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(207,234,248,.76))!important;
+      border:1px solid rgba(255,255,255,.98)!important;
+      background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(207,234,248,.78))!important;
       color:#174d78!important;
       box-shadow:inset 0 1px rgba(255,255,255,.98),0 5px 14px rgba(52,119,158,.14)!important;
     }
     .chat-composer .composer-plus-button{font-size:27px!important;font-weight:400}
+    .chat-composer .chat-input-line{
+      order:0!important;display:block!important;
+      flex:1 1 auto!important;width:0!important;min-width:0!important;
+      min-height:42px!important;height:42px!important;max-height:88px!important;
+      padding:8px 4px!important;margin:0!important;
+      border:0!important;border-radius:0!important;
+      background:transparent!important;color:#153e5e!important;
+      font-size:15px!important;line-height:1.4!important;
+      box-shadow:none!important;resize:none!important;
+      -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+    }
+    .chat-composer .chat-input-line::placeholder{color:rgba(54,96,124,.70)}
     .chat-composer .icon-button svg{width:22px;height:22px}
     .chat-composer .send-button{
       background:linear-gradient(145deg,#56c6f5,#188bd4)!important;
       color:#fff!important;font-size:25px!important;
       box-shadow:inset 0 1px rgba(255,255,255,.60),0 7px 17px rgba(26,139,211,.28)!important;
     }
-    .chat-composer .chat-input-line{
-      order:1;flex:0 0 auto!important;width:100%!important;
-      min-height:38px!important;height:38px!important;max-height:100px!important;
-      padding:5px 20px 8px!important;margin:0!important;
-      border:0!important;border-bottom:1px solid rgba(255,255,255,.46)!important;
-      border-radius:0!important;background:transparent!important;
-      color:#153e5e!important;font-size:15px!important;line-height:1.45!important;
-      box-shadow:none!important;
-      -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
-    }
-    .chat-composer .chat-input-line::placeholder{color:rgba(54,96,124,.64)}
     .composer-credit{display:none!important}
     .composer-tools-panel{
       position:absolute!important;z-index:10!important;
       left:14px!important;right:14px!important;
-      bottom:calc(126px + env(safe-area-inset-bottom))!important;
+      bottom:calc(84px + env(safe-area-inset-bottom))!important;
       width:auto!important;max-width:none!important;
-      border:1px solid rgba(255,255,255,.92)!important;
-      border-radius:22px!important;
+      border:1px solid rgba(255,255,255,.92)!important;border-radius:22px!important;
       background:linear-gradient(145deg,rgba(255,255,255,.90),rgba(201,230,247,.76))!important;
       box-shadow:inset 0 1px #fff,0 10px 26px rgba(52,115,154,.18)!important;
       -webkit-backdrop-filter:blur(28px) saturate(180%)!important;
