@@ -31,6 +31,7 @@ test("auth session insert, lookup and revoke are transaction-scoped and paramete
   const { pool, calls } = fakePool(async sql => {
     if (sql.includes("INSERT INTO orion_auth_sessions")) return { rows: [{ id: "session-1" }], rowCount: 1 };
     if (sql.includes("SELECT s.user_id")) return { rows: [{ userId: "00000000-0000-0000-0000-000000000011" }], rowCount: 1 };
+    if (sql.includes("SELECT user_id::text AS")) return { rows: [{ userId: "00000000-0000-0000-0000-000000000011" }], rowCount: 1 };
     if (sql.includes("UPDATE orion_auth_sessions")) return { rows: [], rowCount: 1 };
     return { rows: [], rowCount: 0 };
   });
@@ -43,6 +44,10 @@ test("auth session insert, lookup and revoke are transaction-scoped and paramete
   assert.equal(await store.revokeAuthSession(tokenHash), true);
   assert.ok(calls.some(x => x.sql.includes("set_config('orion.auth_token_hash'")));
   assert.ok(calls.some(x => x.sql.includes("set_config('orion.user_id'")));
+  const lookupIndex = calls.findIndex(x => x.sql.includes("SELECT user_id::text AS"));
+  const userScopeIndex = calls.findIndex(x => x.sql.includes("set_config('orion.user_id'"));
+  const revokeIndex = calls.findIndex(x => x.sql.includes("UPDATE orion_auth_sessions"));
+  assert.ok(lookupIndex >= 0 && lookupIndex < userScopeIndex && userScopeIndex < revokeIndex);
   assert.ok(calls.every(x => !x.values?.includes(undefined)));
 });
 
