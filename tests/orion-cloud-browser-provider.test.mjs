@@ -1,4 +1,5 @@
 // Provider adapter is deny-by-default until an atomic owner-approved spend ledger is connected.
+// Cloud browser tests run in the same CI gate as the workspace security suite.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizePublicHttpsUrl, runCloudflareBrowserRead } from "../lib/orion-cloud-browser-provider.mjs";
