@@ -1,6 +1,6 @@
 # ORION Browser and File Workspace Security Contract
 
-Status: security-policy foundation only. This change does not ship a browser runtime, persistent file storage, upload/download API, malware scanner, authenticated browser session, or user interface. It must not be presented as an available end-user browser or file-workspace feature.
+Scope: this document describes the browser/file guardrail helper and its limits; it is not a statement that the entire ORION app lacks a workspace UI or file API. The app has a restricted `/workspace` preview and private Vercel Blob file endpoints, documented separately in `ORION-BROWSER-FILE-WORKSPACE-V1.md`. Those features are not a remote browser runtime, malware scanner, authenticated tenant workspace, or proof of production-grade network isolation.
 
 ## Browser policy boundary
 - Accept only absolute HTTP(S) URLs; reject embedded credentials, local/internal hostnames, private, loopback, link-local, multicast, documentation, benchmarking, and reserved IP literals, plus non-standard ports.
