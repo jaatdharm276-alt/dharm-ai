@@ -1,0 +1,48 @@
+# ORION Authentication and PostgreSQL Runtime
+
+This is the first-workstream implementation for the remote-browser project. It adds GitHub OAuth login and PostgreSQL-backed sessions. It does not enable browser allocation or implement the Owner Control Room.
+
+## Runtime components
+
+- `lib/orion-db.mjs`: pooled PostgreSQL connection using the least-privilege `DATABASE_URL`; production requires TLS (`DATABASE_SSL=require`).
+- `lib/orion-auth.mjs`: OAuth state protection, code exchange, verified GitHub user lookup, opaque session token, SHA-256 token hash, and HttpOnly cookie helpers.
+- `app/api/auth/github`: login redirect and callback.
+- `app/api/auth/session`: no-store login status.
+- `app/api/auth/logout`: same-origin logout with server-side session revocation.
+- `lib/orion-auth-identity.mjs`: maps the session cookie to the internal ORION user UUID and active tenant membership.
+- `lib/orion-postgres-remote-browser-store.mjs`: provisions a per-user tenant and persists/revokes login sessions.
+- `db/migrations/002_orion_auth_sessions.sql`: durable token-hash session table with row-level security.
+
+## Server environment
+
+Set values in deployment settings, never in `NEXT_PUBLIC_*` variables:
+
+- `DATABASE_URL`: least-privilege PostgreSQL runtime connection.
+- `DATABASE_SSL=require`: required in production.
+- `ORION_MIGRATION_DATABASE_URL`: separate migration-owner connection; do not reuse the runtime role in production.
+- `ORION_MIGRATION_DATABASE_SSL=require`: required for production migrations.
+- `ORION_GITHUB_OAUTH_CLIENT_ID` and `ORION_GITHUB_OAUTH_CLIENT_SECRET`.
+- `ORION_GITHUB_OAUTH_REDIRECT_URI`: exact HTTPS callback URL, e.g. `https://YOUR_DOMAIN/api/auth/github/callback`.
+- `ORION_AUTH_SESSION_SECRET`: cryptographically random secret with at least 32 characters.
+- `ORION_BOOTSTRAP_GITHUB_USER_ID`: optional numeric GitHub user ID assigned owner role in that user's own workspace. Other users receive member.
+
+## Database rollout
+
+1. Provision a dedicated PostgreSQL database with TLS.
+2. Apply migrations in order using the migration-owner role.
+3. Create separate migration-owner and runtime roles. The runtime role must not be superuser and must not have `BYPASSRLS`; grant only required table operations. Keep owner-policy writes restricted.
+4. Configure the GitHub OAuth App callback URL exactly as `ORION_GITHUB_OAUTH_REDIRECT_URI`.
+5. Set the server environment values and verify `/api/auth/github`, `/api/auth/session`, and `/api/auth/logout`.
+6. Confirm that only the SHA-256 token hash is stored in the session table.
+
+## Migration runner
+
+Run `npm run db:migrate`. In production, it uses `ORION_MIGRATION_DATABASE_URL` and `ORION_MIGRATION_DATABASE_SSL=require`; the application continues to use `DATABASE_URL` and `DATABASE_SSL=require`. The migration-owner URL falls back to `DATABASE_URL` only for local/disposable CI environments. Migrations are ordered, serialized with a PostgreSQL advisory lock, and recorded in `orion_schema_migrations`.
+
+## Identity provisioning
+
+The OAuth callback verifies the GitHub identity before provisioning the internal user UUID, personal tenant, and active membership. The optional bootstrap GitHub numeric ID assigns owner only to that exact account. The auth identity resolver reads the opaque session cookie and resolves the active membership from PostgreSQL; request-supplied user or tenant IDs are not trusted.
+
+## Release gate
+
+The code and disposable-PostgreSQL CI checks are not proof of a live production setup. No production database has been provisioned, no OAuth App credentials have been connected, and no live login has been completed in this work session. Keep the feature fail-closed until external configuration and live tests are complete. This does not authorize paid services, merge, deployment, or starting the Owner Control Room workstream.
