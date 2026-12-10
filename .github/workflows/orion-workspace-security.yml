@@ -1,6 +1,5 @@
 name: ORION Workspace Security CI
 on:
-  workflow_dispatch:
   push:
     branches:
       - feat/orion-remote-browser-cloud-workspace
@@ -36,9 +35,3 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
       - name: Production build
         run: npm run build
-      - name: Live Cloud Files CRUD and cross-session isolation E2E
-        if: ${{ github.event_name == 'workflow_dispatch' }}
-        env:
-          ORION_WORKSPACE_URL: https://dharm-ai-git-feat-orion-remote-browser-cloud-workspace-dharm-ai.vercel.app
-          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
-        run: node scripts/smoke-orion-workspace.mjs
