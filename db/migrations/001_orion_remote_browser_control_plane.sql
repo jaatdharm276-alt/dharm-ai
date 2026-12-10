@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS orion_tenant_memberships (
   created_at timestamptz NOT NULL DEFAULT now(),
   revoked_at timestamptz,
   PRIMARY KEY (user_id, tenant_id),
-  CHECK ((active AND revoked_at IS NULL) OR (NOT active))
+  CHECK ((active AND revoked_at IS NULL) OR (NOT active AND revoked_at IS NOT NULL))
 );
 CREATE INDEX IF NOT EXISTS orion_memberships_tenant_active_idx
   ON orion_tenant_memberships (tenant_id, user_id) WHERE active;
@@ -49,12 +49,12 @@ CREATE TABLE IF NOT EXISTS orion_owner_browser_policy (
   version bigint NOT NULL DEFAULT 1 CHECK (version > 0),
   updated_at timestamptz NOT NULL DEFAULT now(),
   updated_by uuid REFERENCES orion_users(id) ON DELETE RESTRICT,
-  CHECK (NOT enabled OR (NOT kill_switch AND approval_id IS NOT NULL AND approval_expires_at > now()))
+  CHECK (NOT enabled OR (NOT kill_switch AND approval_id IS NOT NULL AND approval_expires_at IS NOT NULL))
 );
 
 CREATE TABLE IF NOT EXISTS orion_browser_approvals (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  tenant_id text REFERENCES orion_tenants(id) ON DELETE RESTRICT,
+  tenant_id text NOT NULL REFERENCES orion_tenants(id) ON DELETE RESTRICT,
   provider text NOT NULL CHECK (provider = 'cloudflare-browser-run'),
   operations text[] NOT NULL CHECK (cardinality(operations) > 0),
   max_browser_ms integer NOT NULL CHECK (max_browser_ms BETWEEN 1000 AND 15000),
@@ -68,6 +68,12 @@ CREATE TABLE IF NOT EXISTS orion_browser_approvals (
 );
 CREATE INDEX IF NOT EXISTS orion_browser_approvals_active_idx
   ON orion_browser_approvals (tenant_id, expires_at) WHERE revoked_at IS NULL;
+
+ALTER TABLE orion_owner_browser_policy
+  DROP CONSTRAINT IF EXISTS orion_owner_browser_policy_approval_id_fkey;
+ALTER TABLE orion_owner_browser_policy
+  ADD CONSTRAINT orion_owner_browser_policy_approval_id_fkey
+  FOREIGN KEY (approval_id) REFERENCES orion_browser_approvals(id) ON DELETE RESTRICT;
 
 CREATE TABLE IF NOT EXISTS orion_usage_reservations (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -145,13 +151,14 @@ ALTER TABLE orion_security_audit_events ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS orion_membership_tenant_scope ON orion_tenant_memberships;
 CREATE POLICY orion_membership_tenant_scope ON orion_tenant_memberships
-  USING (tenant_id = current_setting('orion.tenant_id', true))
+  USING (tenant_id = current_setting('orion.tenant_id', true)
+      OR user_id::text = current_setting('orion.user_id', true))
   WITH CHECK (tenant_id = current_setting('orion.tenant_id', true));
 
 DROP POLICY IF EXISTS orion_approval_tenant_scope ON orion_browser_approvals;
 CREATE POLICY orion_approval_tenant_scope ON orion_browser_approvals
-  USING (tenant_id IS NULL OR tenant_id = current_setting('orion.tenant_id', true))
-  WITH CHECK (tenant_id IS NULL OR tenant_id = current_setting('orion.tenant_id', true));
+  USING (tenant_id = current_setting('orion.tenant_id', true))
+  WITH CHECK (tenant_id = current_setting('orion.tenant_id', true));
 
 DROP POLICY IF EXISTS orion_reservation_tenant_scope ON orion_usage_reservations;
 CREATE POLICY orion_reservation_tenant_scope ON orion_usage_reservations
