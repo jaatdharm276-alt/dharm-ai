@@ -1,0 +1,59 @@
+name: ORION Cloud Workspace Live E2E
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/api/workspace/**"
+      - "lib/orion-workspace-*.mjs"
+      - "scripts/smoke-orion-workspace.mjs"
+      - ".github/workflows/orion-workspace-live-e2e.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orion-workspace-live-e2e
+  cancel-in-progress: false
+
+jobs:
+  cloud-files-live-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      ORION_WORKSPACE_URL: https://dharm-ai.vercel.app
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      EXPECTED_SHA: ${{ github.sha }}
+    steps:
+      - name: Checkout tested commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Wait for exact production deployment
+        shell: bash
+        run: |
+          ready=false
+          for attempt in $(seq 1 36); do
+            actual_sha=$(curl --silent --show-error --head "$ORION_WORKSPACE_URL/api/health" 2>/dev/null | awk 'tolower($1) == "x-orion-deployment-sha:" {gsub("\\r", "", $2); print $2}' | tail -n 1)
+            if [ "$actual_sha" = "$EXPECTED_SHA" ]; then
+              ready=true
+              break
+            fi
+            sleep 10
+          done
+          if [ "$ready" != "true" ]; then
+            echo "::error::Production did not serve the exact tested commit $EXPECTED_SHA."
+            echo "Last observed deployment SHA: ${actual_sha:-missing}"
+            exit 1
+          fi
+          echo "Production is serving exact commit $actual_sha"
+
+      - name: Run real Cloud Files CRUD and session-isolation smoke
+        run: node scripts/smoke-orion-workspace.mjs
