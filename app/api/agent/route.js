@@ -399,10 +399,25 @@ async function searchWeb(query, signal, objective = "") {
     // government domain, try its canonical www/apex landing and services paths.
     // Redirects are constrained by enrichSearchResultsWithPageContent to the
     // same host family, and only pages with relevant extracted text are kept.
-    const directCandidates = ["/services", "/", "/about-us"].flatMap((path) => [
-      "https://www." + host + path,
-      "https://" + host + path,
-    ]).map((url) => ({
+    const explicitUrls = [...String(objective || "").matchAll(/https:\/\/[^\s"'<>]+/gi)]
+      .map((match) => match[0].replace(/[),.;!?]+$/, ""))
+      .flatMap((value) => {
+        try {
+          const url = new URL(value);
+          const candidateHost = url.hostname.toLowerCase();
+          const matchesRequestedHost = candidateHost === host || candidateHost.endsWith("." + host);
+          return matchesRequestedHost && isSafePublicPageUrl(url.toString()) ? [url.toString()] : [];
+        } catch {
+          return [];
+        }
+      });
+    const directCandidates = [
+      ...explicitUrls,
+      ...["/services", "/", "/about-us"].flatMap((path) => [
+        "https://www." + host + path,
+        "https://" + host + path,
+      ]),
+    ].map((url) => ({
       title: "Official website: " + host,
       url,
       content: "",
