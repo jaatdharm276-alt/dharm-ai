@@ -20,7 +20,7 @@ try {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      message: "Use only this official Government of India domain for evidence. According to this exact official Government of India page https://www.india.gov.in/category/benefits-social-development/subcategory/persons-with-disabilities/details/accessible-india-campaign-sugamya-bharat-abhiyan, what is the official name of the nationwide campaign launched by the Department of Empowerment of Persons with Disabilities to provide universal accessibility? Answer with the campaign name only, make no other factual claims, and cite this exact HTTPS page URL.",
+      message: "What is the official name of the Accessible India Campaign, also known as Sugamya Bharat Abhiyan? Find and cite the official Government of India page https://www.india.gov.in/category/benefits-social-development/subcategory/persons-with-disabilities/details/accessible-india-campaign-sugamya-bharat-abhiyan. Answer with the official campaign name only.",
       messages: [],
       memories: [],
     }),
