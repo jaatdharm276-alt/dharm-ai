@@ -50,7 +50,9 @@ try {
     headers: { origin },
     body: form,
   }, sessionA);
-  assert.equal(upload.status, 201, "private Blob upload must succeed; received " + upload.status + ": " + await upload.text());
+  if (upload.status !== 201) {
+    throw new Error("Private Blob upload must succeed; received HTTP " + upload.status + ": " + await upload.text());
+  }
   const uploaded = await upload.json();
   pathname = uploaded?.file?.pathname || "";
   assert.ok(pathname, "upload must return a storage path");
