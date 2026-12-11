@@ -500,24 +500,33 @@ async function callModel(messages, options = {}, signal) {
       });
       if (response.ok) break;
       const detail = await response.text().catch(() => "");
-      const isTpmLimit = response.status === 429 && /tokens per minute/i.test(detail);
-      if (isTpmLimit && attempt < 2) {
-        const retrySeconds = Number(detail.match(/try again in ([0-9]+(?:\.[0-9]+)?)s/i)?.[1] || 5);
-        const delayMs = Math.min(20_000, Math.max(1_000, Math.ceil(retrySeconds * 1000) + 2000));
-        await waitForProviderRetry(delayMs, requestSignal);
-        continue;
+      const retryAfter = response.headers.get("retry-after");
+      let retryDelayMs = 0;
+      if (response.status === 429) {
+        if (retryAfter) {
+          const seconds = Number(retryAfter);
+          const parsedMs = Number.isFinite(seconds) && seconds >= 0
+            ? seconds * 1000
+            : Math.max(0, Date.parse(retryAfter) - Date.now());
+          if (Number.isFinite(parsedMs) && parsedMs > 0) retryDelayMs = parsedMs;
+        }
+        if (!retryDelayMs) {
+          const retryMatch = detail.match(/try again in\\s+([0-9]+(?:\\.[0-9]+)?)\\s*s/i);
+          if (retryMatch) retryDelayMs = Math.ceil(Number(retryMatch[1]) * 1000);
+        }
+        // Groq can rate-limit requests/minute as well as tokens/minute. Retry
+        // only explicit HTTP 429 responses, honoring provider guidance while
+        // bounding the wait so an exhausted account quota cannot stall a run.
+        if (attempt < 2) {
+          const fallbackDelayMs = [1500, 3000][attempt] || 3000;
+          await waitForProviderRetry(Math.min(20_000, Math.max(1000, retryDelayMs || fallbackDelayMs)), requestSignal);
+          continue;
+        }
       }
       const error = new Error("The AI provider returned HTTP " + response.status + ".");
       error.code = response.status === 429 ? "GROQ_RATE_LIMITED" : "GROQ_PROVIDER_HTTP_ERROR";
       error.providerStatus = response.status;
-      const retryAfter = response.headers.get("retry-after");
-      if (response.status === 429 && retryAfter) {
-        const seconds = Number(retryAfter);
-        const parsedMs = Number.isFinite(seconds) && seconds >= 0
-          ? seconds * 1000
-          : Math.max(0, Date.parse(retryAfter) - Date.now());
-        if (Number.isFinite(parsedMs) && parsedMs > 0) error.retryAfterMs = Math.min(10_000, parsedMs);
-      }
+      if (response.status === 429 && retryDelayMs > 0) error.retryAfterMs = Math.min(20_000, retryDelayMs);
       throw error;
     }
   } catch (error) {
