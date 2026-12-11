@@ -12,6 +12,52 @@ function reply(data, status = 200, cookie = null) {
   return Response.json(data, { status, headers });
 }
 
+const MAX_MULTIPART_BODY_BYTES = MAX_WORKSPACE_FILE_BYTES + 256 * 1024;
+
+async function readBoundedFormData(request) {
+  const declaredLength = Number(request.headers.get("content-length") || 0);
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_MULTIPART_BODY_BYTES) {
+    const error = new Error("Upload request body is too large.");
+    error.status = 413;
+    throw error;
+  }
+  if (!request.body) {
+    const error = new Error("Upload request body is missing.");
+    error.status = 400;
+    throw error;
+  }
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_MULTIPART_BODY_BYTES) {
+        await reader.cancel().catch(() => {});
+        const error = new Error("Upload request body is too large.");
+        error.status = 413;
+        throw error;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new Request(request.url, {
+    method: "POST",
+    headers: request.headers,
+    body,
+  }).formData();
+}
+
 export async function GET(request) {
   const { session, cookie } = ensureWorkspaceSession(request);
   try {
@@ -34,7 +80,7 @@ export async function POST(request) {
   const session = verifyWorkspaceSession(request);
   if (!session) return reply({ error: "Open the workspace first to create a session." }, 401);
   try {
-    const form = await request.formData();
+    const form = await readBoundedFormData(request);
     const file = form.get("file");
     if (!(file instanceof File)) return reply({ error: "Choose a file to upload." }, 400);
     if (file.size < 1 || file.size > MAX_WORKSPACE_FILE_BYTES) return reply({ error: "File must be between 1 byte and 10 MB." }, 413);
@@ -52,7 +98,10 @@ export async function POST(request) {
     const pathname = workspacePrefix(session.id) + randomUUID() + "-" + validation.name;
     const blob = await put(pathname, bytes, { access: "private", addRandomSuffix: false, contentType: file.type, allowOverwrite: false });
     return reply({ file: { pathname: blob.pathname, size: file.size, uploadedAt: new Date().toISOString() } }, 201);
-  } catch {
+  } catch (error) {
+    if (error?.status === 413 || error?.status === 400) {
+      return reply({ error: error.message }, error.status);
+    }
     return reply({ error: "Upload failed. Please try again." }, 500);
   }
 }
