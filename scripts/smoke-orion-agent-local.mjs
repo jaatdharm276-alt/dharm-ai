@@ -20,7 +20,7 @@ try {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      message: "According to this exact official Government of India page https://www.india.gov.in/category/benefits-social-development/subcategory/persons-with-disabilities/details/accessible-india-campaign-sugamya-bharat-abhiyan, what is the name of the campaign that promotes accessibility for persons with disabilities? Answer with the campaign name only, make no other factual claims, and cite this exact HTTPS page URL.",
+      message: "According to this exact official Government of India page https://www.india.gov.in/spotlight/accessible-india-campaign, what is the name of the campaign that promotes accessibility for persons with disabilities? Answer with the campaign name only, make no other factual claims, and cite this exact HTTPS page URL.",
       messages: [],
       memories: [],
     }),
