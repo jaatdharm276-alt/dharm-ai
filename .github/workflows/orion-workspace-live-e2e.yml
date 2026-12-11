@@ -41,7 +41,7 @@ jobs:
         run: |
           ready=false
           for attempt in $(seq 1 36); do
-            actual_sha=$(curl --silent --show-error --head "$ORION_WORKSPACE_URL/api/health" 2>/dev/null | awk 'tolower($1) == "x-orion-deployment-sha:" {gsub("\\r", "", $2); print $2}' | tail -n 1)
+            actual_sha=$(curl --silent --show-error --head "$ORION_WORKSPACE_URL/api/health" 2>/dev/null | awk 'tolower($1) == "x-orion-deployment-sha:" {gsub("\r", "", $2); print $2}' | tail -n 1)
             if [ "$actual_sha" = "$EXPECTED_SHA" ]; then
               ready=true
               break
