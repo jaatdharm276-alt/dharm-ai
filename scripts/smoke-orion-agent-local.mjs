@@ -20,7 +20,7 @@ try {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      message: "What is the official name of the Accessible India Campaign, also known as Sugamya Bharat Abhiyan? Find and cite the official Government of India page https://www.india.gov.in/category/benefits-social-development/subcategory/persons-with-disabilities/details/accessible-india-campaign-sugamya-bharat-abhiyan. Answer with the official campaign name only.",
+      message: "According to this official Government of India page https://www.india.gov.in/category/education-learning/subcategory/school-education/details/website-of-sarva-shiksha-abhiyan, what is the name of the programme identified by the page title? Answer with the official programme name only and cite this exact HTTPS page URL.",
       messages: [],
       memories: [],
     }),
@@ -79,8 +79,8 @@ try {
 
   console.log(JSON.stringify({ status: "diagnostic", terminalStage, searchSucceeded, observedStages: [...new Set(stages)], statusEvents, answerPreview: answer.slice(0, 500) }, null, 2));
 
-  if (!/(?:Accessible India Campaign|Sugamya Bharat Abhiyan)/i.test(answer)) {
-    throw new Error("Official-page answer did not identify the campaign by its official English or Hindi name. Observed answer: " + answer.slice(0, 800));
+  if (!/Sarva Shiksha Abhiyan/i.test(answer)) {
+    throw new Error("Official-page answer did not identify the programme by its official name. Observed answer: " + answer.slice(0, 800));
   }
 
   const evidence = assertVerifiedAgentResponse({
