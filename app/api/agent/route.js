@@ -511,7 +511,7 @@ async function callModel(messages, options = {}, signal) {
           if (Number.isFinite(parsedMs) && parsedMs > 0) retryDelayMs = parsedMs;
         }
         if (!retryDelayMs) {
-          const retryMatch = detail.match(/try again in\\s+([0-9]+(?:\\.[0-9]+)?)\\s*s/i);
+          const retryMatch = detail.match(/try again in\s+([0-9]+(?:\.[0-9]+)?)\s*s/i);
           if (retryMatch) retryDelayMs = Math.ceil(Number(retryMatch[1]) * 1000);
         }
         // Groq can rate-limit requests/minute as well as tokens/minute. Retry
