@@ -110,9 +110,26 @@ export async function DELETE(request) {
   if (!hasSameOrigin(request)) return reply({ error: "Cross-origin delete blocked." }, 403);
   const session = verifyWorkspaceSession(request);
   if (!session) return reply({ error: "Workspace session missing." }, 401);
+
+  let payload;
   try {
-    const { pathname } = await request.json();
-    if (!isWorkspacePath(pathname, session.id)) return reply({ error: "File not found in this workspace." }, 404);
+    const declaredLength = Number(request.headers.get("content-length") || 0);
+    if (Number.isFinite(declaredLength) && declaredLength > 4096) {
+      return reply({ error: "Delete request body is too large." }, 413);
+    }
+    payload = await request.json();
+  } catch {
+    return reply({ error: "Delete request must contain valid JSON." }, 400);
+  }
+
+  const pathname = payload && typeof payload === "object" && !Array.isArray(payload)
+    ? payload.pathname
+    : null;
+  if (typeof pathname !== "string" || !isWorkspacePath(pathname, session.id)) {
+    return reply({ error: "File not found in this workspace." }, 404);
+  }
+
+  try {
     await del(pathname, { access: "private" });
     return reply({ ok: true });
   } catch {
