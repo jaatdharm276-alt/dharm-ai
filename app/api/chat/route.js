@@ -197,12 +197,17 @@ but must NOT claim to be true AGI unless that has actually been
 demonstrated and verified.
 `;
 
-function buildSystemPrompt(taskMode, memories = []) {
+function buildSystemPrompt(taskMode, memories = [], brand = CURRENT_BRAND) {
   const taskInstruction =
     getTaskInstruction(taskMode);
 
   return [
-    CORE_SYSTEM_PROMPT,
+    brand === "DHARM AI"
+      ? CORE_SYSTEM_PROMPT
+          .replaceAll(CURRENT_BRAND, "DHARM AI")
+          .replace("- Dharm AI is the original project/foundation from which DHARM AI is being developed and evolved.", "- DHARM AI is the independent core AI platform. ORION AI is a separate product built on DHARM AI.")
+          .replace('"DHARM AI — Powered by Dharm AI"', '"DHARM AI — Independent AI Platform"')
+      : CORE_SYSTEM_PROMPT,
     "",
     "CURRENT TASK MODE:",
     taskInstruction,
@@ -757,7 +762,8 @@ function getModeInstruction(
 }function buildFinalSystemPrompt(
   taskMode,
   userMessage,
-  memories = []
+  memories = [],
+  brand = CURRENT_BRAND
 ) {
   const responseMode =
     getResponseMode(
@@ -768,7 +774,8 @@ function getModeInstruction(
   return [
     buildSystemPrompt(
       taskMode,
-      memories
+      memories,
+      brand
     ),
 
     "",
@@ -787,7 +794,8 @@ function getModeInstruction(
 
 async function handleChatRequest(
   body,
-  requestSignal
+  requestSignal,
+  brand = CURRENT_BRAND
 ) {
   const {
     message,
@@ -832,7 +840,8 @@ async function handleChatRequest(
     buildFinalSystemPrompt(
       taskMode,
       message,
-      memories
+      memories,
+      brand
     );
 
   const response =
@@ -895,10 +904,12 @@ export async function POST(
       return createErrorResponse("Invalid request body.", 400);
     }
 
-    return await handleChatRequest(body, request.signal);
+    const pathname = new URL(request.url).pathname;
+    const brand = pathname.startsWith("/api/dharm/") ? "DHARM AI" : CURRENT_BRAND;
+    return await handleChatRequest(body, request.signal, brand);
   } catch (error) {
     console.error(
-      "ORION API ERROR:",
+      "DHARM/ORION CHAT API ERROR:",
       error
     );
 
