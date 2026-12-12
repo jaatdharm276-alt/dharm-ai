@@ -45,4 +45,67 @@ The OAuth callback verifies the GitHub identity before provisioning the internal
 
 ## Release gate
 
-The code and disposable-PostgreSQL CI checks are not proof of a live production setup. No production database has been provisioned, no OAuth App credentials have been connected, and no live login has been completed in this work session. Keep the feature fail-closed until external configuration and live tests are complete. This does not authorize paid services, merge, deployment, or starting the Owner Control Room workstream.
+The code and disposable-PostgreSQL CI checks are not proof of a live production setup. The Vercel-managed Neon project `neon-violet-xylophone` is visible in the Neon Console with a single default `main` branch and one 0.25 CU compute. Vercel has Neon-generated `DATABASE_URL` and related database environment-variable entries for Preview and Production. Secret values were not inspected, and a successful live SQL connection has not yet been demonstrated. No live OAuth login has been completed. Keep the feature fail-closed until external configuration and live tests are complete. This does not authorize paid services, merge, deployment, or starting the Owner Control Room workstream.
+
+## Account-memory runtime grants
+
+The application connection must use a non-owner, non-superuser PostgreSQL role with `BYPASSRLS` disabled. After migrations are applied, grant only the operations needed by authentication and account memory (adjust the role name to your deployment role):
+
+```sql
+GRANT USAGE ON SCHEMA public TO orion_runtime;
+GRANT SELECT, INSERT, UPDATE ON orion_users TO orion_runtime;
+GRANT SELECT, INSERT ON orion_tenants TO orion_runtime;
+GRANT SELECT, INSERT ON orion_tenant_memberships TO orion_runtime;
+GRANT SELECT, INSERT, UPDATE ON orion_auth_sessions TO orion_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE
+  ON orion_memory_sync_preferences TO orion_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE
+  ON orion_user_memories TO orion_runtime;
+GRANT SELECT ON orion_schema_migrations TO orion_runtime;
+```
+
+The memory integration test runs against a separate `orion_runtime` login in disposable CI, not the schema-owner account. It verifies that two accounts cannot read one another's memories, a mismatched user/tenant pair returns no rows, and revoking sync deletes only the requesting account's cloud copy. Never reuse the CI password in a deployed environment.
+
+## Current Vercel provisioning checkpoint (2026-12-12)
+
+The Vercel-managed Neon project `neon-violet-xylophone` is visible in the Neon Console with a single default `main` branch and one 0.25 CU compute. Vercel has Neon-generated `DATABASE_URL` and related database environment-variable entries for Preview and Production. Secret values were not inspected, and a successful live SQL connection has not yet been demonstrated.
+
+`ORION_MIGRATION_DATABASE_SSL=require` is present for production. A separate `ORION_MIGRATION_DATABASE_URL` is still required for the privileged migration role; it must not be replaced by the application's least-privilege `DATABASE_URL`.
+
+### Exact GitHub OAuth callback
+
+Register this exact callback URL in the GitHub OAuth App and set the same value as `ORION_GITHUB_OAUTH_REDIRECT_URI`:
+
+`https://dharm-ai.vercel.app/api/auth/github/callback`
+
+The production Vercel project currently has entries for `ORION_GITHUB_OAUTH_CLIENT_ID`, `ORION_GITHUB_OAUTH_CLIENT_SECRET`, `ORION_AUTH_SESSION_SECRET`, `ORION_BOOTSTRAP_GITHUB_USER_ID`, and `ORION_GITHUB_OAUTH_REDIRECT_URI`. Their secret contents were not read or exposed in this audit. A live OAuth test is the only reliable way to confirm the values are valid.
+
+### Final live acceptance test
+
+1. Attach a Neon PostgreSQL project to the `dharm-ai` Vercel project and verify the generated connection string is reachable over TLS.
+2. Create separate migration-owner and runtime roles. The runtime role must be `NOSUPERUSER NOBYPASSRLS`; grant only the table privileges required by the auth, tenant, remote-browser and memory stores.
+3. Set `DATABASE_URL`, `DATABASE_SSL=require`, `ORION_MIGRATION_DATABASE_URL`, and `ORION_MIGRATION_DATABASE_SSL=require` in the correct Vercel environments.
+4. Apply migrations 001–003 using the migration-owner connection; verify the migration ledger records all three.
+5. Register the exact OAuth callback above, set valid OAuth client ID/secret and a random 32+ character session secret, and set the bootstrap GitHub numeric ID only for the intended owner account.
+6. Redeploy a preview, sign in with GitHub, verify `/api/auth/session`, enable account sync explicitly, create a test memory, sign in from a second browser/device, verify the same memory is visible, then disable sync and verify the cloud copy is deleted while local notes remain.
+7. Verify another GitHub account cannot read the first account's session, tenant or memory rows. Only after all checks pass should production rollout be considered.
+
+Do not paste OAuth secrets, database URLs, passwords or session secrets into chat or commit them to Git.
+## Automated production readiness verifier
+
+Before enabling account sync, configure the production runtime and migration URLs/roles and run:
+
+`npm run db:check`
+
+This read-only command checks OAuth environment presence without printing secret values, TLS on both database connections, distinct runtime/migration role names, non-superuser runtime permissions, disabled BYPASSRLS, runtime ownership of protected RLS tables, migrations 001–003, and the minimum auth/memory table grants. It does not create a database, change roles, apply migrations, or modify user data.
+
+Production migration execution is now stricter: `npm run db:migrate` refuses to fall back to `DATABASE_URL` when `NODE_ENV=production`; it requires the separate `ORION_MIGRATION_DATABASE_URL` and TLS. The fallback to `DATABASE_URL` remains limited to local/disposable CI environments.
+
+### Configuration actions already applied
+
+- Vercel `DATABASE_SSL=require` is set for preview and production.
+- Vercel `ORION_MIGRATION_DATABASE_SSL=require` is set for preview and production.
+- Production `ORION_GITHUB_OAUTH_REDIRECT_URI` is set to the exact callback above.
+- Production `ORION_BOOTSTRAP_GITHUB_USER_ID` is set to the linked GitHub repository owner's numeric account ID so that only that account receives the bootstrap owner role.
+
+These environment changes do not themselves deploy the project. OAuth client ID/secret and session-secret contents were not read or printed. The Vercel integration configuration metadata returned an empty selected-project list even though the Vercel dashboard and generated environment-variable entries show the Neon resource connected to `dharm-ai`. Treat the dashboard connection and generated variables as evidence of installation, but verify the actual database connection with a successful SQL query. `ORION_MIGRATION_DATABASE_URL` is not present, so the separate migration-owner role/connection must still be provisioned before migrations can run.

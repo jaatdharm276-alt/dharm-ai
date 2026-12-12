@@ -19,7 +19,7 @@ const panelButton = {
   minHeight: "38px",
 };
 
-export default function OrionMemoryPanel({ memories = [], onChange }) {
+export default function OrionMemoryPanel({ memories = [], onChange, cloudSyncEnabled = false, cloudSyncStatus = "Local only", cloudSyncBusy = false, onCloudSyncChange }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [editingId, setEditingId] = useState(null);
@@ -173,8 +173,16 @@ export default function OrionMemoryPanel({ memories = [], onChange }) {
             </header>
 
             <p style={{ margin: "12px 0", color: "#746b80", fontSize: "12px", lineHeight: 1.55, flexShrink: 0 }}>
-              Only facts you add here are saved in this browser on this device. Pin important preferences to help ORION use them across topics. Do not save passwords or sensitive information.
+              {cloudSyncEnabled ? "Your notes are stored locally and synced to this signed-in workspace. Turning sync off deletes the cloud copy but keeps this device's local notes." : "Only facts you add here are saved in this browser on this device unless you explicitly enable account sync. Pin important preferences to help ORION use them across topics."} Do not save passwords or sensitive information.
             </p>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", padding: "10px 11px", border: "1px solid #e5dfed", borderRadius: "10px", background: "#faf9fc", flexShrink: 0 }}>
+              <div style={{ minWidth: 0 }}>
+                <strong style={{ display: "block", fontSize: "12px" }}>Account sync</strong>
+                <span style={{ display: "block", color: "#81778d", fontSize: "10px", lineHeight: 1.4 }}>{cloudSyncEnabled ? "Sync is enabled for this signed-in workspace." : "Memory stays on this device unless you enable account sync."}</span>
+                <span role="status" style={{ display: "block", color: "#66528a", fontSize: "10px", marginTop: "3px" }}>{cloudSyncStatus}</span>
+              </div>
+              <button type="button" disabled={cloudSyncBusy || !onCloudSyncChange} onClick={() => onCloudSyncChange(!cloudSyncEnabled)} style={{ ...panelButton, whiteSpace: "nowrap", background: cloudSyncEnabled ? "#fff" : "#7040d2", color: cloudSyncEnabled ? "#a04456" : "#fff", borderColor: cloudSyncEnabled ? "#e5dfed" : "#7040d2", opacity: cloudSyncBusy ? .6 : 1 }}>{cloudSyncBusy ? "Saving..." : cloudSyncEnabled ? "Turn off" : "Enable sync"}</button>
+            </div>
 
             <form onSubmit={addMemory} style={{ display: "flex", gap: "8px", minWidth: 0, flexShrink: 0 }}>
               <input

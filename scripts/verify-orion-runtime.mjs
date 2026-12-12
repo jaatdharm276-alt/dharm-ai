@@ -1,0 +1,130 @@
+import { Pool } from "pg";
+import {
+  ORION_ACCOUNT_TABLE_PRIVILEGES,
+  ORION_RLS_TABLES,
+  inspectOrionDatabaseReadiness,
+  inspectOrionRuntimeEnvironment,
+} from "../lib/orion-runtime-readiness.mjs";
+
+const envResult = inspectOrionRuntimeEnvironment(process.env);
+if (envResult.errors.length) {
+  process.stderr.write("ORION runtime environment is not ready:\n");
+  for (const issue of envResult.errors) process.stderr.write("- " + issue + "\n");
+  process.exit(1);
+}
+for (const warning of envResult.warnings) process.stdout.write("WARNING: " + warning + "\n");
+
+const ssl = { rejectUnauthorized: true };
+const runtimePool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl,
+  max: 1,
+  connectionTimeoutMillis: 7000,
+  query_timeout: 8000,
+  statement_timeout: 8000,
+  application_name: "orion-runtime-readiness",
+});
+const migrationPool = new Pool({
+  connectionString: process.env.ORION_MIGRATION_DATABASE_URL,
+  ssl,
+  max: 1,
+  connectionTimeoutMillis: 7000,
+  query_timeout: 8000,
+  statement_timeout: 8000,
+  application_name: "orion-migration-readiness",
+});
+
+async function inspectConnection(pool) {
+  const client = await pool.connect();
+  try {
+    const [identity, role, tls, schema] = await Promise.all([
+      client.query("SELECT current_user AS name, current_database() AS database"),
+      client.query("SELECT rolsuper AS is_superuser, rolbypassrls AS bypass_rls FROM pg_roles WHERE rolname=current_user"),
+      client.query("SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()"),
+      client.query("SELECT has_schema_privilege(current_user, 'public', 'USAGE') AS schema_usage"),
+    ]);
+    return {
+      name: identity.rows[0]?.name || "",
+      database: identity.rows[0]?.database || "",
+      isSuperuser: role.rows[0]?.is_superuser === true,
+      bypassRls: role.rows[0]?.bypass_rls === true,
+      ssl: tls.rows[0]?.ssl === true,
+      schemaUsage: schema.rows[0]?.schema_usage === true,
+    };
+  } finally {
+    client.release();
+  }
+}
+
+let snapshot;
+try {
+  const [runtime, migration] = await Promise.all([
+    inspectConnection(runtimePool),
+    inspectConnection(migrationPool),
+  ]);
+  const client = await runtimePool.connect();
+  try {
+    const tableRows = await client.query(
+      `SELECT c.relname AS name, c.relrowsecurity AS rls_enabled,
+        pg_has_role(current_user, c.relowner, 'MEMBER') AS runtime_role_owns_table
+       FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+       WHERE n.nspname='public' AND c.relkind='r' AND c.relname = ANY($1::text[])`,
+      [ORION_RLS_TABLES],
+    );
+    const migrationRows = await client.query(
+      "SELECT migration_name FROM orion_schema_migrations WHERE migration_name = ANY($1::text[])",
+      [[
+        "001_orion_remote_browser_control_plane.sql",
+        "002_orion_auth_sessions.sql",
+        "003_orion_account_memory.sql",
+      ]],
+    );
+    const privileges = {};
+    for (const [table, required] of Object.entries(ORION_ACCOUNT_TABLE_PRIVILEGES)) {
+      privileges[table] = [];
+      for (const privilege of required) {
+        const result = await client.query(
+          "SELECT has_table_privilege(current_user, $1, $2) AS allowed",
+          ["public." + table, privilege],
+        );
+        if (result.rows[0]?.allowed === true) privileges[table].push(privilege);
+      }
+    }
+    snapshot = {
+      runtimeRole: runtime,
+      migrationRole: { ...migration, exists: Boolean(migration.name) },
+      runtimeSsl: runtime.ssl,
+      runtimeSchemaUsage: runtime.schemaUsage,
+      migrationSsl: migration.ssl,
+      tables: tableRows.rows.map(row => ({
+        name: row.name,
+        rlsEnabled: row.rls_enabled === true,
+        runtimeRoleOwnsTable: row.runtime_role_owns_table === true,
+      })),
+      migrations: migrationRows.rows.map(row => row.migration_name),
+      privileges,
+    };
+  } finally {
+    client.release();
+  }
+} catch {
+  process.stderr.write("ORION database readiness check could not connect or inspect the configured databases. No credentials or connection details were logged.\n");
+  process.exitCode = 1;
+} finally {
+  await Promise.all([runtimePool.end(), migrationPool.end()]);
+}
+
+if (snapshot) {
+  const result = inspectOrionDatabaseReadiness(snapshot);
+  if (result.errors.length) {
+    process.stderr.write("ORION database runtime is not ready:\n");
+    for (const issue of result.errors) process.stderr.write("- " + issue + "\n");
+    process.exitCode = 1;
+  } else {
+    process.stdout.write("PASS: TLS enabled on runtime and migration connections.\n");
+    process.stdout.write("PASS: runtime role is non-superuser, has BYPASSRLS disabled, and does not own RLS tables.\n");
+    process.stdout.write("PASS: migrations 001–003 are applied.\n");
+    process.stdout.write("PASS: required account, auth and memory table privileges are present.\n");
+    process.stdout.write("ORION production runtime readiness checks passed.\n");
+  }
+}

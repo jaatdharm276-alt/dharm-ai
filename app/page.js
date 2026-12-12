@@ -221,6 +221,10 @@ function Home() {
   const [activeSessionId, setActiveSessionId] = useState(null);
   const [memories, setMemories] = useState([]);
   const [memoryReady, setMemoryReady] = useState(false);
+  const [memoryCloudSyncEnabled, setMemoryCloudSyncEnabled] = useState(false);
+  const [memoryCloudSyncReady, setMemoryCloudSyncReady] = useState(false);
+  const [memoryCloudSyncBusy, setMemoryCloudSyncBusy] = useState(false);
+  const [memoryCloudSyncStatus, setMemoryCloudSyncStatus] = useState("Local device only");
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [listening, setListening] = useState(false);
@@ -460,6 +464,54 @@ function Home() {
       console.warn("ORION memory could not be saved:", storageError);
     }
   }, [memories, memoryReady]);
+
+  useEffect(() => {
+    if (!memoryReady) return undefined;
+    let active = true;
+    fetch("/api/memory", { cache: "no-store" }).then(async (response) => {
+      if (!response.ok) {
+        if (active) setMemoryCloudSyncStatus(response.status === 401 ? "Sign in to enable account sync." : "Account sync is not configured.");
+        return;
+      }
+      const data = await response.json();
+      if (!active || !data.authenticated) return;
+      if (data.syncEnabled === true) {
+        const merged = normalizeMemories([...(data.memories || []), ...normalizeMemories(memories)]);
+        setMemories(merged);
+        const saved = await fetch("/api/memory", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: true, memories: merged }) });
+        if (!saved.ok) throw new Error("Cloud memory merge failed.");
+        if (active) { setMemoryCloudSyncEnabled(true); setMemoryCloudSyncStatus("Account memory synced."); }
+      } else if (active) {
+        setMemoryCloudSyncStatus("Local device only. Cloud sync is off.");
+      }
+    }).catch(() => { if (active) setMemoryCloudSyncStatus("Account sync unavailable; local memory is safe."); })
+      .finally(() => { if (active) setMemoryCloudSyncReady(true); });
+    return () => { active = false; };
+  }, [memoryReady]);
+
+  const handleMemoryCloudSyncChange = useCallback(async (enabled) => {
+    if (!memoryCloudSyncReady || memoryCloudSyncBusy) return;
+    setMemoryCloudSyncBusy(true);
+    try {
+      const response = await fetch("/api/memory", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled, memories: enabled ? normalizeMemories(memories) : [] }) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Account memory request failed.");
+      setMemoryCloudSyncEnabled(data.enabled === true);
+      if (enabled && Array.isArray(data.memories)) setMemories(normalizeMemories(data.memories));
+      setMemoryCloudSyncStatus(enabled ? "Account sync enabled." : "Cloud copy deleted; local memory kept.");
+    } catch (error) {
+      setMemoryCloudSyncStatus(error.message || "Account sync failed; local memory is safe.");
+    } finally { setMemoryCloudSyncBusy(false); }
+  }, [memories, memoryCloudSyncReady, memoryCloudSyncBusy]);
+
+  useEffect(() => {
+    if (!memoryCloudSyncReady || !memoryCloudSyncEnabled || memoryCloudSyncBusy) return undefined;
+    let active = true;
+    fetch("/api/memory", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: true, memories: normalizeMemories(memories) }) })
+      .then((response) => { if (!response.ok) throw new Error("Sync failed"); if (active) setMemoryCloudSyncStatus("Account memory synced."); })
+      .catch(() => { if (active) setMemoryCloudSyncStatus("Sync failed; local memory is still saved."); });
+    return () => { active = false; };
+  }, [memories, memoryCloudSyncEnabled, memoryCloudSyncReady, memoryCloudSyncBusy]);
 
   useEffect(() => {
     try { window.localStorage.setItem("orion-ai-pinned-sessions-v1", JSON.stringify(pinnedSessionIds)); } catch {}
@@ -1198,7 +1250,7 @@ function Home() {
         </button>
         <div className="top-actions">
           {hasMessages && taskMode !== "agent" && <span className="mode-pill">{activeTask.label}</span>}
-          <OrionMemoryPanel memories={memories} onChange={setMemories} />
+          <OrionMemoryPanel memories={memories} onChange={setMemories} cloudSyncEnabled={memoryCloudSyncEnabled} cloudSyncStatus={memoryCloudSyncStatus} cloudSyncBusy={memoryCloudSyncBusy || !memoryCloudSyncReady} onCloudSyncChange={handleMemoryCloudSyncChange} />
           {hasMessages && (
             <button className="top-button" onClick={downloadChat} type="button" aria-label="Download chat" title="Download chat">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3" /></svg>
