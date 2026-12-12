@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { extractPageHeadingText } from "../../../lib/orion-page-content.mjs";
 import { selectRelevantMemories } from "../../../lib/orion-memory.mjs";
 import { calculateSafely } from "../../../lib/orion-tools.mjs";
 import { convertUnits } from "../../../lib/orion-units.mjs";
@@ -287,13 +288,15 @@ async function enrichSearchResultsWithPageContent(results, signal) {
       }
       if (!response?.ok || !/text\/html|application\/xhtml\+xml/i.test(response.headers.get("content-type") || "")) return source;
       const html = (await response.text()).slice(0, 350_000);
-      const text = decodePageEntities(html
+      const pageHeadings = extractPageHeadingText(html);
+      const pageBody = decodePageEntities(html
         .replace(/<!--[\s\S]*?-->/g, " ")
         .replace(/<(script|style|noscript|svg|nav|footer|header)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
         .replace(/<\/(p|div|li|h[1-6]|article|section|tr)>/gi, "\n")
         .replace(/<[^>]+>/g, " ")
         .replace(/\s+/g, " ")
-      ).trim().slice(0, 5_000);
+      ).trim();
+      const text = [pageHeadings, pageBody].filter(Boolean).join("\n").slice(0, 5_000);
       if (text.length < 160) return source;
       return { ...source, url: currentUrl.toString(), resolvedFrom: source.url, content: text, contentMode: "full_page", pageFetchStatus: "success" };
     } catch (error) {
