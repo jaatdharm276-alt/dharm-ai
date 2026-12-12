@@ -79,7 +79,8 @@ test("Cloudflare Browser Run denies missing or incomplete spend reservation befo
   ]) {
     await assert.rejects(runCloudflareBrowserRead({
       accountId: "a".repeat(32), apiToken: "x".repeat(32), url: "https://example.com",
-      tenantId: "tenant-1", idempotencyKey: "task-denied", authorize: async () => grant,\n      lookupImpl: async () => [{ address: "93.184.216.34", family: 4 }], fetchImpl,
+      tenantId: "tenant-1", idempotencyKey: "task-denied", authorize: async () => grant,
+      lookupImpl: async () => [{ address: "93.184.216.34", family: 4 }], fetchImpl,
     }), /denied/);
   }
   assert.equal(called, false);
