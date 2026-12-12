@@ -1,0 +1,5 @@
+{
+  "name": "orion-egress-gateway",
+  "private": true,
+  "type": "module"
+}
