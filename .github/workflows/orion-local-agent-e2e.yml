@@ -43,12 +43,17 @@ jobs:
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
           UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
           UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_AGENT_FREE_TIER: ${{ vars.GEMINI_AGENT_FREE_TIER }}
         run: |
           missing=()
           [ -n "$GROQ_API_KEY" ] || missing+=("GROQ_API_KEY")
           [ -n "$TAVILY_API_KEY" ] || missing+=("TAVILY_API_KEY")
           [ -n "$UPSTASH_REDIS_REST_URL" ] || missing+=("UPSTASH_REDIS_REST_URL")
           [ -n "$UPSTASH_REDIS_REST_TOKEN" ] || missing+=("UPSTASH_REDIS_REST_TOKEN")
+          if [ "$GEMINI_AGENT_FREE_TIER" = "true" ] && [ -z "$GEMINI_API_KEY" ]; then
+            missing+=("GEMINI_API_KEY (required when GEMINI_AGENT_FREE_TIER=true)")
+          fi
           if [ "${#missing[@]}" -gt 0 ]; then
             echo "::error::Missing GitHub Actions secrets: ${missing[*]}"
             echo "Add these in Settings > Secrets and variables > Actions. Do not put values in repository files."
@@ -61,6 +66,9 @@ jobs:
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
           UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
           UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_AGENT_FREE_TIER: ${{ vars.GEMINI_AGENT_FREE_TIER || 'false' }}
+          GEMINI_AGENT_MODEL: ${{ vars.GEMINI_AGENT_MODEL || 'gemini-3.5-flash-lite' }}
           ORION_ENABLE_EXTERNAL_SEARCH: "true"
           ORION_EXPECTED_DEPLOYMENT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           VERCEL_GIT_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
