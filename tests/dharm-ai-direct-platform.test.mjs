@@ -38,7 +38,7 @@ test("DHARM capability registry exposes truthful runtime capability states", asy
   const registry = await readFile(new URL("../lib/dharm-capabilities.mjs", import.meta.url), "utf8");
   const endpoint = await readFile(new URL("../app/api/dharm/capabilities/route.js", import.meta.url), "utf8");
   assert.match(registry, /export function getDharmCapabilityRegistry/);
-  assert.match(registry, /ci_runtime_test_pending/);
+  assert.match(registry, /configured_provider_tested_in_ci/);
   assert.match(registry, /allowlisted_read_only/);
   assert.match(endpoint, /getDharmCapabilityRegistry/);
 });
