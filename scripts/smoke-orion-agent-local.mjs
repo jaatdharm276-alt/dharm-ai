@@ -83,6 +83,10 @@ try {
     throw new Error("Official-page answer did not identify the Accessible India Campaign stated in the official page content. Observed answer: " + answer.slice(0, 800));
   }
 
+  if (!answer.includes("https://guidelines.india.gov.in/about-the-challenge/")) {
+    throw new Error("Agent did not cite the exact official Guidelines page URL. Observed answer: " + answer.slice(0, 800));
+  }
+
   const evidence = assertVerifiedAgentResponse({
     terminalStage,
     toolFailed,
