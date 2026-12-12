@@ -221,6 +221,10 @@ function Home() {
   const [activeSessionId, setActiveSessionId] = useState(null);
   const [memories, setMemories] = useState([]);
   const [memoryReady, setMemoryReady] = useState(false);
+  const [memoryCloudSyncEnabled, setMemoryCloudSyncEnabled] = useState(false);
+  const [memoryCloudSyncReady, setMemoryCloudSyncReady] = useState(false);
+  const [memoryCloudSyncBusy, setMemoryCloudSyncBusy] = useState(false);
+  const [memoryCloudSyncStatus, setMemoryCloudSyncStatus] = useState("Local device only");
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [listening, setListening] = useState(false);
