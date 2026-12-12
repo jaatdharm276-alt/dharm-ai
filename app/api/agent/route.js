@@ -8,7 +8,7 @@ import { getExternalSearchPolicy } from "../../../lib/orion-cost-policy.mjs";
 import { executeDharmCode, callDharmExternalConnector } from "../../../lib/dharm-capabilities.mjs";
 import { buildTavilySearchRequest, normalizeTavilySearchResults, normalizeBingRssResults, upgradeExplicitHostUrls } from "../../../lib/orion-search.mjs";
 import { fetchWithRetry } from "../../../lib/orion-retry.mjs";
-import { isSecondaryProviderFallbackEligible } from "../../../lib/orion-agent-provider.mjs";
+import { callGeminiCompatibleModel, isSecondaryProviderFallbackEligible } from "../../../lib/orion-agent-provider.mjs";
 import { runSpecialistsInParallel } from "../../../lib/orion-agent-coordination.mjs";
 import { buildPartialRecoveryAnswer } from "../../../lib/orion-agent-recovery.mjs";
 import { createUpstashRateLimiter } from "../../../lib/orion-upstash-rate-limit.mjs";
@@ -601,62 +601,6 @@ async function callGroqModel(messages, options = {}, signal) {
 }
 
 
-async function callGeminiModel(messages, options = {}, signal) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) { const error = new Error("Gemini fallback is not configured."); error.code = "GEMINI_KEY_MISSING"; throw error; }
-
-  const timeoutSignal = AbortSignal.timeout(45_000);
-  const requestSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
-  let response;
-  try {
-    response = await fetchWithRetry("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: process.env.GEMINI_AGENT_MODEL || "gemini-3.5-flash-lite",
-        messages,
-        temperature: options.temperature ?? 0.25,
-        max_tokens: options.max_tokens ?? 1000,
-        stream: false,
-        ...(options.tools ? { tools: options.tools, tool_choice: options.tool_choice ?? "auto" } : {}),
-        ...(options.response_format ? { response_format: options.response_format } : {}),
-        ...(options.reasoning_effort ? { reasoning_effort: options.reasoning_effort } : {}),
-      }),
-      cache: "no-store",
-      signal: requestSignal,
-    }, { maxRetries: 1, baseDelayMs: 500, maxDelayMs: 1500 });
-  } catch (cause) {
-    if (cause?.name === "AbortError" || signal?.aborted) throw cause;
-    const error = new Error("The secondary AI provider could not be reached.");
-    error.code = timeoutSignal.aborted ? "GEMINI_REQUEST_TIMEOUT" : "GEMINI_NETWORK_ERROR";
-    error.cause = cause;
-    throw error;
-  }
-
-  if (!response.ok) {
-    const error = new Error("The secondary AI provider returned HTTP " + response.status + ".");
-    error.code = response.status === 401 || response.status === 403 ? "GEMINI_AUTH_REJECTED" : response.status === 429 ? "GEMINI_RATE_LIMITED" : response.status >= 500 ? "GEMINI_PROVIDER_UNAVAILABLE" : "GEMINI_PROVIDER_HTTP_ERROR";
-    error.providerStatus = response.status;
-    const retryAfter = response.headers.get("retry-after");
-    if (response.status === 429 && retryAfter) {
-      const seconds = Number(retryAfter);
-      const parsedMs = Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : Math.max(0, Date.parse(retryAfter) - Date.now());
-      if (Number.isFinite(parsedMs) && parsedMs > 0) error.retryAfterMs = Math.min(10_000, parsedMs);
-    }
-    throw error;
-  }
-
-  const data = await response.json();
-  const message = data?.choices?.[0]?.message;
-  if (!message) { const error = new Error("The secondary AI provider returned an empty agent response."); error.code = "GEMINI_EMPTY_RESPONSE"; throw error; }
-  // Preserve Gemini's extra_content.google.thought_signature on tool-call
-  // messages; it is required when the next request continues a tool round.
-  return message;
-}
-
 async function callModel(messages, options = {}, signal) {
   const secondaryEnabled = process.env.GEMINI_AGENT_FREE_TIER === "true" && Boolean(process.env.GEMINI_API_KEY);
   if (process.env.GROQ_API_KEY) {
@@ -673,7 +617,13 @@ async function callModel(messages, options = {}, signal) {
     }
   }
 
-  if (secondaryEnabled) return callGeminiModel(messages, options, signal);
+  if (secondaryEnabled) return callGeminiCompatibleModel({
+    messages,
+    options,
+    signal,
+    apiKey: process.env.GEMINI_API_KEY,
+    model: process.env.GEMINI_AGENT_MODEL || "gemini-3.5-flash-lite",
+  });
   const error = new Error("No eligible AI model provider is configured. Configure Groq, or explicitly enable Gemini after confirming its project is on the no-billing Free Tier.");
   error.code = process.env.GROQ_API_KEY ? "GROQ_PROVIDER_FAILED_NO_FREE_FALLBACK" : "AI_PROVIDER_NOT_CONFIGURED";
   throw error;
