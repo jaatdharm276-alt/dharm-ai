@@ -1,6 +1,6 @@
 # ORION AI Android wrapper
 
-This project builds a lightweight Android WebView APK for the hosted ORION AI app at https://dharm-ai.vercel.app/.
+This project builds a lightweight Android launcher APK for the hosted ORION AI app at https://dharm-ai.vercel.app/. It prefers Chrome Custom Tabs so GitHub OAuth and the ORION HttpOnly session use the same browser cookie profile; a restricted HTTPS-only WebView is only a fallback.
 
 ## Build
 
