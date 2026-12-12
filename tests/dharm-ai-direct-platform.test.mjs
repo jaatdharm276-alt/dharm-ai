@@ -89,8 +89,8 @@ test("Agent uses an explicitly opted-in Gemini Free Tier fallback without enabli
   const env = await readFile(new URL("../.env.example", import.meta.url), "utf8");
   assert.match(agent, /GEMINI_AGENT_FREE_TIER === "true"/);
   assert.match(agent, /generativelanguage\.googleapis\.com\/v1beta\/openai\/chat\/completions/);
-  assert.match(agent, /callGroqModel[\s\S]*?callGeminiModel/);
-  assert.match(agent, /extra_content|thought_signature/);
+  assert.match(agent, /callGroqModel[\s\S]*?callGeminiCompatibleModel/);
+  assert.match(provider, /thought_signature/);
   assert.match(provider, /RETRYABLE_HTTP_STATUSES/);
   assert.match(provider, /NON_RETRYABLE_HTTP_STATUSES/);
   assert.match(env, /GEMINI_AGENT_FREE_TIER=false/);
