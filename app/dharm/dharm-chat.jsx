@@ -158,9 +158,18 @@ export default function DharmChat() {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [agentMode, setAgentMode] = useState(false);
+  const [capabilities, setCapabilities] = useState(null);
   const [error, setError] = useState("");
   const abortRef = useRef(null);
   const bottomRef = useRef(null);
+
+  useState(() => {
+    fetch("/api/dharm/capabilities", { cache: "no-store" })
+      .then((response) => response.ok ? response.json() : null)
+      .then((payload) => setCapabilities(payload?.capabilities || null))
+      .catch(() => setCapabilities(null));
+  });
 
   async function sendMessage(value = input) {
     const message = value.trim();
@@ -174,10 +183,10 @@ export default function DharmChat() {
     abortRef.current = controller;
 
     try {
-      const response = await fetch("/api/dharm/chat", {
+      const response = await fetch(agentMode ? "/api/dharm/agent" : "/api/dharm/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-        body: JSON.stringify({ message, messages: history, taskMode: "chat" }),
+        body: JSON.stringify({ message, messages: history, taskMode: agentMode ? "agent" : "chat" }),
         signal: controller.signal,
         cache: "no-store",
       });
@@ -244,6 +253,7 @@ export default function DharmChat() {
         </a>
         <nav className="dharm-nav" aria-label="Main navigation">
           <a href="/">ORION AI</a>
+          <button type="button" onClick={() => setAgentMode((value) => !value)} aria-pressed={agentMode}>{agentMode ? "Agent mode: On" : "Agent mode: Off"}</button>
           <button type="button" onClick={startNewChat}>New chat</button>
         </nav>
       </header>
@@ -255,6 +265,8 @@ export default function DharmChat() {
             <p className="dharm-eyebrow">POWERED BY DHARM AI</p>
             <h1>What can I help you with?</h1>
             <p className="dharm-subtitle">Ask directly. Explore ideas, solve problems, write code, or plan your next project.</p>
+            <p className="dharm-subtitle" aria-live="polite">{agentMode ? "Agent mode uses bounded web research and available tools." : "Chat mode: direct text conversation."}</p>
+            {capabilities ? <div className="dharm-capabilities" aria-label="Available capabilities"><span>Web: {capabilities.web_research?.status || "checking"}</span><span>Code: {capabilities.code_workspace?.status || "checking"}</span><span>APIs: {capabilities.external_api_connectors?.status || "checking"}</span></div> : null}
             <div className="dharm-starters">
               {STARTER_PROMPTS.map((prompt) => (
                 <button type="button" key={prompt} onClick={() => sendMessage(prompt)}>{prompt}<span>↗</span></button>
@@ -322,6 +334,7 @@ export default function DharmChat() {
         .dharm-eyebrow { font-size:10px; letter-spacing:2.5px; font-weight:800; color:#16805d; }
         .dharm-welcome h1 { margin:8px 0 10px; font-size:clamp(30px,5vw,46px); letter-spacing:-1.8px; }
         .dharm-subtitle { max-width:530px; color:#728078; line-height:1.7; font-size:15px; }
+        .dharm-capabilities { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:18px; color:#64736b; font-size:11px; } .dharm-capabilities span { border:1px solid #e5ece8; border-radius:999px; padding:6px 10px; background:#fbfdfc; }
         .dharm-starters { width:min(620px,100%); display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:28px; }
         .dharm-starters button { display:flex; align-items:center; justify-content:space-between; gap:12px; text-align:left; min-height:58px; border:1px solid #e5ece8; background:#fff; border-radius:15px; padding:13px 15px; color:#3d5148; font-size:13px; cursor:pointer; }
         .dharm-starters button:hover { border-color:#9fc9b7; background:#f8fcfa; }
