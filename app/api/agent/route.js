@@ -13,6 +13,7 @@ import { getClientIdentifier } from "../../../lib/orion-rate-limit.mjs";
 import { getCreatorAnswer } from "../../../lib/orion-identity.mjs";
 import { getHanumanChalisaResponse } from "../../../lib/orion-hanuman-chalisa.mjs";
 import { validateAgentToolArgs, summarizeToolResult } from "../../../lib/orion-agent-guardrails.mjs";
+import { normalizeProviderToolCalls } from "../../../lib/orion-agent-tool-calls.mjs";
 import { appendRelevantSourceCitations, buildAgentEvidenceAnswer, buildObjectiveSearchQuery, enrichThenFilterAgentSources, filterRelevantAgentSources } from "../../../lib/orion-agent-evidence.mjs";
 import { buildVerifierEvidenceSummary, parseVerifierOutput, runVerifierWithRetry } from "../../../lib/orion-agent-verifier.mjs";
 import { getAvailableAgentTools } from "../../../lib/orion-agent-tools.mjs";
@@ -965,7 +966,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
         return;
       }
 
-      const calls = Array.isArray(assistant.tool_calls) ? assistant.tool_calls : [];
+      const calls = normalizeProviderToolCalls(assistant.tool_calls);
       if (!calls.length) {
         const answer = String(assistant.content || "").trim();
         lastDraft = answer;
