@@ -80,3 +80,17 @@ test("DHARM deterministic identity answers never reuse ORION creator copy", asyn
   assert.match(agent, /brand === "DHARM AI"[\s\S]*?DHARM AI को Dharmraj Jat ने बनाया और विकसित किया है/);
   assert.doesNotMatch(metadata, /powering ORION AI/i);
 });
+
+test("Agent uses an explicitly opted-in Gemini Free Tier fallback without enabling paid billing", async () => {
+  const agent = await readFile(new URL("../app/api/agent/route.js", import.meta.url), "utf8");
+  const provider = await readFile(new URL("../lib/orion-agent-provider.mjs", import.meta.url), "utf8");
+  const env = await readFile(new URL("../.env.example", import.meta.url), "utf8");
+  assert.match(agent, /GEMINI_AGENT_FREE_TIER === "true"/);
+  assert.match(agent, /generativelanguage\.googleapis\.com\/v1beta\/openai\/chat\/completions/);
+  assert.match(agent, /callGroqModel[\s\S]*?callGeminiModel/);
+  assert.match(agent, /extra_content|thought_signature/);
+  assert.match(provider, /RETRYABLE_HTTP_STATUSES/);
+  assert.match(provider, /NON_RETRYABLE_HTTP_STATUSES/);
+  assert.match(env, /GEMINI_AGENT_FREE_TIER=false/);
+  assert.match(env, /billing disabled/);
+});
