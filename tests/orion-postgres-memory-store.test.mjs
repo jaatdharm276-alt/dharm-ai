@@ -13,7 +13,7 @@ function fakePool(handler) {
   };
   return { pool: { connect: async () => client }, calls };
 }
-const identity = { userId: "00000000-0000-0000-0000-000000000011", tenantId: "usr_00000000000000000000000000000011" };
+const identity = { userId: "00000000-0000-4000-8000-000000000011", tenantId: "usr_00000000000000000000000000000011" };
 
 test("memory reads bind verified user and tenant and remain disabled until consent", async () => {
   const { pool, calls } = fakePool(async sql => {
