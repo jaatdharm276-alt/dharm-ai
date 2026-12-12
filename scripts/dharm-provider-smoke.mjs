@@ -1,23 +1,51 @@
 import assert from "node:assert/strict";
 import { executeDharmCode, callDharmExternalConnector, getDharmCapabilityRegistry } from "../lib/dharm-capabilities.mjs";
 
-const python = await executeDharmCode({ language: "python", code: "print(6 * 7)" });
-if (python.status !== "executed_in_remote_sandbox" || python.exitCode !== 0) {
-  console.error("Wandbox Python diagnostic:", JSON.stringify({ status: python.status, version: python.version, exitCode: python.exitCode, stderr: python.stderr, compileError: python.compileError, compileOutput: python.compileOutput }));
+function isTransientProviderFailure(errorOrResult) {
+  const status = Number(errorOrResult?.httpStatus || errorOrResult?.statusCode || 0);
+  return errorOrResult?.name === "TimeoutError" ||
+    errorOrResult?.name === "AbortError" ||
+    errorOrResult instanceof TypeError ||
+    [408, 425, 429, 500, 502, 503, 504].includes(status);
 }
-assert.equal(python.status, "executed_in_remote_sandbox");
-assert.equal(python.exitCode, 0);
-assert.match(python.stdout, /42/);
-console.log("PASS: Wandbox Python execution returned 42");
 
-const javascript = await executeDharmCode({ language: "javascript", code: "console.log('DHARM_JS_OK')" });
-if (javascript.status !== "executed_in_remote_sandbox" || javascript.exitCode !== 0) {
-  console.error("Wandbox JavaScript diagnostic:", JSON.stringify({ status: javascript.status, version: javascript.version, exitCode: javascript.exitCode, stderr: javascript.stderr, compileError: javascript.compileError, compileOutput: javascript.compileOutput }));
+async function runWandboxSmoke(language, code, expectedOutput) {
+  let result;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      result = await executeDharmCode({ language, code });
+      if (result.status === "unavailable" && isTransientProviderFailure(result) && attempt === 0) {
+        console.warn(`Wandbox ${language} smoke test received a transient HTTP response; retrying once.`);
+        await new Promise((resolve) => setTimeout(resolve, 900));
+        continue;
+      }
+      break;
+    } catch (error) {
+      if (!isTransientProviderFailure(error) || attempt === 1) throw error;
+      console.warn(`Wandbox ${language} smoke test hit a transient network timeout; retrying once.`);
+      await new Promise((resolve) => setTimeout(resolve, 900));
+    }
+  }
+
+  if (result?.status !== "executed_in_remote_sandbox" || result.exitCode !== 0) {
+    console.error(`Wandbox ${language} diagnostic:`, JSON.stringify({
+      status: result?.status,
+      httpStatus: result?.httpStatus,
+      version: result?.version,
+      exitCode: result?.exitCode,
+      stderr: result?.stderr,
+      compileError: result?.compileError,
+      error: result?.error,
+    }));
+  }
+  assert.equal(result?.status, "executed_in_remote_sandbox");
+  assert.equal(result?.exitCode, 0);
+  assert.match(result?.stdout || "", expectedOutput);
+  console.log(`PASS: Wandbox ${language} execution returned expected output`);
 }
-assert.equal(javascript.status, "executed_in_remote_sandbox");
-assert.equal(javascript.exitCode, 0);
-assert.match(javascript.stdout, /DHARM_JS_OK/);
-console.log("PASS: Wandbox JavaScript execution returned expected output");
+
+await runWandboxSmoke("python", "print(6 * 7)", /42/);
+await runWandboxSmoke("javascript", "console.log('DHARM_JS_OK')", /DHARM_JS_OK/);
 
 const weather = await callDharmExternalConnector({
   connector: "open-meteo",
