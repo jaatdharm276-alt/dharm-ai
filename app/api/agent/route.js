@@ -4,6 +4,7 @@ import { calculateSafely } from "../../../lib/orion-tools.mjs";
 import { convertUnits } from "../../../lib/orion-units.mjs";
 import { analyzeText } from "../../../lib/orion-text.mjs";
 import { getExternalSearchPolicy } from "../../../lib/orion-cost-policy.mjs";
+import { executeDharmCode, callDharmExternalConnector } from "../../../lib/dharm-capabilities.mjs";
 import { buildTavilySearchRequest, normalizeTavilySearchResults, normalizeBingRssResults, upgradeExplicitHostUrls } from "../../../lib/orion-search.mjs";
 import { fetchWithRetry } from "../../../lib/orion-retry.mjs";
 import { runSpecialistsInParallel } from "../../../lib/orion-agent-coordination.mjs";
@@ -109,6 +110,40 @@ const TOOL_DEFINITIONS = [
         additionalProperties: false,
       },
     },
+  },
+  {
+    type: "function",
+    function: {
+      name: "run_code",
+      description: "Run short Python or JavaScript code in a separate remote isolated sandbox. Never send secrets or production credentials.",
+      parameters: {
+        type: "object",
+        properties: {
+          language: { type: "string", enum: ["python", "javascript"] },
+          code: { type: "string", description: "Code to run, maximum 8,000 characters." },
+          stdin: { type: "string", description: "Optional standard input, maximum 2,000 characters." }
+        },
+        required: ["language", "code"],
+        additionalProperties: false
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "call_external_api",
+      description: "Call a preconfigured, allowlisted, read-only external API connector. Only configured connector names and explicitly allowlisted paths work. Never ask users to paste secrets into chat.",
+      parameters: {
+        type: "object",
+        properties: {
+          connector: { type: "string", description: "Configured connector name." },
+          path: { type: "string", description: "Allowlisted path on that connector." },
+          query: { type: "object", additionalProperties: { type: "string" } }
+        },
+        required: ["connector"],
+        additionalProperties: false
+      }
+    }
   },
   {
     type: "function",
@@ -583,6 +618,8 @@ async function executeTool(name, rawArgs, context) {
   if (name === "calculate") return calculateSafely(args.expression);
   if (name === "convert_units") return convertUnits(args.value, args.from, args.to);
   if (name === "analyze_text") return analyzeText(args.text);
+  if (name === "run_code") return executeDharmCode(args, context.signal);
+  if (name === "call_external_api") return callDharmExternalConnector(args, context.signal);
   if (name === "inspect_github_repository") {
     if (!context.installationId) return { error: "GitHub is not connected in this browser session. Connect GitHub in Agent Control Room first." };
     return inspectInstalledRepository(context.installationId, args.repository, args.action, args.path || "", args.start_line || 1, args.end_line ?? null);
@@ -1016,7 +1053,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
 
         context.toolCalls += 1;
         const toolName = call.function?.name;
-        const toolLabels = { inspect_github_repository: "Connected GitHub Repository की फाइलें पढ़ रहा हूँ", convert_units: "इकाइयों का रूपांतरण कर रहा हूँ", analyze_text: "टेक्स्ट का ऑफलाइन विश्लेषण कर रहा हूँ", get_india_datetime: "भारत का वर्तमान समय देख रहा हूँ", calculate: "गणना कर रहा हूँ", search_web: "वेब पर जानकारी खोज रहा हूँ", delegate_specialist: "Specialist agent से विश्लेषण करवा रहा हूँ", coordinate_specialists: "कई specialist agents से एक साथ स्वतंत्र विश्लेषण करवा रहा हूँ", prepare_browser_command: "Android Browser के लिए user-approved action तैयार कर रहा हूँ" };
+        const toolLabels = { run_code: "Isolated code workspace में code चला रहा हूँ", call_external_api: "Configured external API से read-only data ले रहा हूँ", inspect_github_repository: "Connected GitHub Repository की फाइलें पढ़ रहा हूँ", convert_units: "इकाइयों का रूपांतरण कर रहा हूँ", analyze_text: "टेक्स्ट का ऑफलाइन विश्लेषण कर रहा हूँ", get_india_datetime: "भारत का वर्तमान समय देख रहा हूँ", calculate: "गणना कर रहा हूँ", search_web: "वेब पर जानकारी खोज रहा हूँ", delegate_specialist: "Specialist agent से विश्लेषण करवा रहा हूँ", coordinate_specialists: "कई specialist agents से एक साथ स्वतंत्र विश्लेषण करवा रहा हूँ", prepare_browser_command: "Android Browser के लिए user-approved action तैयार कर रहा हूँ" };
         emitStatus("tool", toolLabels[toolName] || "एक उपलब्ध टूल चला रहा हूँ");
         let result;
         let toolArgs = {};
@@ -1039,7 +1076,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
           delegate_specialist: "Specialist agent का विश्लेषण मिल गया",
           coordinate_specialists: "Parallel specialist analyses मिल गए",
         };
-        const toolFailed = Boolean(result?.error) || (toolName === "search_web" && (!Array.isArray(result?.results) || result.results.length === 0)) || (toolName === "inspect_github_repository" && !result?.repository);
+        const toolFailed = Boolean(result?.error) || (toolName === "run_code" && result?.status === "unavailable") || (toolName === "call_external_api" && result?.status !== "success") || (toolName === "search_web" && (!Array.isArray(result?.results) || result.results.length === 0)) || (toolName === "inspect_github_repository" && !result?.repository);
         if (toolFailed) context.toolErrors += 1;
         emitStatus(
           toolFailed ? "tool_error" : "tool_completed",
