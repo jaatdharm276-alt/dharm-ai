@@ -23,9 +23,9 @@ function renderInlineMarkdown(text, keyPrefix = "inline") {
 
 function renderMarkdown(source) {
   const normalized = String(source || "")
-    .replace(/\\r\\n?/g, "\\n")
-    .replace(/<br\\s*\\/?\\s*>/gi, "\\n");
-  const lines = normalized.split("\\n");
+    .replace(/\r\n?/g, "\n")
+    .replace(/<br\s*\/?\s*>/gi, "\n");
+  const lines = normalized.split("\n");
   const blocks = [];
   let paragraph = [];
   let list = [];
@@ -51,8 +51,8 @@ function renderMarkdown(source) {
       listType = "";
     }
   };
-  const cells = (line) => line.trim().replace(/^\\|/, "").replace(/\\|$/, "").split("|").map((cell) => cell.trim());
-  const isTableDivider = (line) => /^\\s*\\|?\\s*:?-{3,}:?\\s*(\\|\\s*:?-{3,}:?\\s*)+\\|?\\s*$/.test(line);
+  const cells = (line) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
+  const isTableDivider = (line) => /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line);
 
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
@@ -62,7 +62,7 @@ function renderMarkdown(source) {
       flushParagraph(); flushList();
       if (inCode) {
         blocks.push(createElement("pre", { key: `code-${blocks.length}` },
-          createElement("code", null, code.join("\\n"))
+          createElement("code", null, code.join("\n"))
         ));
         code = [];
       }
@@ -97,9 +97,9 @@ function renderMarkdown(source) {
       continue;
     }
 
-    const heading = trimmed.match(/^(#{1,3})\\s+(.+)$/);
-    const bullet = line.match(/^\\s*[-*+]\\s+(.+)$/);
-    const numbered = line.match(/^\\s*\\d+[.)]\\s+(.+)$/);
+    const heading = trimmed.match(/^(#{1,3})\s+(.+)$/);
+    const bullet = line.match(/^\s*[-*+]\s+(.+)$/);
+    const numbered = line.match(/^\s*\d+[.)]\s+(.+)$/);
     if (heading) {
       flushParagraph(); flushList();
       const Tag = `h${heading[1].length}`;
@@ -122,7 +122,7 @@ function renderMarkdown(source) {
   flushParagraph(); flushList();
   if (inCode && code.length) {
     blocks.push(createElement("pre", { key: `code-${blocks.length}` },
-      createElement("code", null, code.join("\\n"))
+      createElement("code", null, code.join("\n"))
     ));
   }
   return blocks;
