@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { selectRelevantMemories } from "../../../lib/orion-memory.mjs";
+import { resolveRequestMemories } from "../../../lib/orion-request-memory.mjs";
 import { createUpstashRateLimiter } from "../../../lib/orion-upstash-rate-limit.mjs";
 import { getClientIdentifier } from "../../../lib/orion-rate-limit.mjs";
 import { getCreatorAnswer } from "../../../lib/orion-identity.mjs";
@@ -787,14 +787,15 @@ function getModeInstruction(
 
 async function handleChatRequest(
   body,
-  requestSignal
+  requestSignal,
+  request
 ) {
   const {
     message,
     taskMode,
     history,
   } = getRequestData(body);
-  const memories = selectRelevantMemories(body.memories, message);
+  const memories = await resolveRequestMemories(request, body.memories, message);
 
   if (!message) {
     return createErrorResponse(
@@ -895,7 +896,7 @@ export async function POST(
       return createErrorResponse("Invalid request body.", 400);
     }
 
-    return await handleChatRequest(body, request.signal);
+    return await handleChatRequest(body, request.signal, request);
   } catch (error) {
     console.error(
       "ORION API ERROR:",

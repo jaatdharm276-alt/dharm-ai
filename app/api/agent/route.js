@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { selectRelevantMemories } from "../../../lib/orion-memory.mjs";
+import { resolveRequestMemories } from "../../../lib/orion-request-memory.mjs";
 import { calculateSafely } from "../../../lib/orion-tools.mjs";
 import { convertUnits } from "../../../lib/orion-units.mjs";
 import { analyzeText } from "../../../lib/orion-text.mjs";
@@ -13,6 +13,7 @@ import { getClientIdentifier } from "../../../lib/orion-rate-limit.mjs";
 import { getCreatorAnswer } from "../../../lib/orion-identity.mjs";
 import { getHanumanChalisaResponse } from "../../../lib/orion-hanuman-chalisa.mjs";
 import { validateAgentToolArgs, summarizeToolResult } from "../../../lib/orion-agent-guardrails.mjs";
+import { normalizeProviderToolCalls } from "../../../lib/orion-agent-tool-calls.mjs";
 import { appendRelevantSourceCitations, buildAgentEvidenceAnswer, buildObjectiveSearchQuery, enrichThenFilterAgentSources, filterRelevantAgentSources } from "../../../lib/orion-agent-evidence.mjs";
 import { buildVerifierEvidenceSummary, parseVerifierOutput, runVerifierWithRetry } from "../../../lib/orion-agent-verifier.mjs";
 import { getAvailableAgentTools } from "../../../lib/orion-agent-tools.mjs";
@@ -674,7 +675,9 @@ function streamResponse(text) {
   });
 }
 
-function runAgent(body, signal, cookieHeader = "") {
+async function runAgent(body, request) {
+  let signal = request.signal;
+  const cookieHeader = request.headers.get("cookie") || "";
   const message = typeof body.message === "string" ? body.message.trim() : "";
   if (!message) return errorResponse("Message is required.", 400);
   if (message.length > MAX_MESSAGE_CHARS) return errorResponse("Message is too long.", 413);
@@ -729,7 +732,7 @@ function runAgent(body, signal, cookieHeader = "") {
     );
   }
 
-  const memories = selectRelevantMemories(body.memories, message);
+  const memories = await resolveRequestMemories(request, body.memories, message);
   const history = Array.isArray(body.messages)
     ? body.messages
         .filter((item) => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string")
@@ -965,7 +968,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
         return;
       }
 
-      const calls = Array.isArray(assistant.tool_calls) ? assistant.tool_calls : [];
+      const calls = normalizeProviderToolCalls(assistant.tool_calls);
       if (!calls.length) {
         const answer = String(assistant.content || "").trim();
         lastDraft = answer;
@@ -1135,7 +1138,7 @@ export async function POST(request) {
       return errorResponse("Invalid request body.", 400);
     }
 
-    const response = await runAgent(body, request.signal, request.headers.get("cookie") || "");
+    const response = await runAgent(body, request);
     // Apply deployment identity at the HTTP boundary so every successful
     // streaming branch (including early deterministic/search returns) exposes it.
     const headers = new Headers(response.headers);
