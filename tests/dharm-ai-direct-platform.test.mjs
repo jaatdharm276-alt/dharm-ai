@@ -69,3 +69,12 @@ test("DHARM external API connectors require allowlisted HTTPS GET endpoints and 
   assert.match(module, /redirect: "error"/);
   assert.match(module, /safeHttpsUrl/);
 });
+
+test("DHARM deterministic identity answers never reuse ORION creator copy", async () => {
+  const chat = await readFile(new URL("../app/api/chat/route.js", import.meta.url), "utf8");
+  const agent = await readFile(new URL("../app/api/agent/route.js", import.meta.url), "utf8");
+  const metadata = await readFile(new URL("../app/dharm/page.jsx", import.meta.url), "utf8");
+  assert.match(chat, /brand === "DHARM AI"[\s\S]*?DHARM AI को Dharmraj Jat ने बनाया और विकसित किया है/);
+  assert.match(agent, /brand === "DHARM AI"[\s\S]*?DHARM AI को Dharmraj Jat ने बनाया और विकसित किया है/);
+  assert.doesNotMatch(metadata, /powering ORION AI/i);
+});
