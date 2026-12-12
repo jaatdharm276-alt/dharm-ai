@@ -47,8 +47,18 @@ CREATE POLICY orion_memory_preferences_self ON orion_memory_sync_preferences
 DROP POLICY IF EXISTS orion_user_memories_self ON orion_user_memories;
 CREATE POLICY orion_user_memories_self ON orion_user_memories
   USING (user_id::text = current_setting('orion.user_id', true)
-      AND tenant_id = current_setting('orion.tenant_id', true))
+      AND tenant_id = current_setting('orion.tenant_id', true)
+      AND EXISTS (
+        SELECT 1 FROM orion_memory_sync_preferences p
+        WHERE p.user_id=orion_user_memories.user_id
+          AND p.tenant_id=orion_user_memories.tenant_id AND p.enabled=true
+      ))
   WITH CHECK (user_id::text = current_setting('orion.user_id', true)
-      AND tenant_id = current_setting('orion.tenant_id', true));
+      AND tenant_id = current_setting('orion.tenant_id', true)
+      AND EXISTS (
+        SELECT 1 FROM orion_memory_sync_preferences p
+        WHERE p.user_id=orion_user_memories.user_id
+          AND p.tenant_id=orion_user_memories.tenant_id AND p.enabled=true
+      ));
 
 COMMIT;
