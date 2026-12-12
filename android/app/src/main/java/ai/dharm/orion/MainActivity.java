@@ -13,8 +13,8 @@ import android.webkit.WebViewClient;
 import androidx.browser.customtabs.CustomTabsIntent;
 
 public final class MainActivity extends Activity {
-    private static final String APP_URL = "https://dharm-ai-git-feat-orion-remote-browser-cloud-workspace-dharm-ai.vercel.app/";
-    private static final String APP_HOST = "dharm-ai-git-feat-orion-remote-browser-cloud-workspace-dharm-ai.vercel.app";
+    private static final String APP_URL = "https://dharm-ai.vercel.app/";
+    private static final String APP_HOST = "dharm-ai.vercel.app";
     private WebView webView;
 
     @Override
