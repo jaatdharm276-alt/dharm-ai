@@ -33,3 +33,39 @@ test("DHARM identity prompt suppresses unsolicited ORION promotion and invented 
   assert.match(route, /Do not insert a self-introduction, creator credit, ORION AI relationship/);
   assert.doesNotMatch(route, /available knowledge \(2024-06\)/);
 });
+
+test("DHARM capability registry exposes truthful runtime capability states", async () => {
+  const registry = await readFile(new URL("../lib/dharm-capabilities.mjs", import.meta.url), "utf8");
+  const endpoint = await readFile(new URL("../app/api/dharm/capabilities/route.js", import.meta.url), "utf8");
+  assert.match(registry, /export function getDharmCapabilityRegistry/);
+  assert.match(registry, /isolated_remote_sandbox/);
+  assert.match(registry, /allowlisted_read_only/);
+  assert.match(endpoint, /getDharmCapabilityRegistry/);
+});
+
+test("DHARM Agent endpoint reuses bounded agent engine with server-selected identity", async () => {
+  const alias = await readFile(new URL("../app/api/dharm/agent/route.js", import.meta.url), "utf8");
+  const agent = await readFile(new URL("../app/api/agent/route.js", import.meta.url), "utf8");
+  assert.match(alias, /export \{ POST \} from "\.\.\/\.\.\/agent\/route\.js"/);
+  assert.match(agent, /pathname\.startsWith\("\/api\/dharm\/"\)/);
+  assert.match(agent, /You are DHARM AI, an independent AI platform/);
+  assert.match(agent, /name: "run_code"/);
+  assert.match(agent, /name: "call_external_api"/);
+});
+
+test("DHARM code workspace never evaluates user code inside the app server", async () => {
+  const module = await readFile(new URL("../lib/dharm-capabilities.mjs", import.meta.url), "utf8");
+  assert.match(module, /https:\/\/emkc\.org\/api\/v2\/piston\/execute/);
+  assert.doesNotMatch(module, /\beval\s*\(|new Function\s*\(/);
+  assert.match(module, /run_timeout: 5_000/);
+  assert.match(module, /Only Python and JavaScript/);
+});
+
+test("DHARM external API connectors require allowlisted HTTPS GET endpoints and server-side tokens", async () => {
+  const module = await readFile(new URL("../lib/dharm-capabilities.mjs", import.meta.url), "utf8");
+  assert.match(module, /allowedPaths/);
+  assert.match(module, /method: "GET"/);
+  assert.match(module, /Authorization: "Bearer " \+ token/);
+  assert.match(module, /redirect: "error"/);
+  assert.match(module, /safeHttpsUrl/);
+});
