@@ -2,13 +2,18 @@ import assert from "node:assert/strict";
 import { executeDharmCode, callDharmExternalConnector, getDharmCapabilityRegistry } from "../lib/dharm-capabilities.mjs";
 
 const python = await executeDharmCode({ language: "python", code: "print(6 * 7)" });
-if (python.status !== "executed_in_remote_sandbox") console.error("Piston provider diagnostic:", JSON.stringify(python));
+if (python.status !== "executed_in_remote_sandbox" || python.exitCode !== 0) {
+  console.error("Wandbox Python diagnostic:", JSON.stringify({ status: python.status, version: python.version, exitCode: python.exitCode, stderr: python.stderr, compileError: python.compileError, compileOutput: python.compileOutput }));
+}
 assert.equal(python.status, "executed_in_remote_sandbox");
 assert.equal(python.exitCode, 0);
 assert.match(python.stdout, /42/);
 console.log("PASS: Wandbox Python execution returned 42");
 
 const javascript = await executeDharmCode({ language: "javascript", code: "console.log('DHARM_JS_OK')" });
+if (javascript.status !== "executed_in_remote_sandbox" || javascript.exitCode !== 0) {
+  console.error("Wandbox JavaScript diagnostic:", JSON.stringify({ status: javascript.status, version: javascript.version, exitCode: javascript.exitCode, stderr: javascript.stderr, compileError: javascript.compileError, compileOutput: javascript.compileOutput }));
+}
 assert.equal(javascript.status, "executed_in_remote_sandbox");
 assert.equal(javascript.exitCode, 0);
 assert.match(javascript.stdout, /DHARM_JS_OK/);
