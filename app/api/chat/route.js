@@ -866,6 +866,8 @@ async function handleChatRequest(
 export async function POST(
   request
 ) {
+  const pathname = new URL(request.url).pathname;
+  const brand = pathname.startsWith("/api/dharm/") ? "DHARM AI" : CURRENT_BRAND;
   try {
     const rate = await chatRateLimiter.check(getClientIdentifier(request.headers));
     if (rate.unavailable) {
@@ -904,8 +906,6 @@ export async function POST(
       return createErrorResponse("Invalid request body.", 400);
     }
 
-    const pathname = new URL(request.url).pathname;
-    const brand = pathname.startsWith("/api/dharm/") ? "DHARM AI" : CURRENT_BRAND;
     return await handleChatRequest(body, request.signal, brand);
   } catch (error) {
     console.error(
@@ -917,14 +917,15 @@ export async function POST(
       return createErrorResponse("Request was cancelled.", 499);
     }
 
+    const serviceName = brand;
     const safeErrors = {
-      GROQ_KEY_MISSING: "ORION AI सेवा फिलहाल उपलब्ध नहीं है। कृपया कुछ देर बाद दोबारा प्रयास करें.",
-      GROQ_AUTH_REJECTED: "ORION AI सेवा से सुरक्षित कनेक्शन नहीं हो पाया। कृपया बाद में फिर प्रयास करें.",
-      GROQ_RATE_LIMITED: "अभी ORION AI पर अधिक अनुरोध आ रहे हैं। कृपया थोड़ी देर बाद दोबारा प्रयास करें.",
-      GROQ_PROVIDER_UNAVAILABLE: "ORION AI सेवा अस्थायी रूप से उपलब्ध नहीं है। कृपया थोड़ी देर बाद प्रयास करें.",
+      GROQ_KEY_MISSING: `${serviceName} सेवा फिलहाल उपलब्ध नहीं है। कृपया कुछ देर बाद दोबारा प्रयास करें.`,
+      GROQ_AUTH_REJECTED: `${serviceName} सेवा से सुरक्षित कनेक्शन नहीं हो पाया। कृपया बाद में फिर प्रयास करें.`,
+      GROQ_RATE_LIMITED: `अभी ${serviceName} पर अधिक अनुरोध आ रहे हैं। कृपया थोड़ी देर बाद दोबारा प्रयास करें.`,
+      GROQ_PROVIDER_UNAVAILABLE: `${serviceName} सेवा अस्थायी रूप से उपलब्ध नहीं है। कृपया थोड़ी देर बाद प्रयास करें.`,
       GROQ_PROVIDER_HTTP_ERROR: "आपका अनुरोध अभी पूरा नहीं हो पाया। कृपया बाद में फिर प्रयास करें.",
     };
-    const safeMessage = safeErrors[error?.code] || "ORION AI could not complete the request. Please try again.";
+    const safeMessage = safeErrors[error?.code] || `${serviceName} could not complete the request. Please try again.`;
     return createErrorResponse(safeMessage, error?.providerStatus === 429 ? 429 : 500);
   }
 }
