@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { executeDharmCode, callDharmExternalConnector, getDharmCapabilityRegistry } from "../lib/dharm-capabilities.mjs";
 
 const python = await executeDharmCode({ language: "python", code: "print(6 * 7)" });
+if (python.status !== "executed_in_remote_sandbox") console.error("Piston provider diagnostic:", JSON.stringify(python));
 assert.equal(python.status, "executed_in_remote_sandbox");
 assert.equal(python.exitCode, 0);
 assert.match(python.stdout, /42/);
