@@ -1,7 +1,7 @@
 // Provider adapter is deny-by-default until an atomic owner-approved spend ledger is connected.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizePublicHttpsUrl, runCloudflareBrowserRead } from "../lib/orion-cloud-browser-provider.mjs";
+import { assertPublicDnsResolution, normalizePublicHttpsUrl, runCloudflareBrowserRead } from "../lib/orion-cloud-browser-provider.mjs";
 
 const validGrant = {
   allowed: true, approvalId: "approval-test-1",
@@ -26,6 +26,40 @@ test("Cloudflare Browser Run URL policy accepts only public HTTPS hostnames", ()
   ]) assert.throws(() => normalizePublicHttpsUrl(url), undefined, url);
 });
 
+test("Cloudflare Browser Run DNS preflight rejects private and mixed public/private answers", async () => {
+  await assert.rejects(
+    assertPublicDnsResolution("private.example", async () => [{ address: "10.2.3.4", family: 4 }]),
+    /private, reserved or invalid IP/,
+  );
+  await assert.rejects(
+    assertPublicDnsResolution("mixed.example", async () => [
+      { address: "93.184.216.34", family: 4 },
+      { address: "169.254.169.254", family: 4 },
+    ]),
+    /private, reserved or invalid IP/,
+  );
+  await assert.rejects(
+    assertPublicDnsResolution("unresolved.example", async () => { throw new Error("NXDOMAIN"); }),
+    /DNS resolution failed/,
+  );
+  await assertPublicDnsResolution("public.example", async () => [
+    { address: "93.184.216.34", family: 4 },
+    { address: "2606:2800:220:1:248:1893:25c8:1946", family: 6 },
+  ]);
+});
+
+test("Cloudflare Browser Run blocks private DNS answers before provider session creation", async () => {
+  let providerCalled = false;
+  await assert.rejects(runCloudflareBrowserRead({
+    accountId: "a".repeat(32), apiToken: "x".repeat(32), url: "https://example.com",
+    tenantId: "tenant-1", idempotencyKey: "private-dns",
+    authorize: async () => validGrant,
+    lookupImpl: async () => [{ address: "127.0.0.1", family: 4 }],
+    fetchImpl: async () => { providerCalled = true; throw new Error("provider must not be called"); },
+  }), /private, reserved or invalid IP/);
+  assert.equal(providerCalled, false);
+});
+
 test("Cloudflare Browser Run requires authenticated tenant and idempotent task identity", async () => {
   await assert.rejects(runCloudflareBrowserRead({
     accountId: "a".repeat(32), apiToken: "x".repeat(32), url: "https://example.com",
@@ -45,7 +79,7 @@ test("Cloudflare Browser Run denies missing or incomplete spend reservation befo
   ]) {
     await assert.rejects(runCloudflareBrowserRead({
       accountId: "a".repeat(32), apiToken: "x".repeat(32), url: "https://example.com",
-      tenantId: "tenant-1", idempotencyKey: "task-denied", authorize: async () => grant, fetchImpl,
+      tenantId: "tenant-1", idempotencyKey: "task-denied", authorize: async () => grant,\n      lookupImpl: async () => [{ address: "93.184.216.34", family: 4 }], fetchImpl,
     }), /denied/);
   }
   assert.equal(called, false);
