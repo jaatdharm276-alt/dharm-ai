@@ -46,3 +46,17 @@ The OAuth callback verifies the GitHub identity before provisioning the internal
 ## Release gate
 
 The code and disposable-PostgreSQL CI checks are not proof of a live production setup. No production database has been provisioned, no OAuth App credentials have been connected, and no live login has been completed in this work session. Keep the feature fail-closed until external configuration and live tests are complete. This does not authorize paid services, merge, deployment, or starting the Owner Control Room workstream.
+
+## Account-memory runtime grants
+
+The application connection must use a non-owner, non-superuser PostgreSQL role with `BYPASSRLS` disabled. After migrations are applied, grant only the operations needed by the account-memory API (adjust the role name to your deployment role):
+
+```sql
+GRANT USAGE ON SCHEMA public TO orion_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE
+  ON orion_memory_sync_preferences TO orion_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE
+  ON orion_user_memories TO orion_runtime;
+```
+
+The memory integration test runs against a separate `orion_runtime` login in disposable CI, not the schema-owner account. It verifies that two accounts cannot read one another's memories, a mismatched user/tenant pair returns no rows, and revoking sync deletes only the requesting account's cloud copy. Never reuse the CI password in a deployed environment.
