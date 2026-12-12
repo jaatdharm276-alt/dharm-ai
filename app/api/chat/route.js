@@ -772,7 +772,10 @@ async function handleChatRequest(
 
   const creatorAnswer = getCreatorAnswer(message);
   if (creatorAnswer) {
-    return streamResponse(createTextStream(creatorAnswer));
+    const identityAnswer = brand === "DHARM AI"
+      ? "DHARM AI को Dharmraj Jat ने बनाया और विकसित किया है।"
+      : creatorAnswer;
+    return streamResponse(createTextStream(identityAnswer));
   }
 
   // Deterministic canonical devotional response is shared by Chat and Agent.
