@@ -23,9 +23,6 @@ const timeout = setTimeout(() => controller.abort(), 150_000);
 try {
   let response;
   let deploymentSha = "";
-  // Branch aliases can briefly serve the previous Preview deployment while
-  // Vercel propagates a new alias. Check the response header before consuming
-  // the stream, cancel stale responses, and retry without accepting old code.
   for (let attempt = 1; attempt <= 12; attempt += 1) {
     response = await fetch(endpoint, {
       method: "POST",
@@ -36,7 +33,7 @@ try {
           : {}),
       },
       body: JSON.stringify({
-        message: "According to the official india.gov.in/services page, which campaign does the page say played a pivotal role in promoting online accessibility? Answer with the campaign name only, make no other factual claims, and cite the exact HTTPS page URL.",
+        message: "According to the official Guidelines for Indian Government Websites page at https://guidelines.india.gov.in/about-the-challenge/, which nationwide campaign was launched to achieve universal accessibility for persons with disabilities? Answer with the campaign name only, make no other factual claims, and cite that exact HTTPS page URL.",
         messages: [],
         memories: [],
       }),
@@ -94,8 +91,19 @@ try {
     }
   }
 
-  if (!/Digital India/i.test(answer)) {
-    throw new Error("Official-page answer did not identify the campaign stated in the page content. Observed answer: " + answer.slice(0, 800));
+  if (!/Accessible India Campaign|Sugamya Bharat Abhiyan/i.test(answer)) {
+    throw new Error([
+      "Official-page answer did not identify the Accessible India Campaign stated in the official page content.",
+      "Terminal stage: " + (terminalStage || "missing"),
+      "Search succeeded: " + searchSucceeded,
+      "Tool failed: " + toolFailed,
+      "Observed stages: " + [...new Set(stages)].join(" | "),
+      "Observed answer: " + answer.slice(0, 1200),
+    ].join("\n"));
+  }
+
+  if (!answer.includes("https://guidelines.india.gov.in/about-the-challenge/")) {
+    throw new Error("Agent did not cite the exact official Guidelines page URL. Observed answer: " + answer.slice(0, 800));
   }
 
   let evidence;
@@ -105,13 +113,13 @@ try {
       toolFailed,
       searchSucceeded,
       answer,
-      expectedHost: "india.gov.in",
+      expectedHost: "guidelines.india.gov.in",
     });
   } catch (error) {
     throw new Error(
       error.message +
-      "\\nObserved stages: " + [...new Set(stages)].join(" | ") +
-      "\\nAgent response: " + answer.slice(0, 1200),
+      "\nObserved stages: " + [...new Set(stages)].join(" | ") +
+      "\nAgent response: " + answer.slice(0, 1200),
     );
   }
 

@@ -20,7 +20,7 @@ try {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      message: "According to this official Government of India page https://www.india.gov.in/category/education-learning/subcategory/school-education/details/website-of-sarva-shiksha-abhiyan, what is the name of the programme identified by the page title? Answer with the official programme name only and cite this exact HTTPS page URL.",
+      message: "According to the official Guidelines for Indian Government Websites page at https://guidelines.india.gov.in/about-the-challenge/, which nationwide campaign was launched to achieve universal accessibility for persons with disabilities? Answer with the campaign name only, make no other factual claims, and cite that exact HTTPS page URL.",
       messages: [],
       memories: [],
     }),
@@ -79,8 +79,12 @@ try {
 
   console.log(JSON.stringify({ status: "diagnostic", terminalStage, searchSucceeded, observedStages: [...new Set(stages)], statusEvents, answerPreview: answer.slice(0, 500) }, null, 2));
 
-  if (!/Sarva Shiksha Abhiyan/i.test(answer)) {
-    throw new Error("Official-page answer did not identify the programme by its official name. Observed answer: " + answer.slice(0, 800));
+  if (!/Accessible India Campaign|Sugamya Bharat Abhiyan/i.test(answer)) {
+    throw new Error("Official-page answer did not identify the Accessible India Campaign stated in the official page content. Observed answer: " + answer.slice(0, 800));
+  }
+
+  if (!answer.includes("https://guidelines.india.gov.in/about-the-challenge/")) {
+    throw new Error("Agent did not cite the exact official Guidelines page URL. Observed answer: " + answer.slice(0, 800));
   }
 
   const evidence = assertVerifiedAgentResponse({
@@ -88,7 +92,7 @@ try {
     toolFailed,
     searchSucceeded,
     answer,
-    expectedHost: "india.gov.in",
+    expectedHost: "guidelines.india.gov.in",
   });
 
   console.log(JSON.stringify({
