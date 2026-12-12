@@ -1,7 +1,7 @@
 // Provider adapter is deny-by-default until an atomic owner-approved spend ledger is connected.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizePublicHttpsUrl, runCloudflareBrowserRead } from "../lib/orion-cloud-browser-provider.mjs";
+import { assertPublicDnsResolution, normalizePublicHttpsUrl, runCloudflareBrowserRead } from "../lib/orion-cloud-browser-provider.mjs";
 
 const validGrant = {
   allowed: true, approvalId: "approval-test-1",
@@ -22,8 +22,55 @@ test("Cloudflare Browser Run URL policy accepts only public HTTPS hostnames", ()
     "https://example.com:8443", "https://localhost.", "https://localhost..", "https://127.0.0.1.", "https://127.0.0.1..",
     "https://metadata.google.internal.", "https://service.internal.",
     "https://foo.home.arpa", "https://intranet",
-    "https://[::ffff:127.0.0.1]",
+    "https://[::ffff:127.0.0.1]", "https://[2002:7f00:1::1]",
+    "https://[2001:20::1]",
   ]) assert.throws(() => normalizePublicHttpsUrl(url), undefined, url);
+});
+
+test("Cloudflare Browser Run DNS preflight rejects private and mixed public/private answers", async () => {
+  await assert.rejects(
+    assertPublicDnsResolution("private.example", async () => [{ address: "10.2.3.4", family: 4 }]),
+    /private, reserved or invalid IP/,
+  );
+  await assert.rejects(
+    assertPublicDnsResolution("mixed.example", async () => [
+      { address: "93.184.216.34", family: 4 },
+      { address: "169.254.169.254", family: 4 },
+    ]),
+    /private, reserved or invalid IP/,
+  );
+  await assert.rejects(
+    assertPublicDnsResolution("transition.example", async () => [
+      { address: "2002:7f00:1::1", family: 6 },
+    ]),
+    /private, reserved or invalid IP/,
+  );
+  await assert.rejects(
+    assertPublicDnsResolution("special.example", async () => [
+      { address: "192.88.99.1", family: 4 },
+    ]),
+    /private, reserved or invalid IP/,
+  );
+  await assert.rejects(
+    assertPublicDnsResolution("unresolved.example", async () => { throw new Error("NXDOMAIN"); }),
+    /DNS resolution failed/,
+  );
+  await assertPublicDnsResolution("public.example", async () => [
+    { address: "93.184.216.34", family: 4 },
+    { address: "2606:2800:220:1:248:1893:25c8:1946", family: 6 },
+  ]);
+});
+
+test("Cloudflare Browser Run blocks private DNS answers before provider session creation", async () => {
+  let providerCalled = false;
+  await assert.rejects(runCloudflareBrowserRead({
+    accountId: "a".repeat(32), apiToken: "x".repeat(32), url: "https://example.com",
+    tenantId: "tenant-1", idempotencyKey: "private-dns",
+    authorize: async () => validGrant,
+    lookupImpl: async () => [{ address: "127.0.0.1", family: 4 }],
+    fetchImpl: async () => { providerCalled = true; throw new Error("provider must not be called"); },
+  }), /private, reserved or invalid IP/);
+  assert.equal(providerCalled, false);
 });
 
 test("Cloudflare Browser Run requires authenticated tenant and idempotent task identity", async () => {
@@ -45,7 +92,8 @@ test("Cloudflare Browser Run denies missing or incomplete spend reservation befo
   ]) {
     await assert.rejects(runCloudflareBrowserRead({
       accountId: "a".repeat(32), apiToken: "x".repeat(32), url: "https://example.com",
-      tenantId: "tenant-1", idempotencyKey: "task-denied", authorize: async () => grant, fetchImpl,
+      tenantId: "tenant-1", idempotencyKey: "task-denied", authorize: async () => grant,
+      lookupImpl: async () => [{ address: "93.184.216.34", family: 4 }], fetchImpl,
     }), /denied/);
   }
   assert.equal(called, false);
@@ -61,6 +109,7 @@ test("Cloudflare Browser Run applies the reserved time cap, reads result and clo
       assert.equal(intent.operation, "read");
       return validGrant;
     },
+    lookupImpl: async () => [{ address: "93.184.216.34", family: 4 }],
     fetchImpl: async (url, options) => {
       requests.push({ url, options });
       if (options.method === "POST" && url.includes("/devtools/browser?")) {
@@ -73,6 +122,8 @@ test("Cloudflare Browser Run applies the reserved time cap, reads result and clo
         const body = JSON.parse(options.body);
         assert.equal(body.library, "playwright");
         assert.equal(body.timeout, 12000);
+        assert.match(body.code, /page\.route/);
+        assert.match(body.code, /requestHost !== approvedHost/);
         return new Response(JSON.stringify({ success: true, result: { title: "Example", text: "Example Domain", url: "https://example.com/" } }), {
           status: 200, headers: { "Content-Type": "application/json", "X-Browser-Ms-Used": "1250" },
         });
@@ -95,6 +146,7 @@ test("Cloudflare Browser Run rejects a final URL outside the approved hostname a
     accountId: "a".repeat(32), apiToken: "x".repeat(32), url: "https://example.com",
     tenantId: "tenant-1", idempotencyKey: "task-redirect",
     authorize: async () => validGrant,
+    lookupImpl: async () => [{ address: "93.184.216.34", family: 4 }],
     fetchImpl: async (url, options) => {
       if (url.includes("/devtools/browser?")) return new Response(JSON.stringify({ success: true, sessionId: "12345678-1234-1234-1234-123456789abc" }), { status: 200 });
       if (url.includes("/script/")) return new Response(JSON.stringify({ success: true, result: { url: "https://evil.com/" } }), { status: 200 });
