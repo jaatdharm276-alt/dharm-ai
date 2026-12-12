@@ -1,2 +1,3 @@
-// DHARM AI Direct Chat reuses the same guarded streaming engine as ORION AI.
-export { runtime, dynamic, POST } from "../../chat/route.js";
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export { POST } from "../../chat/route.js";
