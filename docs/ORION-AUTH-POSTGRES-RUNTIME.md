@@ -49,10 +49,14 @@ The code and disposable-PostgreSQL CI checks are not proof of a live production 
 
 ## Account-memory runtime grants
 
-The application connection must use a non-owner, non-superuser PostgreSQL role with `BYPASSRLS` disabled. After migrations are applied, grant only the operations needed by the account-memory API (adjust the role name to your deployment role):
+The application connection must use a non-owner, non-superuser PostgreSQL role with `BYPASSRLS` disabled. After migrations are applied, grant only the operations needed by authentication and account memory (adjust the role name to your deployment role):
 
 ```sql
 GRANT USAGE ON SCHEMA public TO orion_runtime;
+GRANT SELECT, INSERT, UPDATE ON orion_users TO orion_runtime;
+GRANT SELECT, INSERT ON orion_tenants TO orion_runtime;
+GRANT SELECT, INSERT ON orion_tenant_memberships TO orion_runtime;
+GRANT SELECT, INSERT, UPDATE ON orion_auth_sessions TO orion_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE
   ON orion_memory_sync_preferences TO orion_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE
