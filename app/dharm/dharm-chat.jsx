@@ -314,8 +314,7 @@ export default function DharmChat() {
             <button type="submit" disabled={busy || !input.trim()} aria-label="Send message">{busy ? "…" : "↑"}</button>
           </div>
         </form>
-        <p className="dharm-disclaimer">DHARM AI can make mistakes. Verify important information.</p>
-        <p className="dharm-credit">DHARM AI · Built by Dharmraj Jat</p>
+        <p className="dharm-credit">Created by Dharmraj Jat</p>
       </footer>
 
       <style jsx global>{`
