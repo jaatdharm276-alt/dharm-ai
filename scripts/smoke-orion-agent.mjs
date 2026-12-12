@@ -36,7 +36,7 @@ try {
           : {}),
       },
       body: JSON.stringify({
-        message: "According to this official Government of India page https://www.india.gov.in/category/education-learning/subcategory/school-education/details/website-of-sarva-shiksha-abhiyan, what is the name of the programme identified by the page title? Answer with the official programme name only and cite this exact HTTPS page URL.",
+        message: "According to this official Government of India page https://www.india.gov.in/category/education-learning/subcategory/school-education/details/website-of-sarva-shiksha-abhiyan, what is the name of the programme identified by the page title? Use only india.gov.in sources. Answer with the official programme name only and cite this exact HTTPS page URL.",
         messages: [],
         memories: [],
       }),
