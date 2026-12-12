@@ -32,5 +32,7 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
       - name: Run unit tests
         run: npm test
+      - name: Live DHARM provider smoke tests (Piston + Open-Meteo)
+        run: node scripts/dharm-provider-smoke.mjs
       - name: Build application
         run: npm run build
