@@ -50,6 +50,9 @@ test("turning sync off revokes consent and deletes cloud copies in one transacti
   assert.equal(result.enabled, false);
   assert.ok(calls.some(call => call.sql.includes("SET enabled=false")));
   assert.ok(calls.some(call => call.sql.includes("DELETE FROM orion_user_memories")));
+  const deleteIndex = calls.findIndex(call => call.sql.includes("DELETE FROM orion_user_memories"));
+  const revokeIndex = calls.findIndex(call => call.sql.includes("SET enabled=false"));
+  assert.ok(deleteIndex >= 0 && deleteIndex < revokeIndex, "delete cloud rows before revoking RLS consent");
   assert.equal(calls.at(-2).sql, "COMMIT");
 });
 
