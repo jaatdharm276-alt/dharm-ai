@@ -1,6 +1,6 @@
 "use client";
 
-import { createElement, useRef, useState } from "react";
+import { createElement, useEffect, useRef, useState } from "react";
 
 
 function renderInlineMarkdown(text, keyPrefix = "inline") {
@@ -164,12 +164,14 @@ export default function DharmChat() {
   const abortRef = useRef(null);
   const bottomRef = useRef(null);
 
-  useState(() => {
+  useEffect(() => {
+    let active = true;
     fetch("/api/dharm/capabilities", { cache: "no-store" })
       .then((response) => response.ok ? response.json() : null)
-      .then((payload) => setCapabilities(payload?.capabilities || null))
-      .catch(() => setCapabilities(null));
-  });
+      .then((payload) => { if (active) setCapabilities(payload?.capabilities || null); })
+      .catch(() => { if (active) setCapabilities(null); });
+    return () => { active = false; };
+  }, []);
 
   async function sendMessage(value = input) {
     const message = value.trim();
