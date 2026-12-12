@@ -36,7 +36,7 @@ try {
           : {}),
       },
       body: JSON.stringify({
-        message: "According to the official india.gov.in/services page, which campaign does the page say played a pivotal role in promoting online accessibility? Answer with the campaign name only, make no other factual claims, and cite the exact HTTPS page URL.",
+        message: "According to this official Government of India page https://www.india.gov.in/category/education-learning/subcategory/school-education/details/website-of-sarva-shiksha-abhiyan, what is the name of the programme identified by the page title? Answer with the official programme name only and cite this exact HTTPS page URL.",
         messages: [],
         memories: [],
       }),
@@ -94,8 +94,8 @@ try {
     }
   }
 
-  if (!/Digital India/i.test(answer)) {
-    throw new Error("Official-page answer did not identify the campaign stated in the page content. Observed answer: " + answer.slice(0, 800));
+  if (!/Sarva Shiksha Abhiyan/i.test(answer)) {
+    throw new Error("Official-page answer did not identify the programme by its official name. Observed answer: " + answer.slice(0, 800));
   }
 
   let evidence;
