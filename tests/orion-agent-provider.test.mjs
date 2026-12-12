@@ -34,15 +34,15 @@ test("Gemini adapter preserves OpenAI tool-call history and thought signatures",
     {
       role: "assistant",
       content: null,
-      tool_calls: [{ id: "call_1", type: "function", function: { name: "search_web", arguments: "{\\"query\\":\\"weather\\"}" } }],
+      tool_calls: [{ id: "call_1", type: "function", function: { name: "search_web", arguments: JSON.stringify({ query: "weather" }) } }],
       extra_content: { google: { thought_signature: "opaque-signature" } },
     },
-    { role: "tool", tool_call_id: "call_1", content: "{\\"results\\":[]}" },
+    { role: "tool", tool_call_id: "call_1", content: JSON.stringify({ results: [] }) },
   ];
   const expectedMessage = {
     role: "assistant",
     content: null,
-    tool_calls: [{ id: "call_2", type: "function", function: { name: "calculate", arguments: "{\\"expression\\":\\"2+2\\"}" } }],
+    tool_calls: [{ id: "call_2", type: "function", function: { name: "calculate", arguments: JSON.stringify({ expression: "2+2" }) } }],
     extra_content: { google: { thought_signature: "next-signature" } },
   };
   const result = await callGeminiCompatibleModel({
