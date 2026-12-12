@@ -15,6 +15,8 @@ test("Direct Chat page calls the dedicated DHARM API and preserves ORION as a se
   assert.match(page, /\/api\/dharm\/chat/);
   assert.match(page, /ORION AI/);
   assert.match(page, /text\/event-stream|response\.body\.getReader/);
+  assert.doesNotMatch(page, /DHARM AI can make mistakes/);
+  assert.match(page, /Created by Dharmraj Jat/);
 });
 
 test("shared chat handler selects DHARM identity from the server route, not request body", async () => {
