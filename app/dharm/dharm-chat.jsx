@@ -22,7 +22,10 @@ function renderInlineMarkdown(text, keyPrefix = "inline") {
 }
 
 function renderMarkdown(source) {
-  const lines = String(source || "").replace(/\r\n/g, "\n").split("\n");
+  const normalized = String(source || "")
+    .replace(/\\r\\n?/g, "\\n")
+    .replace(/<br\\s*\\/?\\s*>/gi, "\\n");
+  const lines = normalized.split("\\n");
   const blocks = [];
   let paragraph = [];
   let list = [];
@@ -32,27 +35,34 @@ function renderMarkdown(source) {
 
   const flushParagraph = () => {
     if (paragraph.length) {
-      blocks.push(createElement("p", { key: `p-${blocks.length}` }, renderInlineMarkdown(paragraph.join(" "), `p-${blocks.length}`)));
+      const key = `p-${blocks.length}`;
+      blocks.push(createElement("p", { key }, renderInlineMarkdown(paragraph.join(" "), key)));
       paragraph = [];
     }
   };
   const flushList = () => {
     if (list.length) {
       const Tag = listType === "ol" ? "ol" : "ul";
-      blocks.push(createElement(Tag, { key: `list-${blocks.length}` }, list.map((item, index) =>
-        createElement("li", { key: index }, renderInlineMarkdown(item, `li-${index}`))
+      const key = `list-${blocks.length}`;
+      blocks.push(createElement(Tag, { key }, list.map((item, index) =>
+        createElement("li", { key: index }, renderInlineMarkdown(item, `${key}-${index}`))
       )));
       list = [];
       listType = "";
     }
   };
+  const cells = (line) => line.trim().replace(/^\\|/, "").replace(/\\|$/, "").split("|").map((cell) => cell.trim());
+  const isTableDivider = (line) => /^\\s*\\|?\\s*:?-{3,}:?\\s*(\\|\\s*:?-{3,}:?\\s*)+\\|?\\s*$/.test(line);
 
-  for (const line of lines) {
-    if (line.trim().startsWith("```")) {
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    if (trimmed.startsWith("```")) {
       flushParagraph(); flushList();
       if (inCode) {
         blocks.push(createElement("pre", { key: `code-${blocks.length}` },
-          createElement("code", null, code.join("\n"))
+          createElement("code", null, code.join("\\n"))
         ));
         code = [];
       }
@@ -60,9 +70,36 @@ function renderMarkdown(source) {
       continue;
     }
     if (inCode) { code.push(line); continue; }
-    const heading = line.match(/^(#{1,3})\s+(.+)$/);
-    const bullet = line.match(/^\s*[-*+]\s+(.+)$/);
-    const numbered = line.match(/^\s*\d+[.)]\s+(.+)$/);
+
+    if (trimmed.includes("|") && i + 1 < lines.length && isTableDivider(lines[i + 1])) {
+      flushParagraph(); flushList();
+      const header = cells(line);
+      i += 2;
+      const rows = [];
+      while (i < lines.length && lines[i].trim().includes("|") && lines[i].trim()) {
+        rows.push(cells(lines[i]));
+        i += 1;
+      }
+      i -= 1;
+      const key = `table-${blocks.length}`;
+      blocks.push(createElement("div", { key, className: "dharm-table-wrap" },
+        createElement("table", { className: "dharm-table" },
+          createElement("thead", null, createElement("tr", null, header.map((cell, index) =>
+            createElement("th", { key: index }, renderInlineMarkdown(cell))
+          ))),
+          createElement("tbody", null, rows.map((row, rowIndex) =>
+            createElement("tr", { key: rowIndex }, header.map((_, colIndex) =>
+              createElement("td", { key: colIndex }, renderInlineMarkdown(row[colIndex] || ""))
+            ))
+          ))
+        )
+      ));
+      continue;
+    }
+
+    const heading = trimmed.match(/^(#{1,3})\\s+(.+)$/);
+    const bullet = line.match(/^\\s*[-*+]\\s+(.+)$/);
+    const numbered = line.match(/^\\s*\\d+[.)]\\s+(.+)$/);
     if (heading) {
       flushParagraph(); flushList();
       const Tag = `h${heading[1].length}`;
@@ -73,15 +110,21 @@ function renderMarkdown(source) {
       if (list.length && listType !== nextType) flushList();
       listType = nextType;
       list.push((bullet || numbered)[1]);
-    } else if (!line.trim()) {
+    } else if (trimmed === ":" && list.length) {
+      list[list.length - 1] = `${list[list.length - 1]}:`;
+    } else if (!trimmed) {
       flushParagraph(); flushList();
     } else {
       flushList();
-      paragraph.push(line.trim());
+      paragraph.push(trimmed);
     }
   }
   flushParagraph(); flushList();
-  if (inCode && code.length) blocks.push(createElement("pre", { key: `code-${blocks.length}` }, createElement("code", null, code.join("\n"))));
+  if (inCode && code.length) {
+    blocks.push(createElement("pre", { key: `code-${blocks.length}` },
+      createElement("code", null, code.join("\\n"))
+    ));
+  }
   return blocks;
 }
 
@@ -298,6 +341,11 @@ export default function DharmChat() {
         .dharm-markdown li { margin:5px 0; padding-left:3px; }
         .dharm-markdown pre { overflow-x:auto; padding:13px; border-radius:12px; background:#f4f7f5; color:#23352c; font-size:13px; line-height:1.6; }
         .dharm-markdown .dharm-inline-code { padding:2px 5px; border-radius:5px; background:#eef3f0; font-size:.9em; }
+        .dharm-table-wrap { width:100%; overflow-x:auto; margin:12px 0 18px; border:1px solid #e5ece8; border-radius:10px; }
+        .dharm-table { width:100%; border-collapse:collapse; min-width:360px; font-size:13px; line-height:1.5; }
+        .dharm-table th,.dharm-table td { padding:10px 12px; border-bottom:1px solid #e9efeb; text-align:left; vertical-align:top; }
+        .dharm-table th { background:#f4f8f6; color:#233d32; font-weight:700; }
+        .dharm-table tr:last-child td { border-bottom:0; }
         .dharm-composer-wrap { position:sticky; bottom:0; z-index:5; width:min(850px,100%); margin:0 auto; padding:14px 22px 18px; background:linear-gradient(180deg,#ffffff00,#fff 18%); }
         .dharm-composer { border:1px solid #dfe8e3; border-radius:20px; padding:13px 14px 10px; box-shadow:0 8px 35px #203b2b0c; background:#fff; }
         .dharm-composer textarea { display:block; width:100%; resize:vertical; border:0; outline:0; font:inherit; font-size:15px; line-height:1.6; color:#1c2a23; min-height:50px; max-height:180px; background:transparent; }
