@@ -104,6 +104,47 @@ jobs:
           ORION_EXPECTED_DEPLOYMENT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: node scripts/smoke-orion-agent-local.mjs
 
+      - name: Run real Gemini fallback E2E after forced Groq authentication failure
+        if: vars.GEMINI_AGENT_FREE_TIER == 'true'
+        env:
+          GROQ_API_KEY: orion-intentional-invalid-key-for-fallback-test
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
+          UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_AGENT_FREE_TIER: ${{ vars.GEMINI_AGENT_FREE_TIER }}
+          GEMINI_AGENT_MODEL: ${{ vars.GEMINI_AGENT_MODEL || 'gemini-3.5-flash-lite' }}
+          ORION_ENABLE_EXTERNAL_SEARCH: "true"
+          ORION_EXPECTED_DEPLOYMENT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          VERCEL_GIT_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PORT: "3001"
+        run: |
+          if [ -z "$GEMINI_API_KEY" ] || [ "$GEMINI_AGENT_FREE_TIER" != "true" ]; then
+            echo "::error::Gemini free-tier fallback test requires the opt-in flag and Actions secret."
+            exit 1
+          fi
+          npm run start -- --hostname 127.0.0.1 > /tmp/orion-gemini-fallback.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          ready=false
+          for attempt in $(seq 1 60); do
+            if curl --silent --fail http://127.0.0.1:3001/api/health >/dev/null; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" != "true" ]; then
+            cat /tmp/orion-gemini-fallback.log
+            echo "::error::Gemini fallback test server did not become healthy."
+            exit 1
+          fi
+          echo "Running real Agent E2E with deliberately invalid Groq credentials; HTTP 401 must trigger Gemini fallback."
+          ORION_AGENT_URL=http://127.0.0.1:3001/api/agent \
+            ORION_EXPECTED_DEPLOYMENT_SHA="${{ github.event.pull_request.head.sha || github.sha }}" \
+            node scripts/smoke-orion-agent-local.mjs
+          echo "PASS: Groq authentication failure recovered through the configured Gemini provider."
+
       - name: Show server logs on failure
         if: failure()
         run: |
