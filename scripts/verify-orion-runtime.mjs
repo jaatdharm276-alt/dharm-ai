@@ -37,10 +37,11 @@ const migrationPool = new Pool({
 async function inspectConnection(pool) {
   const client = await pool.connect();
   try {
-    const [identity, role, tls] = await Promise.all([
+    const [identity, role, tls, schema] = await Promise.all([
       client.query("SELECT current_user AS name, current_database() AS database"),
       client.query("SELECT rolsuper AS is_superuser, rolbypassrls AS bypass_rls FROM pg_roles WHERE rolname=current_user"),
       client.query("SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()"),
+      client.query("SELECT has_schema_privilege(current_user, 'public', 'USAGE') AS schema_usage"),
     ]);
     return {
       name: identity.rows[0]?.name || "",
@@ -48,6 +49,7 @@ async function inspectConnection(pool) {
       isSuperuser: role.rows[0]?.is_superuser === true,
       bypassRls: role.rows[0]?.bypass_rls === true,
       ssl: tls.rows[0]?.ssl === true,
+      schemaUsage: schema.rows[0]?.schema_usage === true,
     };
   } finally {
     client.release();
@@ -92,6 +94,7 @@ try {
       runtimeRole: runtime,
       migrationRole: { ...migration, exists: Boolean(migration.name) },
       runtimeSsl: runtime.ssl,
+      runtimeSchemaUsage: runtime.schemaUsage,
       migrationSsl: migration.ssl,
       tables: tableRows.rows.map(row => ({
         name: row.name,
