@@ -16,15 +16,15 @@ DHARM AI is the independent intelligence platform. ORION AI is a first-party pro
 ## Current scope
 
 - Public, anonymous Direct Chat UI at `/dharm`.
-- Streaming answers using the existing Groq-backed chat engine.
-- Shared rate limits and server-side provider credentials.
-- No provider key is exposed to the browser.
+- Streaming Normal Chat using the existing Groq-backed chat engine.
+- Agent mode reuses the bounded ORION Agent engine for live public research and available tools.
+- Shared rate limits and server-side provider credentials; no provider key is exposed to the browser.
 - The visitor's current chat is held in browser memory only; durable account history is not part of this first slice.
-- Agent route, live search tools, developer API keys, billing, organization workspaces, and separate DHARM user accounts are not yet exposed by this direct-chat page.
+- Developer API keys, billing, organization workspaces, and separate DHARM user accounts are not part of this first slice.
 
 ## Required deployment configuration
 
-The existing deployment must already have the same server-side configuration required by ORION chat, including `GROQ_API_KEY` and the shared Upstash rate-limit environment. Missing provider configuration returns a safe service error; it does not fall back to a fake response.
+The existing deployment must already have the server-side configuration required by ORION chat, including `GROQ_API_KEY` and the shared Upstash rate-limit environment. The Agent can optionally fail over to Gemini through its OpenAI-compatible API when `GEMINI_API_KEY` is set and `GEMINI_AGENT_FREE_TIER=true`. Keep that flag `false` unless the Gemini project is confirmed to have billing disabled and Free Tier access; this prevents accidental paid-tier requests. `GEMINI_AGENT_MODEL` defaults to `gemini-3.5-flash-lite`. Missing or exhausted providers return a safe partial/service error; they do not fall back to a fake response.
 
 ## Verification and release
 
