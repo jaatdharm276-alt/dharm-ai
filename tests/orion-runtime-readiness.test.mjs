@@ -25,6 +25,7 @@ function safeSnapshot() {
     runtimeRole: { name: "orion_app", isSuperuser: false, bypassRls: false },
     migrationRole: { name: "orion_migrator", exists: true, isSuperuser: false },
     runtimeSsl: true,
+    runtimeSchemaUsage: true,
     migrationSsl: true,
     tables: ORION_RLS_TABLES.map(name => ({
       name, rlsEnabled: true, runtimeRoleOwnsTable: false,
