@@ -1,8 +1,90 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { createElement, useRef, useState } from "react";
 
-const STARTER_PROMPTS = [
+
+function renderInlineMarkdown(text, keyPrefix = "inline") {
+  const pattern = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;
+  const parts = String(text).split(pattern);
+  return parts.map((part, index) => {
+    const key = `${keyPrefix}-${index}`;
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return createElement("strong", { key }, part.slice(2, -2));
+    }
+    if (part.startsWith("`") && part.endsWith("`")) {
+      return createElement("code", { key, className: "dharm-inline-code" }, part.slice(1, -1));
+    }
+    if (part.startsWith("*") && part.endsWith("*")) {
+      return createElement("em", { key }, part.slice(1, -1));
+    }
+    return part;
+  });
+}
+
+function renderMarkdown(source) {
+  const lines = String(source || "").replace(/\r\n/g, "\n").split("\n");
+  const blocks = [];
+  let paragraph = [];
+  let list = [];
+  let listType = "";
+  let code = [];
+  let inCode = false;
+
+  const flushParagraph = () => {
+    if (paragraph.length) {
+      blocks.push(createElement("p", { key: `p-${blocks.length}` }, renderInlineMarkdown(paragraph.join(" "), `p-${blocks.length}`)));
+      paragraph = [];
+    }
+  };
+  const flushList = () => {
+    if (list.length) {
+      const Tag = listType === "ol" ? "ol" : "ul";
+      blocks.push(createElement(Tag, { key: `list-${blocks.length}` }, list.map((item, index) =>
+        createElement("li", { key: index }, renderInlineMarkdown(item, `li-${index}`))
+      )));
+      list = [];
+      listType = "";
+    }
+  };
+
+  for (const line of lines) {
+    if (line.trim().startsWith("```")) {
+      flushParagraph(); flushList();
+      if (inCode) {
+        blocks.push(createElement("pre", { key: `code-${blocks.length}` },
+          createElement("code", null, code.join("\n"))
+        ));
+        code = [];
+      }
+      inCode = !inCode;
+      continue;
+    }
+    if (inCode) { code.push(line); continue; }
+    const heading = line.match(/^(#{1,3})\s+(.+)$/);
+    const bullet = line.match(/^\s*[-*+]\s+(.+)$/);
+    const numbered = line.match(/^\s*\d+[.)]\s+(.+)$/);
+    if (heading) {
+      flushParagraph(); flushList();
+      const Tag = `h${heading[1].length}`;
+      blocks.push(createElement(Tag, { key: `h-${blocks.length}` }, renderInlineMarkdown(heading[2])));
+    } else if (bullet || numbered) {
+      flushParagraph();
+      const nextType = numbered ? "ol" : "ul";
+      if (list.length && listType !== nextType) flushList();
+      listType = nextType;
+      list.push((bullet || numbered)[1]);
+    } else if (!line.trim()) {
+      flushParagraph(); flushList();
+    } else {
+      flushList();
+      paragraph.push(line.trim());
+    }
+  }
+  flushParagraph(); flushList();
+  if (inCode && code.length) blocks.push(createElement("pre", { key: `code-${blocks.length}` }, createElement("code", null, code.join("\n"))));
+  return blocks;
+}
+\nconst STARTER_PROMPTS = [
   "Explain a difficult topic simply",
   "Help me plan a project",
   "Review and debug my code",
@@ -142,7 +224,7 @@ export default function DharmChat() {
                 <div className="dharm-avatar">{item.role === "user" ? "You" : "D"}</div>
                 <div className="dharm-message-body">
                   <strong>{item.role === "user" ? "You" : "DHARM AI"}</strong>
-                  <p>{item.content || (busy ? "Thinking…" : "")}</p>
+                  <div className="dharm-markdown">{item.content ? renderMarkdown(item.content) : (busy ? <p>Thinking…</p> : null)}</div>
                 </div>
               </article>
             ))}
@@ -190,7 +272,7 @@ export default function DharmChat() {
         .dharm-nav { display:flex; align-items:center; gap:20px; }
         .dharm-nav a { color:#52615b; text-decoration:none; font-size:13px; }
         .dharm-nav button { border:1px solid #dce5e0; background:white; border-radius:999px; padding:10px 15px; color:#23463a; font-weight:600; }
-        .dharm-content { width:min(850px,100%); margin:0 auto; padding:32px 22px 150px; flex:1; }
+        .dharm-content { width:min(850px,100%); margin:0 auto; padding:32px 22px 180px; flex:1; }
         .dharm-welcome { min-height:58vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
         .dharm-orbit { width:58px; height:58px; border-radius:20px; display:grid; place-items:center; background:#eaf5f0; color:#167456; font-size:30px; margin-bottom:22px; }
         .dharm-eyebrow { font-size:10px; letter-spacing:2.5px; font-weight:800; color:#16805d; }
@@ -199,14 +281,23 @@ export default function DharmChat() {
         .dharm-starters { width:min(620px,100%); display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:28px; }
         .dharm-starters button { display:flex; align-items:center; justify-content:space-between; gap:12px; text-align:left; min-height:58px; border:1px solid #e5ece8; background:#fff; border-radius:15px; padding:13px 15px; color:#3d5148; font-size:13px; cursor:pointer; }
         .dharm-starters button:hover { border-color:#9fc9b7; background:#f8fcfa; }
-        .dharm-thread { padding:20px 0; }
+        .dharm-thread { padding:20px 0 28px; }
         .dharm-message { display:flex; gap:15px; padding:22px 0; border-bottom:1px solid #f0f3f1; }
         .dharm-avatar { flex:0 0 34px; height:34px; display:grid; place-items:center; border-radius:12px; background:#eaf5f0; color:#176b54; font-size:11px; font-weight:800; }
         .dharm-message.user .dharm-avatar { background:#f0f2f1; color:#59645e; }
         .dharm-message-body { min-width:0; flex:1; }
         .dharm-message-body strong { display:block; font-size:13px; margin:2px 0 9px; }
-        .dharm-message-body p { white-space:pre-wrap; overflow-wrap:anywhere; margin:0; color:#34423b; line-height:1.75; font-size:15px; }
-        .dharm-composer-wrap { position:sticky; bottom:0; width:min(850px,100%); margin:0 auto; padding:14px 22px 18px; background:linear-gradient(180deg,#ffffff00,#fff 18%); }
+        .dharm-markdown { min-width:0; color:#34423b; line-height:1.75; font-size:15px; overflow-wrap:anywhere; }
+        .dharm-markdown p { white-space:pre-wrap; margin:0 0 12px; }
+        .dharm-markdown p:last-child { margin-bottom:0; }
+        .dharm-markdown strong { color:#1e3028; font-weight:700; }
+        .dharm-markdown h1,.dharm-markdown h2,.dharm-markdown h3 { color:#1e3028; line-height:1.35; margin:18px 0 9px; }
+        .dharm-markdown h1 { font-size:22px; } .dharm-markdown h2 { font-size:19px; } .dharm-markdown h3 { font-size:16px; }
+        .dharm-markdown ul,.dharm-markdown ol { margin:8px 0 14px; padding-left:24px; }
+        .dharm-markdown li { margin:5px 0; padding-left:3px; }
+        .dharm-markdown pre { overflow-x:auto; padding:13px; border-radius:12px; background:#f4f7f5; color:#23352c; font-size:13px; line-height:1.6; }
+        .dharm-markdown .dharm-inline-code { padding:2px 5px; border-radius:5px; background:#eef3f0; font-size:.9em; }
+        .dharm-composer-wrap { position:sticky; bottom:0; z-index:5; width:min(850px,100%); margin:0 auto; padding:14px 22px 18px; background:linear-gradient(180deg,#ffffff00,#fff 18%); }
         .dharm-composer { border:1px solid #dfe8e3; border-radius:20px; padding:13px 14px 10px; box-shadow:0 8px 35px #203b2b0c; background:#fff; }
         .dharm-composer textarea { display:block; width:100%; resize:vertical; border:0; outline:0; font:inherit; font-size:15px; line-height:1.6; color:#1c2a23; min-height:50px; max-height:180px; background:transparent; }
         .dharm-composer textarea::placeholder { color:#9aa69f; }
