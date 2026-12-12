@@ -66,6 +66,10 @@ test("warns when bootstrap owner identity is not configured", () => {
   assert.ok(result.warnings.some(issue => issue.includes("owner role")));
 });
 
+test("requires runtime read access to the migration ledger queried by db:check", () => {
+  assert.deepEqual(ORION_ACCOUNT_TABLE_PRIVILEGES.orion_schema_migrations, ["SELECT"]);
+});
+
 test("accepts a least-privilege live runtime with all migrations and grants", () => {
   assert.deepEqual(inspectOrionDatabaseReadiness(safeSnapshot()).errors, []);
 });
