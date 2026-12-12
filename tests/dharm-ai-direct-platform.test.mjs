@@ -53,6 +53,7 @@ test("DHARM Agent endpoint reuses bounded agent engine with server-selected iden
   assert.match(agent, /You are DHARM AI, an independent AI platform/);
   assert.match(agent, /name: "run_code"/);
   assert.match(agent, /name: "call_external_api"/);
+  assert.match(agent, /Number\.isInteger\(result\?\.exitCode\) && result\.exitCode !== 0/);
 });
 
 test("DHARM code workspace never evaluates user code inside the app server", async () => {
