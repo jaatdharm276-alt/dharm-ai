@@ -6,13 +6,13 @@ if (python.status !== "executed_in_remote_sandbox") console.error("Piston provid
 assert.equal(python.status, "executed_in_remote_sandbox");
 assert.equal(python.exitCode, 0);
 assert.match(python.stdout, /42/);
-console.log("PASS: Piston Python execution returned 42");
+console.log("PASS: Wandbox Python execution returned 42");
 
 const javascript = await executeDharmCode({ language: "javascript", code: "console.log('DHARM_JS_OK')" });
 assert.equal(javascript.status, "executed_in_remote_sandbox");
 assert.equal(javascript.exitCode, 0);
 assert.match(javascript.stdout, /DHARM_JS_OK/);
-console.log("PASS: Piston JavaScript execution returned expected output");
+console.log("PASS: Wandbox JavaScript execution returned expected output");
 
 const weather = await callDharmExternalConnector({
   connector: "open-meteo",
