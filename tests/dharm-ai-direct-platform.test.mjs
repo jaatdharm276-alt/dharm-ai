@@ -55,9 +55,9 @@ test("DHARM Agent endpoint reuses bounded agent engine with server-selected iden
 
 test("DHARM code workspace never evaluates user code inside the app server", async () => {
   const module = await readFile(new URL("../lib/dharm-capabilities.mjs", import.meta.url), "utf8");
-  assert.match(module, /https:\/\/emkc\.org\/api\/v2\/piston\/execute/);
+  assert.match(module, /https:\/\/wandbox\.org\/api/);
   assert.doesNotMatch(module, /\beval\s*\(|new Function\s*\(/);
-  assert.match(module, /run_timeout: 5_000/);
+  assert.match(module, /AbortSignal\.timeout\(12_000\)/);
   assert.match(module, /Only Python and JavaScript/);
 });
 
