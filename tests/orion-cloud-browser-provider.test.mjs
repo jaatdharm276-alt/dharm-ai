@@ -95,6 +95,7 @@ test("Cloudflare Browser Run applies the reserved time cap, reads result and clo
       assert.equal(intent.operation, "read");
       return validGrant;
     },
+    lookupImpl: async () => [{ address: "93.184.216.34", family: 4 }],
     fetchImpl: async (url, options) => {
       requests.push({ url, options });
       if (options.method === "POST" && url.includes("/devtools/browser?")) {
@@ -107,6 +108,8 @@ test("Cloudflare Browser Run applies the reserved time cap, reads result and clo
         const body = JSON.parse(options.body);
         assert.equal(body.library, "playwright");
         assert.equal(body.timeout, 12000);
+        assert.match(body.code, /page\.route/);
+        assert.match(body.code, /requestHost !== approvedHost/);
         return new Response(JSON.stringify({ success: true, result: { title: "Example", text: "Example Domain", url: "https://example.com/" } }), {
           status: 200, headers: { "Content-Type": "application/json", "X-Browser-Ms-Used": "1250" },
         });
@@ -129,6 +132,7 @@ test("Cloudflare Browser Run rejects a final URL outside the approved hostname a
     accountId: "a".repeat(32), apiToken: "x".repeat(32), url: "https://example.com",
     tenantId: "tenant-1", idempotencyKey: "task-redirect",
     authorize: async () => validGrant,
+    lookupImpl: async () => [{ address: "93.184.216.34", family: 4 }],
     fetchImpl: async (url, options) => {
       if (url.includes("/devtools/browser?")) return new Response(JSON.stringify({ success: true, sessionId: "12345678-1234-1234-1234-123456789abc" }), { status: 200 });
       if (url.includes("/script/")) return new Response(JSON.stringify({ success: true, result: { url: "https://evil.com/" } }), { status: 200 });
