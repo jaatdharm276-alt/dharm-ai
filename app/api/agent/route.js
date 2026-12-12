@@ -1114,12 +1114,12 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
           delegate_specialist: "Specialist agent का विश्लेषण मिल गया",
           coordinate_specialists: "Parallel specialist analyses मिल गए",
         };
-        const toolFailed = Boolean(result?.error) || (toolName === "run_code" && result?.status === "unavailable") || (toolName === "call_external_api" && result?.status !== "success") || (toolName === "search_web" && (!Array.isArray(result?.results) || result.results.length === 0)) || (toolName === "inspect_github_repository" && !result?.repository);
+        const toolFailed = Boolean(result?.error) || (toolName === "run_code" && (result?.status === "unavailable" || (Number.isInteger(result?.exitCode) && result.exitCode !== 0))) || (toolName === "call_external_api" && result?.status !== "success") || (toolName === "search_web" && (!Array.isArray(result?.results) || result.results.length === 0)) || (toolName === "inspect_github_repository" && !result?.repository);
         if (toolFailed) context.toolErrors += 1;
         emitStatus(
           toolFailed ? "tool_error" : "tool_completed",
           toolFailed
-            ? `${toolName || "Tool"} पूरा नहीं हो सका: ${String(result.error).slice(0, 180)}`
+            ? `${toolName || "Tool"} पूरा नहीं हो सका: ${String(result?.error || result?.compileError || result?.stderr || (toolName === "run_code" ? "Process exited with code " + result?.exitCode : "Tool returned an unsuccessful result.")).slice(0, 180)}`
             : (completionLabels[toolName] || "टूल का काम पूरा हुआ"),
         );
 
