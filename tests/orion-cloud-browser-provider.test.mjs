@@ -22,7 +22,8 @@ test("Cloudflare Browser Run URL policy accepts only public HTTPS hostnames", ()
     "https://example.com:8443", "https://localhost.", "https://localhost..", "https://127.0.0.1.", "https://127.0.0.1..",
     "https://metadata.google.internal.", "https://service.internal.",
     "https://foo.home.arpa", "https://intranet",
-    "https://[::ffff:127.0.0.1]",
+    "https://[::ffff:127.0.0.1]", "https://[2002:7f00:1::1]",
+    "https://[2001:20::1]",
   ]) assert.throws(() => normalizePublicHttpsUrl(url), undefined, url);
 });
 
@@ -35,6 +36,18 @@ test("Cloudflare Browser Run DNS preflight rejects private and mixed public/priv
     assertPublicDnsResolution("mixed.example", async () => [
       { address: "93.184.216.34", family: 4 },
       { address: "169.254.169.254", family: 4 },
+    ]),
+    /private, reserved or invalid IP/,
+  );
+  await assert.rejects(
+    assertPublicDnsResolution("transition.example", async () => [
+      { address: "2002:7f00:1::1", family: 6 },
+    ]),
+    /private, reserved or invalid IP/,
+  );
+  await assert.rejects(
+    assertPublicDnsResolution("special.example", async () => [
+      { address: "192.88.99.1", family: 4 },
     ]),
     /private, reserved or invalid IP/,
   );
