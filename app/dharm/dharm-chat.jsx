@@ -84,7 +84,8 @@ function renderMarkdown(source) {
   if (inCode && code.length) blocks.push(createElement("pre", { key: `code-${blocks.length}` }, createElement("code", null, code.join("\n"))));
   return blocks;
 }
-\nconst STARTER_PROMPTS = [
+
+const STARTER_PROMPTS = [
   "Explain a difficult topic simply",
   "Help me plan a project",
   "Review and debug my code",
