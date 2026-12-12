@@ -173,7 +173,7 @@ export default function OrionMemoryPanel({ memories = [], onChange, cloudSyncEna
             </header>
 
             <p style={{ margin: "12px 0", color: "#746b80", fontSize: "12px", lineHeight: 1.55, flexShrink: 0 }}>
-              Only facts you add here are saved in this browser on this device. Pin important preferences to help ORION use them across topics. Do not save passwords or sensitive information.
+              {cloudSyncEnabled ? "Your notes are stored locally and synced to this signed-in workspace. Turning sync off deletes the cloud copy but keeps this device's local notes." : "Only facts you add here are saved in this browser on this device unless you explicitly enable account sync. Pin important preferences to help ORION use them across topics."} Do not save passwords or sensitive information.
             </p>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", padding: "10px 11px", border: "1px solid #e5dfed", borderRadius: "10px", background: "#faf9fc", flexShrink: 0 }}>
               <div style={{ minWidth: 0 }}>
