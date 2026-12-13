@@ -36,7 +36,7 @@ try {
           : {}),
       },
       body: JSON.stringify({
-        message: "Use only this official Ministry of Education, Government of India source https://dsel.education.gov.in/sites/default/files/miscellaneous/FM%26P_Manual_for_CD.pdf#page=11. What is Sarva Shiksha Abhiyan described as? Answer with the official programme name and its description, and cite this exact HTTPS URL.",
+        message: "Use only this official Ministry of Education, Government of India source https://dsel.education.gov.in/sites/default/files/update/merging_0.pdf#page=3. What does Sarva Shiksha Abhiyan cover, and what is its role under the RTE Act, 2009? Answer with the official scope and role, and cite this exact HTTPS URL.",
         messages: [],
         memories: [],
       }),
