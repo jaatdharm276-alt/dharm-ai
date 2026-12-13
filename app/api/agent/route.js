@@ -18,6 +18,7 @@ import { buildVerifierEvidenceSummary, parseVerifierOutput, runVerifierWithRetry
 import { getAvailableAgentTools } from "../../../lib/orion-agent-tools.mjs";
 import { createAgentDeadlineSignal, isAgentDeadlineExceeded } from "../../../lib/orion-agent-deadline.mjs";
 import { inspectInstalledRepository } from "../../../lib/orion-github-read.mjs";
+import { enrichSearchResultsWithPageContent as enrichSearchResultsWithPageContentImpl } from "../../../lib/orion-safe-page-fetch.mjs";
 import { readInstallationId } from "../../../lib/orion-github-app.mjs";
 
 export const runtime = "nodejs";
@@ -219,12 +220,7 @@ function isSafePublicPageUrl(value) {
 }
 
 async function enrichSearchResultsWithPageContent(results, signal) {
-  // Search-result URLs are attacker-controlled. Do not fetch them from the
-  // application server until a dedicated egress layer can resolve, validate,
-  // and pin every destination IP across redirects. Search-provider snippets
-  // remain available as evidence in the meantime.
-  if (signal?.aborted) throw signal.reason || new DOMException("Aborted", "AbortError");
-  return (Array.isArray(results) ? results : []).slice(0, 3);
+  return enrichSearchResultsWithPageContentImpl(results, signal);
 }
 
 function getExplicitlyRequestedHosts(objective = "") {
