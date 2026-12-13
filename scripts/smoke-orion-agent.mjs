@@ -99,13 +99,24 @@ try {
     );
   }
 
-  const evidence = assertVerifiedAgentResponse({
-    terminalStage,
-    toolFailed,
-    searchSucceeded,
-    answer,
-    expectedHost: "www.dsel-education.gov.in",
-  });
+  let evidence;
+  try {
+    evidence = assertVerifiedAgentResponse({
+      terminalStage,
+      toolFailed,
+      searchSucceeded,
+      answer,
+      expectedHost: "www.dsel-education.gov.in",
+    });
+  } catch (error) {
+    throw new Error(
+      error.message +
+      "\\nObserved stages: " + [...new Set(stages)].join(" | ") +
+      "\\nSearch succeeded: " + searchSucceeded +
+      "\\nTool failed: " + toolFailed +
+      "\\nAgent response: " + answer.slice(0, 1800),
+    );
+  }
 
   const chatEndpoint = endpoint.replace(/\/api\/agent$/, "/api/chat");
   const chatResponse = await fetch(chatEndpoint, {
