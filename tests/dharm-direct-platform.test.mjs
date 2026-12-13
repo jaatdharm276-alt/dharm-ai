@@ -19,14 +19,18 @@ test("DHARM identity is selected from URL path, never request body", async () =>
 });
 test("DHARM Agent does not expose ORION Android browser commands", async () => {
   const agent = await readFile(new URL("../app/api/agent/route.js", import.meta.url), "utf8");
-  assert.ok(agent.includes("getAvailableAgentTools(isDharm ? TOOL_DEFINITIONS.filter"));
+  assert.ok(agent.includes("DHARM_TOOL_DEFINITIONS"));
+  assert.ok(agent.includes("process.env.DHARM_ENABLE_CODE_EXECUTION === \"true\""));
   assert.match(agent, /prepare_browser_command/);
   assert.ok(agent.includes('context.brand === "DHARM AI"'));
 });
 test("capability registry reports unavailable features honestly", () => {
   const registry = getDharmCapabilityRegistry();
-  assert.equal(registry.code_workspace.status, "not_enabled");
-  assert.equal(registry.external_api_connectors.status, "not_configured");
+  assert.equal(registry.code_workspace.status, "disabled");
+  assert.equal(registry.code_workspace.requiresExplicitOwnerOptIn, true);
+  assert.equal(registry.external_api_connectors.status, "configured");
+  assert.equal(registry.external_api_connectors.configuredCount, 2);
+  assert.deepEqual(registry.external_api_connectors.builtIn, ["open-meteo", "open-meteo-geocoding"]);
   assert.equal(registry.interactive_browser.status, "not_enabled");
   assert.equal(registry.identity_isolation.status, "enabled");
 });
@@ -49,4 +53,86 @@ test("DHARM chat prompt does not inherit ORION branding or claim browsing", asyn
   assert.match(chat, /function buildDharmSystemPrompt/);
   assert.match(chat, /This Chat endpoint provides text conversation only/);
   assert.match(chat, /brand === "DHARM AI"\s*\? buildDharmSystemPrompt/);
+});
+
+test("DHARM remote code execution stays disabled without explicit owner opt-in", async () => {
+  const { executeDharmCode } = await import("../lib/dharm-capabilities.mjs");
+  const previous = process.env.DHARM_ENABLE_CODE_EXECUTION;
+  delete process.env.DHARM_ENABLE_CODE_EXECUTION;
+  try {
+    const result = await executeDharmCode({ language: "python", code: "print(1)" });
+    assert.equal(result.status, "disabled");
+  } finally {
+    if (previous === undefined) delete process.env.DHARM_ENABLE_CODE_EXECUTION;
+    else process.env.DHARM_ENABLE_CODE_EXECUTION = previous;
+  }
+});
+test("DHARM external API connector rejects unknown connectors and unallowlisted paths", async () => {
+  const { callDharmExternalConnector } = await import("../lib/dharm-capabilities.mjs");
+  await assert.rejects(() => callDharmExternalConnector({ connector: "unknown", path: "/" }), /not configured/);
+  await assert.rejects(() => callDharmExternalConnector({ connector: "open-meteo", path: "/admin" }), /not allowlisted/);
+  await assert.rejects(() => callDharmExternalConnector({ connector: "open-meteo", path: "/v1/forecast", query: { latitude: "28.6", longitude: "77.2", api_key: "secret" } }), /query parameter is not allowlisted/);
+  await assert.rejects(() => callDharmExternalConnector({ connector: "open-meteo", path: "/v1/forecast", query: { latitude: "999", longitude: "75" } }), /valid latitude and longitude/);
+});
+
+test("DHARM-only code and API tools are not added to the ORION tool schema", async () => {
+  const agent = await readFile(new URL("../app/api/agent/route.js", import.meta.url), "utf8");
+  assert.match(agent, /const DHARM_TOOL_DEFINITIONS = \[/);
+  assert.match(agent, /isDharm \? \[\.\.\.TOOL_DEFINITIONS/);
+  assert.match(agent, /name: "run_code"/);
+  assert.match(agent, /name: "call_external_api"/);
+  assert.match(agent, /context\.brand !== "DHARM AI"/);
+});
+
+test("capability registry enables code execution only after explicit owner opt-in", async () => {
+  const previous = process.env.DHARM_ENABLE_CODE_EXECUTION;
+  process.env.DHARM_ENABLE_CODE_EXECUTION = "true";
+  try {
+    const registry = getDharmCapabilityRegistry();
+    assert.equal(registry.code_workspace.status, "enabled");
+    assert.deepEqual(registry.code_workspace.languages, ["python", "javascript"]);
+  } finally {
+    if (previous === undefined) delete process.env.DHARM_ENABLE_CODE_EXECUTION;
+    else process.env.DHARM_ENABLE_CODE_EXECUTION = previous;
+  }
+});
+test("custom API connector registry accepts only bounded public HTTPS allowlists", () => {
+  const previous = process.env.DHARM_API_CONNECTORS_JSON;
+  process.env.DHARM_API_CONNECTORS_JSON = JSON.stringify([
+    { name: "public-json", baseUrl: "https://api.example.org", auth: "none", allowedPaths: ["/v1/data"], allowedQueryKeys: ["q"] },
+    { name: "private-host", baseUrl: "https://127.0.0.1", auth: "none", allowedPaths: ["/v1/data"] },
+  ]);
+  try {
+    const registry = getDharmCapabilityRegistry();
+    assert.equal(registry.external_api_connectors.customConnectorCount, 1);
+    assert.equal(registry.external_api_connectors.configuredCount, 3);
+  } finally {
+    if (previous === undefined) delete process.env.DHARM_API_CONNECTORS_JSON;
+    else process.env.DHARM_API_CONNECTORS_JSON = previous;
+  }
+});
+
+test("DHARM has independent PWA metadata and manifest branding", async () => {
+  const layout = await readFile(new URL("../app/dharm/layout.jsx", import.meta.url), "utf8");
+  const manifest = await readFile(new URL("../app/dharm/manifest.js", import.meta.url), "utf8");
+  assert.match(layout, /applicationName: "DHARM AI"/);
+  assert.match(layout, /manifest: "\/dharm\/manifest.webmanifest"/);
+  assert.match(manifest, /name: "DHARM AI"/);
+  assert.match(manifest, /short_name: "DHARM"/);
+  assert.match(manifest, /start_url: "\/dharm\/"/);
+  assert.match(manifest, /src: "\/dharm-icon.svg"/);
+});
+test("DHARM capability limitations agree with configured built-in APIs", async () => {
+  const route = await readFile(new URL("../app/api/dharm/capabilities/route.js", import.meta.url), "utf8");
+  assert.match(route, /Only the built-in Open-Meteo forecast and geocoding connectors are configured/);
+  assert.doesNotMatch(route, /External API connectors are not configured in this DHARM build/);
+});
+
+test("DHARM chat history is bounded and stored locally without blocking the UI", async () => {
+  const page = await readFile(new URL("../app/dharm/dharm-chat.jsx", import.meta.url), "utf8");
+  assert.match(page, /window\.localStorage\.getItem\(DHARM_HISTORY_KEY\)/);
+  assert.match(page, /window\.localStorage\.setItem\(DHARM_HISTORY_KEY/);
+  assert.match(page, /MAX_STORED_MESSAGES = 60/);
+  assert.match(page, /History saved on this device/);
+  assert.match(page, /Local history is best-effort/);
 });

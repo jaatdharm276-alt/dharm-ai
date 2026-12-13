@@ -105,7 +105,7 @@ const capabilityResponse = await fetch("http://127.0.0.1:3000/api/dharm/capabili
 if (!capabilityResponse.ok) throw new Error("DHARM capabilities endpoint returned HTTP " + capabilityResponse.status);
 const capabilityPayload = await capabilityResponse.json();
 if (capabilityPayload.product !== "DHARM AI" ||
-    capabilityPayload.capabilities?.code_workspace?.status !== "not_enabled" ||
+    capabilityPayload.capabilities?.code_workspace?.status !== "disabled" ||
     capabilityPayload.capabilities?.interactive_browser?.status !== "not_enabled") {
   throw new Error("DHARM capability registry returned an inaccurate product/capability state.");
 }

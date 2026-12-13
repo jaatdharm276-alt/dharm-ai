@@ -7,16 +7,23 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   const capabilities = getDharmCapabilityRegistry();
+  const limitations = [
+    "Web research is read-only and subject to provider availability and request limits.",
+    ...(capabilities.interactive_browser.status !== "enabled"
+      ? ["Interactive browser control is not enabled; provider-side egress isolation is not yet verified."]
+      : []),
+    ...(capabilities.code_workspace.status !== "enabled"
+      ? ["Remote code execution is disabled until the server owner explicitly opts in."]
+      : ["Code snippets are sent to the third-party Wandbox sandbox; never submit secrets or sensitive source code."]),
+    ...(capabilities.external_api_connectors.customConnectorCount === 0
+      ? ["Only the built-in Open-Meteo forecast and geocoding connectors are configured; custom connectors require server-owner configuration."]
+      : []),
+  ];
   return NextResponse.json({
     product: "DHARM AI",
     version: 1,
     generatedAt: new Date().toISOString(),
     capabilities,
-    limitations: [
-      "Web research is read-only and subject to provider availability and request limits.",
-      "Interactive browser control is not enabled; provider-side egress isolation is not yet verified.",
-      "Code execution is not enabled in this DHARM build.",
-      "External API connectors are not configured in this DHARM build.",
-    ],
+    limitations,
   }, { headers: { "Cache-Control": "no-store" } });
 }

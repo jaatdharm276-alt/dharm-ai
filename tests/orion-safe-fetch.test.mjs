@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isBlockedAddress, isSameHostFamily, validatePublicUrl } from "../lib/orion-safe-fetch.mjs";
+import { isBlockedAddress, isSameHostFamily, safeFetch, validatePublicUrl } from "../lib/orion-safe-fetch.mjs";
 
 test("rejects private, loopback, link-local and reserved IPv4 addresses",()=>{
  for(const ip of ["0.0.0.0","10.0.0.1","100.64.0.1","127.0.0.1","169.254.169.254","172.16.0.1","192.168.1.1","198.18.0.1","224.0.0.1","240.0.0.1"]) assert.equal(isBlockedAddress(ip),true,ip);
@@ -26,4 +26,11 @@ test("blocks additional special-purpose IPv4 and IPv6 ranges", () => {
     assert.equal(isBlockedAddress(ip), true, ip);
   }
   assert.equal(isBlockedAddress("2606:4700:4700::1111"), false);
+});
+
+test("authorization headers require redirects to be disabled", async () => {
+  await assert.rejects(
+    () => safeFetch("https://example.com", { headers: { Authorization: "Bearer test" }, allowAuthorization: true, maxRedirects: 1 }),
+    (error) => error?.code === "AUTH_REDIRECT_POLICY",
+  );
 });
