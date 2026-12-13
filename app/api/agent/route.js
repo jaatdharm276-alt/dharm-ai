@@ -425,7 +425,7 @@ async function searchWeb(query, signal, objective = "") {
     // requested HTTPS PDF on an Indian government domain; retain the original
     // source URL and pass extracted text through the same relevance filter.
     if ((host === "gov.in" || host.endsWith(".gov.in") || host === "nic.in" || host.endsWith(".nic.in"))) {
-      for (const pdfUrl of explicitUrls.filter((url) => /\\.pdf(?:$|[?#])/i.test(url)).slice(0, 2)) {
+      for (const pdfUrl of explicitUrls.filter((url) => /\.pdf(?:$|[?#])/i.test(url)).slice(0, 2)) {
         try {
           const readerResponse = await fetchWithRetry("https://r.jina.ai/" + pdfUrl, {
             method: "GET",
@@ -455,7 +455,7 @@ async function searchWeb(query, signal, objective = "") {
       }
     }
     const directCandidates = [
-      ...explicitUrls.filter((url) => !/\\.pdf(?:$|[?#])/i.test(url)),
+      ...explicitUrls.filter((url) => !/\.pdf(?:$|[?#])/i.test(url)),
       ...["/services", "/", "/about-us"].flatMap((path) => [
         "https://www." + host + path,
         "https://" + host + path,
