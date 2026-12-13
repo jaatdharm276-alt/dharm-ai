@@ -773,8 +773,12 @@ async function executeTool(name, rawArgs, context) {
     }
     context.searchCalls += 1;
     try {
-      const objectiveQuery = buildObjectiveSearchQuery(context.objective, args.query);
-      const results = await searchWeb(objectiveQuery, context.signal, context.objective);
+      const broadIndiaNewsRequest = /(?:\\b(?:live|latest|breaking|today(?:'s)?)\\s+news\\b|लाइव\\s*न्यूज़|ताज़ा\\s*खबरें|आज\\s*की\\s*खबरें)/i.test(context.objective);
+      const searchObjective = broadIndiaNewsRequest ? "India latest news today" : context.objective;
+      const objectiveQuery = broadIndiaNewsRequest
+        ? "India latest news today"
+        : buildObjectiveSearchQuery(context.objective, args.query);
+      const results = await searchWeb(objectiveQuery, context.signal, searchObjective);
       if (Array.isArray(results?.results) && results.results.length > 0) {
         context.searchResults = results;
         return results;
@@ -885,7 +889,7 @@ function runAgent(body, signal, cookieHeader = "", brand = "ORION AI") {
     });
   }
 
-  if (!process.env.GROQ_API_KEY) {
+  if (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY) {
     return errorResponse(
       brand === "DHARM AI"
         ? "DHARM AI Agent सेवा फिलहाल उपलब्ध नहीं है। कृपया कुछ देर बाद दोबारा प्रयास करें."
@@ -1059,7 +1063,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
         status: error?.providerStatus || error?.status || null,
       });
       return {
-        answer: buildPartialRecoveryAnswer({ draft, toolResults: collectedToolResults, failureStage: "verification" }),
+        answer: buildPartialRecoveryAnswer({ draft, toolResults: collectedToolResults, failureStage: "verification", brand, objective: context.searchResults?.searchObjective || message }),
         partial: true,
         diagnostic: { kind: "provider_error", code: String(error?.code || "UNKNOWN").slice(0, 80), status: error?.providerStatus || error?.status || null },
       };
@@ -1137,7 +1141,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
           emitText(evidenceAnswer.replace(/\n\nआंशिक परिणाम:[\s\S]*$/, "\n\n" + providerNote));
           return;
         }
-        const recovery = buildPartialRecoveryAnswer({ draft: lastDraft, toolResults: collectedToolResults, failureStage: "reasoning" });
+        const recovery = buildPartialRecoveryAnswer({ draft: lastDraft, toolResults: collectedToolResults, failureStage: "reasoning", brand, objective: context.searchResults?.searchObjective || message });
         emitStatus("partial_recovery", "अभी अगला चरण पूरा नहीं हो सका — अब तक के परिणाम सुरक्षित रखे हैं");
         emitText(recovery);
         return;
@@ -1163,7 +1167,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
         else if (verified.diagnostic?.kind === "verdict") emitStatus("verification_result", "Verifier verdict=" + verified.diagnostic.verdict + "; findings=" + verified.diagnostic.findings);
         if (context.toolErrors > 0) {
           emitStatus("partial_recovery", "एक या अधिक जरूरी टूल विफल हुए — जवाब को पूर्ण सत्यापित नहीं माना गया");
-          emitText(buildPartialRecoveryAnswer({ draft: verified.answer || answer, toolResults: collectedToolResults, failureStage: "tool" }));
+          emitText(buildPartialRecoveryAnswer({ draft: verified.answer || answer, toolResults: collectedToolResults, failureStage: "tool", brand, objective: context.searchResults?.searchObjective || message }));
         } else {
           emitStatus(verified.partial ? "partial_recovery" : "complete", verified.partial ? "Verifier ने PASS नहीं दिया — आंशिक जवाब सुरक्षित रखा है" : "जाँच पूरी — जवाब तैयार है");
           emitText(verified.answer || verified);
@@ -1247,7 +1251,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
     else if (verified.diagnostic?.kind === "verdict") emitStatus("verification_result", "Verifier verdict=" + verified.diagnostic.verdict + "; findings=" + verified.diagnostic.findings);
     if (context.toolErrors > 0) {
       emitStatus("partial_recovery", "एक या अधिक जरूरी टूल विफल हुए — जवाब को पूर्ण सत्यापित नहीं माना गया");
-      emitText(buildPartialRecoveryAnswer({ draft: verified.answer || lastDraft, toolResults: collectedToolResults, failureStage: "tool" }));
+      emitText(buildPartialRecoveryAnswer({ draft: verified.answer || lastDraft, toolResults: collectedToolResults, failureStage: "tool", brand, objective: context.searchResults?.searchObjective || message }));
     } else {
       emitStatus(verified.partial ? "partial_recovery" : "complete", verified.partial ? (verified.diagnostic?.kind === "provider_error" ? "Verifier सेवा में त्रुटि आई — आंशिक जवाब सुरक्षित रखा है" : "Verifier ने PASS नहीं दिया — आंशिक जवाब सुरक्षित रखा है") : "जाँच पूरी — जवाब तैयार है");
       emitText(verified.answer || verified);
@@ -1255,13 +1259,13 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
   } catch (error) {
     if (isAgentDeadlineExceeded(signal)) {
       emitStatus("deadline_exceeded", "काम की अधिकतम समय-सीमा पूरी हुई — उपलब्ध परिणाम सुरक्षित रखे हैं");
-      emitText(buildPartialRecoveryAnswer({ draft: lastDraft, toolResults: collectedToolResults, failureStage: "deadline" }));
+      emitText(buildPartialRecoveryAnswer({ draft: lastDraft, toolResults: collectedToolResults, failureStage: "deadline", brand, objective: context.searchResults?.searchObjective || message }));
     } else if (error?.name === "AbortError" || signal?.aborted) {
       emitStatus("cancelled", "काम रोक दिया गया");
     } else {
       console.error("ORION AGENT ERROR:", error);
       emitStatus("partial_recovery", "काम पूरा नहीं हो सका — उपलब्ध नतीजे सुरक्षित रखे हैं");
-      emitText(buildPartialRecoveryAnswer({ draft: lastDraft, toolResults: collectedToolResults, failureStage: "agent" }));
+      emitText(buildPartialRecoveryAnswer({ draft: lastDraft, toolResults: collectedToolResults, failureStage: "agent", brand, objective: context.searchResults?.searchObjective || message }));
     }
   } finally {
     emit({ done: true });
