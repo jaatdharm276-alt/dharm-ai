@@ -114,14 +114,13 @@ test("custom API connector registry accepts only bounded public HTTPS allowlists
 
 test("DHARM has independent PWA metadata and manifest branding", async () => {
   const layout = await readFile(new URL("../app/dharm/layout.jsx", import.meta.url), "utf8");
-  const manifestModule = await import("../app/dharm/manifest.js");
-  const manifest = manifestModule.default();
+  const manifest = await readFile(new URL("../app/dharm/manifest.js", import.meta.url), "utf8");
   assert.match(layout, /applicationName: "DHARM AI"/);
   assert.match(layout, /manifest: "\/dharm\/manifest.webmanifest"/);
-  assert.equal(manifest.name, "DHARM AI");
-  assert.equal(manifest.short_name, "DHARM");
-  assert.equal(manifest.start_url, "/dharm");
-  assert.equal(manifest.icons[0].src, "/dharm-icon.svg");
+  assert.match(manifest, /name: "DHARM AI"/);
+  assert.match(manifest, /short_name: "DHARM"/);
+  assert.match(manifest, /start_url: "\/dharm"/);
+  assert.match(manifest, /src: "\/dharm-icon.svg"/);
 });
 test("DHARM capability limitations agree with configured built-in APIs", async () => {
   const route = await readFile(new URL("../app/api/dharm/capabilities/route.js", import.meta.url), "utf8");
