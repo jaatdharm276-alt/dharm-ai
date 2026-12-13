@@ -115,6 +115,37 @@ try {
     );
   }
 
+  const chatEndpoint = endpoint.replace(/\/api\/agent$/, "/api/chat");
+  const chatResponse = await fetch(chatEndpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      message: "Reply with exactly these words: ORION CHAT BACKUP OK",
+      history: [],
+      memories: [],
+    }),
+    signal: controller.signal,
+  });
+  if (!chatResponse.ok) {
+    const detail = (await chatResponse.text()).slice(0, 800);
+    throw new Error("ORION Chat fallback returned HTTP " + chatResponse.status + ": " + detail);
+  }
+  const chatRaw = await chatResponse.text();
+  const chatAnswer = chatRaw.split("\n").flatMap((line) => {
+    const data = line.trim().startsWith("data:") ? line.trim().slice(5).trim() : "";
+    if (!data || data === "[DONE]") return [];
+    try {
+      const event = JSON.parse(data);
+      const delta = event.choices?.[0]?.delta?.content;
+      return typeof delta === "string" ? [delta] : [];
+    } catch {
+      return [];
+    }
+  }).join("");
+  if (!/ORION CHAT BACKUP OK/i.test(chatAnswer)) {
+    throw new Error("ORION Chat did not complete through the forced Gemini Preview provider. Observed answer: " + chatAnswer.slice(0, 800));
+  }
+
   console.log(JSON.stringify({
     status: "passed",
     terminalStage,
@@ -124,6 +155,7 @@ try {
     deploymentSha,
     expectedDeploymentSha,
     evidenceStatus: "verified-agent-answer",
+    chatFallbackStatus: "passed",
     citedSources: evidence.citedSources,
     matchingSourceHosts: evidence.matchingSourceHosts,
     responseCharacters: answer.length,
