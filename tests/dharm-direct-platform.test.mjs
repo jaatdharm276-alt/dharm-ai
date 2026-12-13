@@ -30,7 +30,7 @@ test("capability registry reports unavailable features honestly", () => {
   assert.equal(registry.code_workspace.requiresExplicitOwnerOptIn, true);
   assert.equal(registry.external_api_connectors.status, "configured");
   assert.equal(registry.external_api_connectors.configuredCount, 1);
-  assert.deepEqual(registry.external_api_connectors.builtIn, ["open-meteo"]);
+  assert.deepEqual(registry.external_api_connectors.builtIn, ["open-meteo", "open-meteo-geocoding"]);
   assert.equal(registry.interactive_browser.status, "not_enabled");
   assert.equal(registry.identity_isolation.status, "enabled");
 });
@@ -72,6 +72,7 @@ test("DHARM external API connector rejects unknown connectors and unallowlisted 
   await assert.rejects(() => callDharmExternalConnector({ connector: "unknown", path: "/" }), /not configured/);
   await assert.rejects(() => callDharmExternalConnector({ connector: "open-meteo", path: "/admin" }), /not allowlisted/);
   await assert.rejects(() => callDharmExternalConnector({ connector: "open-meteo", path: "/v1/forecast", query: { api_key: "secret" } }), /query parameter is not allowlisted/);
+  await assert.rejects(() => callDharmExternalConnector({ connector: "open-meteo", path: "/v1/forecast", query: { latitude: "999", longitude: "75" } }), /valid latitude and longitude/);
 });
 
 test("DHARM-only code and API tools are not added to the ORION tool schema", async () => {
@@ -104,7 +105,7 @@ test("custom API connector registry accepts only bounded public HTTPS allowlists
   try {
     const registry = getDharmCapabilityRegistry();
     assert.equal(registry.external_api_connectors.customConnectorCount, 1);
-    assert.equal(registry.external_api_connectors.configuredCount, 2);
+    assert.equal(registry.external_api_connectors.configuredCount, 3);
   } finally {
     if (previous === undefined) delete process.env.DHARM_API_CONNECTORS_JSON;
     else process.env.DHARM_API_CONNECTORS_JSON = previous;

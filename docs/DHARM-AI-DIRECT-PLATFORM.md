@@ -37,6 +37,6 @@ Run `npm test` and `npm run build`. A successful CI run validates the code again
 ## Optional server configuration
 
 - `DHARM_ENABLE_CODE_EXECUTION=false` by default. Set to `true` only if you accept that code snippets are sent to Wandbox's remote sandbox; the application server never executes the submitted code.
-- Built-in `open-meteo` is a read-only GET connector for `/v1/forecast`.
+- Built-in `open-meteo` and `open-meteo-geocoding` are read-only GET connectors for `/v1/forecast` and `/v1/search`. Use geocoding first to resolve a place name, then pass validated latitude/longitude to the forecast connector.
 - Custom connectors use `DHARM_API_CONNECTORS_JSON`, a JSON array of objects with `name`, public HTTPS `baseUrl`, `auth` (`none` or `bearer`), optional `tokenEnv`, and `allowedPaths`, plus optional `allowedQueryKeys`. Requests are GET-only, paths are allowlisted, DNS answers are validated and pinned, redirects are disabled, and response bodies are capped.
 - Bearer credentials are read only from server environment variables named by `tokenEnv`; they are sent only to the configured origin with redirects disabled.
