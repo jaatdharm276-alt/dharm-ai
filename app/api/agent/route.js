@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { safeFetch, isSameHostFamily, validatePublicUrl } from "../../../lib/orion-safe-fetch.mjs";
 import { needsExternalEvidenceForMessage } from "../../../lib/orion-external-evidence.mjs";
 import { selectRelevantMemories } from "../../../lib/orion-memory.mjs";
 import { calculateSafely } from "../../../lib/orion-tools.mjs";
@@ -200,70 +201,37 @@ function decodePageEntities(value) {
   return String(value || "")
     .replace(/&nbsp;|&#160;/gi, " ")
     .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'");
-}
-
-function isSafePublicPageUrl(value) {
-  try {
-    const url = new URL(String(value || ""));
-    if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443")) return false;
-    const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
-    if (!host || host.includes(":") || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return false;
-    if (/^(0\.|10\.|127\.|169\.254\.|192\.168\.)/.test(host) || /^172\.(1[6-9]|2[0-9]|3[01])\./.test(host)) return false;
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function enrichSearchResultsWithPageContent(results, signal) {
+    .replace(/&lt;/gi, "<"async function enrichSearchResultsWithPageContent(results, signal) {
   const candidates = (Array.isArray(results) ? results : []).slice(0, 3);
   return Promise.all(candidates.map(async (source) => {
-    if (!isSafePublicPageUrl(source?.url) || signal?.aborted) return source;
     try {
-      const pageSignal = AbortSignal.any([signal || new AbortController().signal, AbortSignal.timeout(12_000)]);
-      const originalUrl = new URL(source.url);
-      let currentUrl = originalUrl;
-      let response;
-      // Follow only HTTPS redirects that remain on the same host or its
-      // apex/subdomain pair. Never allow a public page to redirect server-side
-      // retrieval to an unrelated host or a private/non-HTTPS destination.
-      for (let redirectCount = 0; redirectCount <= 3; redirectCount += 1) {
-        response = await fetch(currentUrl.toString(), {
-          method: "GET",
-          headers: { Accept: "text/html,application/xhtml+xml;q=0.9", "Accept-Language": "en-IN,en;q=0.9", "User-Agent": "Mozilla/5.0 (compatible; ORION-AI/1.0; +https://dharm-ai.vercel.app)" },
-          cache: "no-store",
-          redirect: "manual",
-          signal: pageSignal,
-        });
-        if (![301, 302, 303, 307, 308].includes(response.status)) break;
-        const location = response.headers.get("location");
-        if (!location || redirectCount === 3) return source;
-        const nextUrl = new URL(location, currentUrl);
-        const originalHost = originalUrl.hostname.toLowerCase();
-        const nextHost = nextUrl.hostname.toLowerCase();
-        const sameHostFamily = nextHost === originalHost ||
-          nextHost.endsWith("." + originalHost) ||
-          originalHost.endsWith("." + nextHost);
-        if (!isSafePublicPageUrl(nextUrl.toString()) || !sameHostFamily) return source;
-        currentUrl = nextUrl;
-      }
-      if (!response?.ok || !/text\/html|application\/xhtml\+xml/i.test(response.headers.get("content-type") || "")) return source;
-      const html = (await response.text()).slice(0, 350_000);
+      validatePublicUrl(source?.url);
+      if (signal?.aborted) return source;
+      const response = await safeFetch(source.url, {
+        headers: {
+          Accept: "text/html,application/xhtml+xml;q=0.9",
+          "Accept-Language": "en-IN,en;q=0.9",
+          "User-Agent": "Mozilla/5.0 (compatible; ORION-AI/1.0; +https://dharm-ai.vercel.app)",
+        },
+        signal,
+        timeoutMs: 12_000,
+        maxBytes: 350_000,
+        maxRedirects: 3,
+        redirectPolicy: (origin, next) => isSameHostFamily(origin.hostname, next.hostname),
+      });
+      if (!response.ok || !/text\/html|application\/xhtml\+xml/i.test(response.headers.get("content-type") || "")) return source;
+      const html = await response.text();
       const text = decodePageEntities(html
-        .replace(/<!--[\s\S]*?-->/g, " ")
-        .replace(/<(script|style|noscript|svg|nav|footer|header)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
-        .replace(/<\/(p|div|li|h[1-6]|article|section|tr)>/gi, "\n")
+        .replace(/<!--[\\s\\S]*?-->/g, " ")
+        .replace(/<(script|style|noscript|svg|nav|footer|header)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi, " ")
+        .replace(/<\\/(p|div|li|h[1-6]|article|section|tr)>/gi, "\\n")
         .replace(/<[^>]+>/g, " ")
-        .replace(/\s+/g, " ")
+        .replace(/\\s+/g, " ")
       ).trim().slice(0, 5_000);
       if (text.length < 160) return source;
-      return { ...source, url: currentUrl.toString(), resolvedFrom: source.url, content: text, contentMode: "full_page", pageFetchStatus: "success" };
+      return { ...source, url: response.url, resolvedFrom: source.url, content: text, contentMode: "full_page", pageFetchStatus: "success" };
     } catch (error) {
-      if (signal?.aborted) throw error;
+      if (signal?.aborted || error?.name === "AbortError") throw error;
       return source;
     }
   }));
