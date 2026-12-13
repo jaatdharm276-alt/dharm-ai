@@ -738,10 +738,14 @@ async function executeTool(name, rawArgs, context) {
   }
   if (name === "run_code") {
     if (context.brand !== "DHARM AI") return { error: "Remote code execution is available only in DHARM AI." };
+    if (context.codeExecutionCalls >= 2) return { error: "The per-task remote code execution limit (2) has been reached." };
+    context.codeExecutionCalls += 1;
     return executeDharmCode(args, context.signal);
   }
   if (name === "call_external_api") {
     if (context.brand !== "DHARM AI") return { error: "External API connectors are available only in DHARM AI." };
+    if (context.externalApiCalls >= 4) return { error: "The per-task external API connector limit (4) has been reached." };
+    context.externalApiCalls += 1;
     return callDharmExternalConnector(args, context.signal);
   }
   if (name === "prepare_browser_command" && context.brand === "DHARM AI") return { error: "Interactive ORION Android browser commands are not available in DHARM AI." };
@@ -935,6 +939,8 @@ function runAgent(body, signal, cookieHeader = "", brand = "ORION AI") {
     installationId,
     signal,
     brand,
+    codeExecutionCalls: 0,
+    externalApiCalls: 0,
     searchCalls: 0,
     searchResults: null,
     searchFailure: null,
