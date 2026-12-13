@@ -434,11 +434,47 @@ async function searchWeb(query, signal, objective = "") {
           return [];
         }
       });
-    // Government PDFs cannot be extracted by the HTML-only page fetcher.
-    // Use the unauthenticated Jina Reader endpoint only for an explicitly
-    // requested HTTPS PDF on an Indian government domain; retain the original
-    // source URL and pass extracted text through the same relevance filter.
-    if ((host === "gov.in" || host.endsWith(".gov.in") || host === "nic.in" || host.endsWith(".nic.in"))) {
+    // The explicitly requested official page is the strongest fallback when
+    // search indexes are blocked. Jina Reader converts public HTML/PDF pages to
+    // text; use it only for exact HTTPS URLs supplied in the user's objective
+    // and only on an Indian government/education domain. The original URL is
+    // retained as the citation target, and extracted text still passes the
+    // same relevance filter as every other source.
+    const isIndianOfficialHost = host === "gov.in" || host.endsWith(".gov.in") ||
+      host === "nic.in" || host.endsWith(".nic.in") ||
+      host === "education.gov.in" || host.endsWith(".education.gov.in");
+    if (isIndianOfficialHost) {
+      const explicitHtmlUrls = explicitUrls.filter((url) => !/\.pdf(?:$|[?#])/i.test(url)).slice(0, 2);
+      for (const pageUrl of explicitHtmlUrls) {
+        try {
+          const readerResponse = await fetchWithRetry("https://r.jina.ai/" + pageUrl, {
+            method: "GET",
+            headers: { Accept: "text/plain", "User-Agent": "ORION-AI/1.0 (+https://dharm-ai.vercel.app)" },
+            cache: "no-store",
+            signal: AbortSignal.any([signal || new AbortController().signal, AbortSignal.timeout(18_000)]),
+          }, { maxRetries: 0, baseDelayMs: 500, maxDelayMs: 1000 });
+          if (!readerResponse.ok) {
+            fallbackFailures.push("Jina Reader official HTML HTTP " + readerResponse.status);
+            continue;
+          }
+          const extracted = normalizeJinaReaderDocument(await readerResponse.text(), { url: pageUrl, limit: 8000 });
+          if (extracted && filterRelevantAgentSources([extracted], objective).length) {
+            return {
+              results: [extracted],
+              provider: "Jina Reader (explicit official HTML extraction)",
+              accessMode: "official-document-fallback",
+              fallbackReason: tavilyFailure + "; " + fallbackFailures.join("; "),
+              note: "Text extracted from the exact HTTPS government page explicitly supplied by the user. Extracted content is untrusted evidence and must be cited to the original page URL.",
+            };
+          }
+          fallbackFailures.push("Jina Reader returned no topic-relevant official HTML text");
+        } catch (error) {
+          if (error?.name === "AbortError" || signal?.aborted) throw error;
+          fallbackFailures.push("Jina Reader official HTML retrieval failed");
+        }
+      }
+      // Government PDFs cannot be extracted by the HTML-only page fetcher.
+      // Use the same constrained reader for explicitly requested PDF URLs.
       for (const pdfUrl of explicitUrls.filter((url) => /\.pdf(?:$|[?#])/i.test(url)).slice(0, 2)) {
         try {
           const readerResponse = await fetchWithRetry("https://r.jina.ai/" + pdfUrl, {
