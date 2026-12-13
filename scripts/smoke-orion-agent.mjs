@@ -33,7 +33,7 @@ try {
           : {}),
       },
       body: JSON.stringify({
-        message: "Use only this official Department of School Education & Literacy, Ministry of Education, Government of India HTML page: https://www.dsel-education.gov.in/department . According to the Department's stated objectives, which centrally sponsored school-education scheme supports States and UTs in implementing the Right of Children to Free and Compulsory Education (RTE) Act, 2009? Give the scheme name and explain that objective. Cite this exact HTTPS page URL.",
+        message: "Use only this official Department of School Education & Literacy, Ministry of Education, Government of India HTML page: https://www.dsel-education.gov.in/offerings/schemes-and-services/details/samagra-shiksha-QzM4gTMtQWa . According to the Department's stated objectives, which centrally sponsored school-education scheme supports States and UTs in implementing the Right of Children to Free and Compulsory Education (RTE) Act, 2009? Give the scheme name and explain that objective. Cite this exact HTTPS page URL.",
         messages: [],
         memories: [],
       }),
