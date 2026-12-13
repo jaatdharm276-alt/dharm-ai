@@ -773,14 +773,14 @@ async function executeTool(name, rawArgs, context) {
     }
     context.searchCalls += 1;
     try {
-      const broadIndiaNewsRequest = /(?:\\b(?:live|latest|breaking|today(?:'s)?)\\s+news\\b|लाइव\\s*न्यूज़|ताज़ा\\s*खबरें|आज\\s*की\\s*खबरें)/i.test(context.objective);
+      const broadIndiaNewsRequest = /(?:\b(?:live|latest|breaking|today(?:'s)?)\s+news\b|लाइव\s*न्यूज़|ताज़ा\s*खबरें|आज\s*की\s*खबरें)/i.test(context.objective);
       const searchObjective = broadIndiaNewsRequest ? "India latest news today" : context.objective;
       const objectiveQuery = broadIndiaNewsRequest
         ? "India latest news today"
         : buildObjectiveSearchQuery(context.objective, args.query);
       const results = await searchWeb(objectiveQuery, context.signal, searchObjective);
       if (Array.isArray(results?.results) && results.results.length > 0) {
-        context.searchResults = results;
+        context.searchResults = { ...results, searchObjective };
         return results;
       }
       context.searchFailure = results?.message || "Search provider returned no usable results.";
@@ -1024,6 +1024,7 @@ function runAgent(body, signal, cookieHeader = "", brand = "ORION AI") {
     const searchResults = collectedToolResults
       .filter((item) => item?.name === "search_web")
       .flatMap((item) => Array.isArray(item?.result?.results) ? item.result.results : [])
+      .filter((source) => filterRelevantAgentSources([source], context.searchResults?.searchObjective || message).length > 0)
       .slice(0, 5);
     const compactEvidence = buildVerifierEvidenceSummary(searchResults, 14_000);
     let verification;
@@ -1078,6 +1079,8 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
         draft: answer || String(draft || "").trim(),
         toolResults: collectedToolResults,
         failureStage: "verification",
+        brand,
+        objective: context.searchResults?.searchObjective || message,
       }),
       partial: true,
     };
