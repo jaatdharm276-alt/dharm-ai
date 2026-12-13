@@ -23,9 +23,6 @@ const timeout = setTimeout(() => controller.abort(), 150_000);
 try {
   let response;
   let deploymentSha = "";
-  // Branch aliases can briefly serve the previous Preview deployment while
-  // Vercel propagates a new alias. Check the response header before consuming
-  // the stream, cancel stale responses, and retry without accepting old code.
   for (let attempt = 1; attempt <= 12; attempt += 1) {
     response = await fetch(endpoint, {
       method: "POST",
@@ -36,7 +33,7 @@ try {
           : {}),
       },
       body: JSON.stringify({
-        message: "Use only this official Department of School Education & Literacy, Ministry of Education, Government of India source https://www.dsel-education.gov.in/static/uploads/2026/09/92a0b0bf1aa5d74f96fa6f1199050193.pdf#page=12. According to the Annual Report 2017-18, what does the centrally sponsored Sarva Shiksha Abhiyan scheme support States and UTs in doing? State its role in implementing the RTE Act and cite this exact HTTPS URL.",
+        message: "Use only this official Department of School Education & Literacy, Ministry of Education, Government of India HTML page: https://www.dsel-education.gov.in/department . According to the Department's stated objectives, which centrally sponsored school-education scheme supports States and UTs in implementing the Right of Children to Free and Compulsory Education (RTE) Act, 2009? Give the scheme name and explain that objective. Cite this exact HTTPS page URL.",
         messages: [],
         memories: [],
       }),
@@ -94,26 +91,21 @@ try {
     }
   }
 
-  if (!/Sarva Shiksha Abhiyan/i.test(answer)) {
-    throw new Error("Official-page answer did not identify the campaign stated in the page content. Observed answer: " + answer.slice(0, 800));
-  }
-
-  let evidence;
-  try {
-    evidence = assertVerifiedAgentResponse({
-      terminalStage,
-      toolFailed,
-      searchSucceeded,
-      answer,
-      expectedHost: "www.dsel-education.gov.in",
-    });
-  } catch (error) {
+  if (!/Samagra Shiksha/i.test(answer)) {
     throw new Error(
-      error.message +
-      "\\nObserved stages: " + [...new Set(stages)].join(" | ") +
-      "\\nAgent response: " + answer.slice(0, 1200),
+      "Official DSEL page answer did not identify Samagra Shiksha. " +
+      "Observed stages: " + [...new Set(stages)].join(" | ") +
+      "\nAgent response: " + answer.slice(0, 1200),
     );
   }
+
+  const evidence = assertVerifiedAgentResponse({
+    terminalStage,
+    toolFailed,
+    searchSucceeded,
+    answer,
+    expectedHost: "www.dsel-education.gov.in",
+  });
 
   const chatEndpoint = endpoint.replace(/\/api\/agent$/, "/api/chat");
   const chatResponse = await fetch(chatEndpoint, {
