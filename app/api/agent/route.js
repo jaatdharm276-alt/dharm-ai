@@ -201,7 +201,13 @@ function decodePageEntities(value) {
   return String(value || "")
     .replace(/&nbsp;|&#160;/gi, " ")
     .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<"async function enrichSearchResultsWithPageContent(results, signal) {
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'");
+}
+
+async function enrichSearchResultsWithPageContent(results, signal) {
   const candidates = (Array.isArray(results) ? results : []).slice(0, 3);
   return Promise.all(candidates.map(async (source) => {
     try {
