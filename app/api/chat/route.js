@@ -523,7 +523,7 @@ async function callGeminiChat(payload, signal) {
   const response = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({ ...payload, model: process.env.GEMINI_CHAT_MODEL || "gemini-3.6-flash", stream: true }),
+    body: JSON.stringify({ ...payload, model: process.env.GEMINI_CHAT_MODEL || "gemini-3.5-flash", stream: true }),
     cache: "no-store",
     signal,
   });
