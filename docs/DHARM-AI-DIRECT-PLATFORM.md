@@ -17,7 +17,8 @@ DHARM AI is the independent intelligence platform. ORION AI is a first-party pro
 
 - Public, anonymous Direct Chat UI at `/dharm`.
 - Streaming Normal Chat using the existing Groq-backed chat engine.
-- Agent mode reuses the bounded ORION Agent engine for live public research and available tools.
+- Agent mode reuses the bounded server-side Agent engine with a DHARM-specific identity, a separate rate-limit bucket, and no ORION Android browser command. The underlying search and reasoning helpers are shared; ORION's own route and prompt remain unchanged.
+- Code execution, arbitrary external API connectors, and interactive cloud-browser control are explicitly unavailable in this first slice; the capability endpoint reports them as disabled.
 - Shared rate limits and server-side provider credentials; no provider key is exposed to the browser.
 - The visitor's current chat is held in browser memory only; durable account history is not part of this first slice.
 - Developer API keys, billing, organization workspaces, and separate DHARM user accounts are not part of this first slice.

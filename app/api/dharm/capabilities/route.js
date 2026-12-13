@@ -14,9 +14,9 @@ export async function GET() {
     capabilities,
     limitations: [
       "Web research is read-only and subject to provider availability and request limits.",
-      "No general interactive browser session is exposed by this endpoint.",
-      "Code execution runs through a separate remote sandbox and is subject to that provider availability and limits.",
-      "External API calls are restricted to explicitly configured read-only connectors.",
+      "Interactive browser control is not enabled; provider-side egress isolation is not yet verified.",
+      "Code execution is not enabled in this DHARM build.",
+      "External API connectors are not configured in this DHARM build.",
     ],
   }, { headers: { "Cache-Control": "no-store" } });
 }

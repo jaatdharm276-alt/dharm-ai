@@ -989,6 +989,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
           reasoning_effort: "low",
           response_format: { type: "json_object" },
         },
+        brand
       ), {
         signal,
         maxRetries: 2,
