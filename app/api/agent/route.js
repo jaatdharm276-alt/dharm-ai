@@ -38,6 +38,7 @@ const MAX_SEARCH_CALLS = SEARCH_POLICY.maxCalls;
 const MAX_DELEGATIONS = 3;
 const MAX_AGENT_RUN_MS = 120_000;
 const agentRateLimiter = createUpstashRateLimiter({ limit: 10, windowMs: 60_000, prefix: "orion:agent" });
+const dharmAgentRateLimiter = createUpstashRateLimiter({ limit: 10, windowMs: 60_000, prefix: "dharm:agent" });
 
 const TOOL_DEFINITIONS = [
   {
@@ -1224,7 +1225,8 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
 export async function POST(request) {
   const brand = new URL(request.url).pathname.startsWith("/api/dharm/") ? "DHARM AI" : "ORION AI";
   try {
-    const rate = await agentRateLimiter.check(getClientIdentifier(request.headers));
+    const limiter = brand === "DHARM AI" ? dharmAgentRateLimiter : agentRateLimiter;
+    const rate = await limiter.check(getClientIdentifier(request.headers));
     if (rate.unavailable) {
       return Response.json({ error: "Shared rate-limit service is temporarily unavailable. Please retry shortly." }, { status: 503 });
     }
