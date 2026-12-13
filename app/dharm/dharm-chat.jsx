@@ -162,6 +162,12 @@ export default function DharmChat() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [agentMode, setAgentMode] = useState(false);
+  const [workspaceMode, setWorkspaceMode] = useState(false);
+  const [codeLanguage, setCodeLanguage] = useState("python");
+  const [codeInput, setCodeInput] = useState("print(1 + 1)");
+  const [codeStdin, setCodeStdin] = useState("");
+  const [codeOutput, setCodeOutput] = useState("");
+  const [codeBusy, setCodeBusy] = useState(false);
   const [capabilities, setCapabilities] = useState(null);
   const [error, setError] = useState("");
   const [historyLoaded, setHistoryLoaded] = useState(false);
@@ -206,6 +212,35 @@ export default function DharmChat() {
       .catch(() => { if (active) setCapabilities(null); });
     return () => { active = false; };
   }, []);
+
+  async function runCode() {
+    if (codeBusy || capabilities?.code_workspace?.status !== "enabled") return;
+    setCodeBusy(true);
+    setCodeOutput("Running in the remote sandbox…");
+    try {
+      const response = await fetch("/api/dharm/code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ language: codeLanguage, code: codeInput, stdin: codeStdin }),
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "Remote code execution failed.");
+      const sections = [
+        payload.stdout ? "STDOUT\\n" + payload.stdout : "",
+        payload.stderr ? "STDERR\\n" + payload.stderr : "",
+        payload.compileError ? "COMPILE ERROR\\n" + payload.compileError : "",
+        payload.compileOutput ? "COMPILER OUTPUT\\n" + payload.compileOutput : "",
+        "Exit code: " + (payload.exitCode ?? "unknown"),
+        payload.note || "",
+      ].filter(Boolean);
+      setCodeOutput(sections.join("\\n\\n") || "Execution completed with no output.");
+    } catch (cause) {
+      setCodeOutput(cause?.message || "Remote code execution failed.");
+    } finally {
+      setCodeBusy(false);
+    }
+  }
 
   async function sendMessage(value = input) {
     const message = value.trim();
@@ -289,12 +324,36 @@ export default function DharmChat() {
         </a>
         <nav className="dharm-nav" aria-label="Main navigation">
           <button type="button" onClick={() => setAgentMode((value) => !value)} aria-pressed={agentMode}>{agentMode ? "Agent mode: On" : "Agent mode: Off"}</button>
+          <button type="button" onClick={() => setWorkspaceMode((value) => !value)} aria-pressed={workspaceMode}>Code Workspace</button>
           <button type="button" onClick={startNewChat}>New chat</button>
         </nav>
       </header>
 
       <section className="dharm-content">
-        {messages.length === 0 ? (
+        {workspaceMode ? (
+          <div className="dharm-code-workspace">
+            <div className="dharm-code-heading">
+              <p className="dharm-eyebrow">DHARM AI · CODE WORKSPACE</p>
+              <h1>Run code safely</h1>
+              <p>Execution happens in a separate remote sandbox, not on the DHARM AI server. Never paste passwords, API keys, private files, or sensitive source code.</p>
+              {capabilities?.code_workspace?.status !== "enabled" ? <p className="dharm-code-disabled">Remote execution is disabled until the server owner explicitly enables it.</p> : null}
+            </div>
+            <div className="dharm-code-controls">
+              <label htmlFor="dharm-code-language">Language</label>
+              <select id="dharm-code-language" value={codeLanguage} onChange={(event) => setCodeLanguage(event.target.value)}>
+                <option value="python">Python</option>
+                <option value="javascript">JavaScript</option>
+              </select>
+            </div>
+            <textarea className="dharm-code-editor" value={codeInput} onChange={(event) => setCodeInput(event.target.value)} maxLength={8000} spellCheck={false} aria-label="Code editor" />
+            <label className="dharm-code-stdin-label" htmlFor="dharm-code-stdin">Standard input (optional)</label>
+            <textarea id="dharm-code-stdin" className="dharm-code-stdin" value={codeStdin} onChange={(event) => setCodeStdin(event.target.value)} maxLength={2000} spellCheck={false} />
+            <button className="dharm-code-run" type="button" onClick={runCode} disabled={codeBusy || capabilities?.code_workspace?.status !== "enabled" || !codeInput.trim()}>
+              {codeBusy ? "Running…" : "Run code"}
+            </button>
+            {codeOutput ? <pre className="dharm-code-output">{codeOutput}</pre> : null}
+          </div>
+        ) : messages.length === 0 ? (
           <div className="dharm-welcome">
             <div className="dharm-orbit">✦</div>
             <p className="dharm-eyebrow">POWERED BY DHARM AI</p>
@@ -363,6 +422,19 @@ export default function DharmChat() {
         .dharm-nav a { color:#52615b; text-decoration:none; font-size:13px; }
         .dharm-nav button { border:1px solid #dce5e0; background:white; border-radius:999px; padding:10px 15px; color:#23463a; font-weight:600; }
         .dharm-content { width:min(850px,100%); margin:0 auto; padding:32px 22px 180px; flex:1; }
+        .dharm-code-workspace { width:min(850px,100%); margin:24px auto; display:flex; flex-direction:column; gap:14px; }
+        .dharm-code-heading h1 { margin:6px 0 8px; font-size:clamp(26px,4vw,38px); }
+        .dharm-code-heading p:not(.dharm-eyebrow) { color:#68766f; line-height:1.6; font-size:13px; }
+        .dharm-code-disabled { padding:10px 13px; border-radius:12px; background:#fff7e7; color:#81550c !important; }
+        .dharm-code-controls { display:flex; align-items:center; gap:12px; font-size:13px; color:#52615b; }
+        .dharm-code-controls select { border:1px solid #dce5e0; border-radius:10px; padding:8px 12px; background:white; color:#23463a; }
+        .dharm-code-editor,.dharm-code-stdin { width:100%; border:1px solid #dce5e0; border-radius:14px; padding:16px; color:#e7f1ec; background:#15231f; font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace; resize:vertical; outline:none; }
+        .dharm-code-editor { min-height:260px; }
+        .dharm-code-stdin { min-height:70px; }
+        .dharm-code-stdin-label { font-size:12px; color:#66736d; }
+        .dharm-code-run { align-self:flex-start; border:0; border-radius:999px; padding:11px 20px; background:#176b54; color:white; font-weight:700; }
+        .dharm-code-run:disabled { opacity:.45; cursor:not-allowed; }
+        .dharm-code-output { white-space:pre-wrap; overflow-wrap:anywhere; padding:16px; min-height:70px; border:1px solid #e2eae5; border-radius:14px; background:#f7faf8; color:#263b32; font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace; }
         .dharm-welcome { min-height:58vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
         .dharm-orbit { width:58px; height:58px; border-radius:20px; display:grid; place-items:center; background:#eaf5f0; color:#167456; font-size:30px; margin-bottom:22px; }
         .dharm-eyebrow { font-size:10px; letter-spacing:2.5px; font-weight:800; color:#16805d; }
