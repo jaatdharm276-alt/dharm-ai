@@ -5,7 +5,7 @@ import { calculateSafely } from "../../../lib/orion-tools.mjs";
 import { convertUnits } from "../../../lib/orion-units.mjs";
 import { analyzeText } from "../../../lib/orion-text.mjs";
 import { getExternalSearchPolicy } from "../../../lib/orion-cost-policy.mjs";
-import { buildTavilySearchRequest, normalizeTavilySearchResults, normalizeBingRssResults, upgradeExplicitHostUrls } from "../../../lib/orion-search.mjs";
+import { buildTavilySearchRequest, normalizeTavilySearchResults, normalizeBingRssResults, normalizeDuckDuckGoHtmlResults, upgradeExplicitHostUrls } from "../../../lib/orion-search.mjs";
 import { fetchWithRetry } from "../../../lib/orion-retry.mjs";
 import { runSpecialistsInParallel } from "../../../lib/orion-agent-coordination.mjs";
 import { buildPartialRecoveryAnswer } from "../../../lib/orion-agent-recovery.mjs";
@@ -351,6 +351,12 @@ async function searchWeb(query, signal, objective = "") {
     {
       name: "Google News RSS",
       url: "https://news.google.com/rss/search?q=" + encodeURIComponent(fallbackQuery) + "&hl=en-IN&gl=IN&ceid=IN:en",
+      format: "rss",
+    },
+    {
+      name: "DuckDuckGo HTML",
+      url: "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(fallbackQuery),
+      format: "html",
     },
   ];
   for (const provider of fallbackProviders) {
@@ -372,11 +378,13 @@ async function searchWeb(query, signal, objective = "") {
         fallbackFailures.push(provider.name + " HTTP " + rssResponse.status);
         continue;
       }
-      const xml = await rssResponse.text();
-      const fallback = normalizeBingRssResults(xml, {
-        limit: SEARCH_POLICY.maxResults,
-        provider: provider.name,
-      });
+      const responseText = await rssResponse.text();
+      const fallback = provider.format === "html"
+        ? normalizeDuckDuckGoHtmlResults(responseText, { limit: SEARCH_POLICY.maxResults })
+        : normalizeBingRssResults(responseText, {
+            limit: SEARCH_POLICY.maxResults,
+            provider: provider.name,
+          });
       const eligibleResults = filterExplicitlyRequestedHosts(upgradeExplicitHostUrls(fallback.results, objective), objective);
       const relevantResults = await enrichThenFilterAgentSources(eligibleResults, objective, (candidates) => enrichSearchResultsWithPageContent(candidates, signal));
       if (relevantResults.length) {
