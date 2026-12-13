@@ -388,8 +388,11 @@ export default function DharmChat() {
         .dharm-markdown li { margin:5px 0; padding-left:3px; }
         .dharm-markdown pre { overflow-x:auto; padding:13px; border-radius:12px; background:#f4f7f5; color:#23352c; font-size:13px; line-height:1.6; }
         .dharm-markdown .dharm-inline-code { padding:2px 5px; border-radius:5px; background:#eef3f0; font-size:.9em; }
-        .dharm-table-wrap { width:100%; overflow-x:auto; margin:12px 0 18px; border:1px solid #e5ece8; border-radius:10px; }
-        .dharm-table { width:100%; border-collapse:collapse; min-width:360px; font-size:13px; line-height:1.5; }
+        .dharm-content,.dharm-thread,.dharm-message,.dharm-message-body { min-width:0; max-width:100%; }
+        .dharm-table-wrap { display:block; width:100%; max-width:100%; min-width:0; overflow-x:auto; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; margin:12px 0 18px; border:1px solid #e5ece8; border-radius:10px; }
+        .dharm-table { width:max-content; min-width:100%; border-collapse:collapse; font-size:13px; line-height:1.5; }
+        .dharm-markdown pre { max-width:100%; overflow-x:auto; }
+        .dharm-shell { width:100%; max-width:100vw; overflow-x:hidden; }
         .dharm-table th,.dharm-table td { padding:10px 12px; border-bottom:1px solid #e9efeb; text-align:left; vertical-align:top; }
         .dharm-table th { background:#f4f8f6; color:#233d32; font-weight:700; }
         .dharm-table tr:last-child td { border-bottom:0; }
