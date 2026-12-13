@@ -706,7 +706,7 @@ async function runSpecialist(role, task, objective, signal, modelOptions = {}) {
 
   const result = await callModel([
     { role: "system", content: system },
-    { role: "user", content: `Main objective:\n${objective.slice(0, 5000)}\n\nSpecialist task:\n${String(task).slice(0, 12_000)}` },
+    { role: "user", content: `Main objective:\n${objective.slice(0, 5000)}\n\nSpecialist task:\n${String(task).slice(0, 18_000)}` },
   ], { temperature: 0.2, max_tokens: 500, ...modelOptions }, signal);
 
   return { role, findings: String(result.content || "").slice(0, 7000) };
@@ -979,7 +979,7 @@ function runAgent(body, signal, cookieHeader = "") {
       .filter((item) => item?.name === "search_web")
       .flatMap((item) => Array.isArray(item?.result?.results) ? item.result.results : [])
       .slice(0, 5);
-    const compactEvidence = buildVerifierEvidenceSummary(searchResults, 9_500);
+    const compactEvidence = buildVerifierEvidenceSummary(searchResults, 14_000);
     let verification;
     try {
       verification = await runVerifierWithRetry(() => runSpecialist(
