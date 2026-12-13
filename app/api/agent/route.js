@@ -370,7 +370,9 @@ async function searchWeb(query, signal, objective = "") {
       const rssResponse = await fetchWithRetry(provider.url, {
         method: "GET",
         headers: {
-          Accept: "application/rss+xml, application/xml, text/xml",
+          Accept: provider.format === "html" || provider.format === "bing-html"
+            ? "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+            : "application/rss+xml, application/xml, text/xml",
           "User-Agent": "ORION-AI/1.0 (+https://dharm-ai.vercel.app)",
         },
         cache: "no-store",
