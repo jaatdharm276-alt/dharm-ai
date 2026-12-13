@@ -71,7 +71,7 @@ test("DHARM external API connector rejects unknown connectors and unallowlisted 
   const { callDharmExternalConnector } = await import("../lib/dharm-capabilities.mjs");
   await assert.rejects(() => callDharmExternalConnector({ connector: "unknown", path: "/" }), /not configured/);
   await assert.rejects(() => callDharmExternalConnector({ connector: "open-meteo", path: "/admin" }), /not allowlisted/);
-  await assert.rejects(() => callDharmExternalConnector({ connector: "open-meteo", path: "/v1/forecast", query: { api_key: "secret" } }), /query parameter is not allowlisted/);
+  await assert.rejects(() => callDharmExternalConnector({ connector: "open-meteo", path: "/v1/forecast", query: { latitude: "28.6", longitude: "77.2", api_key: "secret" } }), /query parameter is not allowlisted/);
   await assert.rejects(() => callDharmExternalConnector({ connector: "open-meteo", path: "/v1/forecast", query: { latitude: "999", longitude: "75" } }), /valid latitude and longitude/);
 });
 
