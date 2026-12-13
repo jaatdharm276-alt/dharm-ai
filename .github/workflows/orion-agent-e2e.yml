@@ -75,7 +75,7 @@ jobs:
         env:
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: |
-          for attempt in $(seq 1 60); do
+          for attempt in $(seq 1 20); do
             headers_file="$(mktemp)"
             status=$(curl --silent --show-error --connect-timeout 3 --max-time 6 --dump-header "$headers_file" --output /dev/null --write-out '%{http_code}' --header "x-vercel-protection-bypass: ${VERCEL_AUTOMATION_BYPASS_SECRET}" "$ORION_HEALTH_URL" || true)
             deployed_sha=$(awk 'tolower($1) == "x-orion-deployment-sha:" { gsub("\\r", "", $2); print $2 }' "$headers_file" | tail -n 1)
@@ -97,7 +97,7 @@ jobs:
                 fi
               fi
             fi
-            echo "Waiting for exact expected deployment commit (attempt $attempt/60, HTTP ${status:-none}, deployed SHA: ${deployed_sha:-not-ready})..."
+            echo "Waiting for exact expected deployment commit (attempt $attempt/20, HTTP ${status:-none}, deployed SHA: ${deployed_sha:-not-ready})..."
             sleep 5
           done
           echo "::warning::Vercel did not deploy this exact commit. Live Preview E2E is skipped; CI and local API E2E still validate the exact commit."
