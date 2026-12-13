@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildTavilySearchRequest, normalizeTavilySearchResults, normalizeBingRssResults, normalizeDuckDuckGoHtmlResults, normalizeJinaReaderDocument } from "../lib/orion-search.mjs";
+import { buildTavilySearchRequest, normalizeTavilySearchResults, normalizeBingRssResults, normalizeDuckDuckGoHtmlResults, normalizeJinaReaderDocument, normalizeBingHtmlResults } from "../lib/orion-search.mjs";
 
 test("builds a free keyless Tavily request without credentials", () => {
   const request = buildTavilySearchRequest({ query: " latest AI news " });
@@ -111,4 +111,13 @@ test("normalizes extracted text from an explicitly requested HTTPS PDF", () => {
   assert.match(output.content, /Universal Elementary Education/);
   assert.equal(normalizeJinaReaderDocument("short", { url: "https://dsel.education.gov.in/ssa.pdf" }), null);
   assert.equal(normalizeJinaReaderDocument(documentText, { url: "http://dsel.education.gov.in/ssa.pdf" }), null);
+});
+
+test("normalizes Bing HTML results with exact source URLs and snippets", () => {
+  const html = `<li class="b_algo"><h2><a href="https://dsel.education.gov.in/ssa.pdf">Sarva Shiksha Abhiyan</a></h2><div class="b_caption"><p>SSA covers elementary education and supports the RTE Act.</p></div></li>`;
+  const output = normalizeBingHtmlResults(html);
+  assert.equal(output.provider, "Bing HTML");
+  assert.equal(output.results.length, 1);
+  assert.equal(output.results[0].url, "https://dsel.education.gov.in/ssa.pdf");
+  assert.match(output.results[0].content, /supports the RTE Act/i);
 });
