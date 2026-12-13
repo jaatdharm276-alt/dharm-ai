@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildTavilySearchRequest, normalizeTavilySearchResults, normalizeBingRssResults, normalizeDuckDuckGoHtmlResults } from "../lib/orion-search.mjs";
+import { buildTavilySearchRequest, normalizeTavilySearchResults, normalizeBingRssResults, normalizeDuckDuckGoHtmlResults, normalizeJinaReaderDocument } from "../lib/orion-search.mjs";
 
 test("builds a free keyless Tavily request without credentials", () => {
   const request = buildTavilySearchRequest({ query: " latest AI news " });
@@ -100,4 +100,15 @@ test("normalizes DuckDuckGo HTML search results and extracts the snippet", () =>
   assert.equal(output.results.length, 1);
   assert.equal(output.results[0].url, "https://dsel.education.gov.in/manual.pdf");
   assert.match(output.results[0].content, /universal elementary education/i);
+});
+
+test("normalizes extracted text from an explicitly requested HTTPS PDF", () => {
+  const documentText = "# Sarva Shiksha Abhiyan\\n\\n" + "This is the comprehensive and integrated flagship programme of Government of India to attain Universal Elementary Education. ".repeat(3);
+  const output = normalizeJinaReaderDocument(documentText, { url: "https://dsel.education.gov.in/ssa.pdf#page=11" });
+  assert.equal(output.provider, "Jina Reader");
+  assert.equal(output.contentMode, "full_page");
+  assert.match(output.title, /Sarva Shiksha Abhiyan/);
+  assert.match(output.content, /Universal Elementary Education/);
+  assert.equal(normalizeJinaReaderDocument("short", { url: "https://dsel.education.gov.in/ssa.pdf" }), null);
+  assert.equal(normalizeJinaReaderDocument(documentText, { url: "http://dsel.education.gov.in/ssa.pdf" }), null);
 });
