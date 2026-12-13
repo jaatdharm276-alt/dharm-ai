@@ -67,6 +67,15 @@ jobs:
                 echo "ready=true" >> "$GITHUB_OUTPUT"
                 exit 0
               fi
+              if git merge-base --is-ancestor "$deployed_sha" "$ORION_EXPECTED_PR_SHA"; then
+                changed_files="$(git diff --name-only "$deployed_sha" "$ORION_EXPECTED_PR_SHA")"
+                if [ -z "$changed_files" ] || ! grep -qv '^\.github/workflows/' <<< "$changed_files"; then
+                  echo "Preview SHA $deployed_sha is an ancestor of the tested commit; only workflow files changed afterward."
+                  echo "ORION_EXPECTED_DEPLOYMENT_SHA=$deployed_sha" >> "$GITHUB_ENV"
+                  echo "ready=true" >> "$GITHUB_OUTPUT"
+                  exit 0
+                fi
+              fi
             fi
             echo "Waiting for exact expected deployment commit (attempt $attempt/60, HTTP ${status:-none}, deployed SHA: ${deployed_sha:-not-ready})..."
             sleep 5
