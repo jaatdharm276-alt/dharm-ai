@@ -19,7 +19,8 @@ test("DHARM identity is selected from URL path, never request body", async () =>
 });
 test("DHARM Agent does not expose ORION Android browser commands", async () => {
   const agent = await readFile(new URL("../app/api/agent/route.js", import.meta.url), "utf8");
-  assert.ok(agent.includes("getAvailableAgentTools(isDharm ? TOOL_DEFINITIONS.filter"));
+  assert.ok(agent.includes("DHARM_TOOL_DEFINITIONS"));
+  assert.ok(agent.includes("process.env.DHARM_ENABLE_CODE_EXECUTION === \"true\""));
   assert.match(agent, /prepare_browser_command/);
   assert.ok(agent.includes('context.brand === "DHARM AI"'));
 });
