@@ -30,3 +30,23 @@ test("capability registry reports unavailable features honestly", () => {
   assert.equal(registry.interactive_browser.status, "not_enabled");
   assert.equal(registry.identity_isolation.status, "enabled");
 });
+
+test("DHARM chat and Agent use independent shared-rate-limit buckets", async () => {
+  const chat = await readFile(new URL("../app/api/chat/route.js", import.meta.url), "utf8");
+  const agent = await readFile(new URL("../app/api/agent/route.js", import.meta.url), "utf8");
+  assert.match(chat, /prefix: "dharm:chat"/);
+  assert.match(agent, /prefix: "dharm:agent"/);
+});
+test("DHARM UI is independent and uses dedicated API endpoints", async () => {
+  const page = await readFile(new URL("../app/dharm/dharm-chat.jsx", import.meta.url), "utf8");
+  assert.match(page, /\/api\/dharm\/chat/);
+  assert.match(page, /\/api\/dharm\/agent/);
+  assert.match(page, /DHARM AI/);
+  assert.doesNotMatch(page, /ORION AI/);
+});
+test("DHARM chat prompt does not inherit ORION branding or claim browsing", async () => {
+  const chat = await readFile(new URL("../app/api/chat/route.js", import.meta.url), "utf8");
+  assert.match(chat, /function buildDharmSystemPrompt/);
+  assert.match(chat, /This Chat endpoint provides text conversation only/);
+  assert.match(chat, /brand === "DHARM AI"\s*\? buildDharmSystemPrompt/);
+});
