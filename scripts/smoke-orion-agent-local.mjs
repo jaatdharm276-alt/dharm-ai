@@ -52,3 +52,60 @@ console.log(JSON.stringify({
   test: "offline arithmetic through the production Chat route",
   answer,
 }, null, 2));
+
+async function readSseAnswer(response, label) {
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 800);
+    throw new Error(label + " returned HTTP " + response.status + ": " + detail);
+  }
+  if (!response.body) throw new Error(label + " returned no response stream.");
+  const raw = await response.text();
+  return raw.split("\\n").flatMap((line) => {
+    const data = line.trim().startsWith("data:") ? line.trim().slice(5).trim() : "";
+    if (!data || data === "[DONE]") return [];
+    try {
+      const event = JSON.parse(data);
+      const delta = event.choices?.[0]?.delta?.content;
+      return typeof delta === "string" ? [delta] : [];
+    } catch {
+      return [];
+    }
+  }).join("");
+}
+
+const dharmChatUrl = "http://127.0.0.1:3000/api/dharm/chat";
+const dharmAgentUrl = "http://127.0.0.1:3000/api/dharm/agent";
+for (const [name, url] of [["DHARM_CHAT_URL", dharmChatUrl], ["DHARM_AGENT_URL", dharmAgentUrl]]) {
+  const parsed = new URL(url);
+  if (parsed.protocol !== "http:" || parsed.hostname !== "127.0.0.1") {
+    throw new Error(name + " must be an HTTP loopback URL.");
+  }
+}
+const dharmChatResponse = await fetch(dharmChatUrl, {
+  method: "POST",
+  headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+  body: JSON.stringify({ message: "Who created DHARM AI?", messages: [], taskMode: "chat" }),
+  signal: AbortSignal.timeout(20_000),
+});
+const dharmChatAnswer = await readSseAnswer(dharmChatResponse, "Local DHARM Chat API");
+if (!dharmChatAnswer.includes("DHARM AI को Dharmraj Jat ने बनाया और विकसित किया है")) {
+  throw new Error("DHARM Chat identity isolation failed: " + dharmChatAnswer.slice(0, 800));
+}
+const dharmAgentResponse = await fetch(dharmAgentUrl, {
+  method: "POST",
+  headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+  body: JSON.stringify({ message: "Who created DHARM AI?", messages: [] }),
+  signal: AbortSignal.timeout(20_000),
+});
+const dharmAgentAnswer = await readSseAnswer(dharmAgentResponse, "Local DHARM Agent API");
+if (!dharmAgentAnswer.includes("DHARM AI को Dharmraj Jat ने बनाया और विकसित किया है")) {
+  throw new Error("DHARM Agent identity isolation failed: " + dharmAgentAnswer.slice(0, 800));
+}
+const capabilityResponse = await fetch("http://127.0.0.1:3000/api/dharm/capabilities", { cache: "no-store" });
+if (!capabilityResponse.ok) throw new Error("DHARM capabilities endpoint returned HTTP " + capabilityResponse.status);
+const capabilityPayload = await capabilityResponse.json();
+if (capabilityPayload.product !== "DHARM AI" ||
+    capabilityPayload.capabilities?.code_workspace?.status !== "not_enabled" ||
+    capabilityPayload.capabilities?.interactive_browser?.status !== "not_enabled") {
+  throw new Error("DHARM capability registry returned an inaccurate product/capability state.");
+}
