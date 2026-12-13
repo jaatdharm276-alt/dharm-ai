@@ -254,7 +254,6 @@ export default function DharmChat() {
           <span><strong>DHARM AI</strong><small>Independent AI Platform</small></span>
         </a>
         <nav className="dharm-nav" aria-label="Main navigation">
-          <a href="/">ORION AI</a>
           <button type="button" onClick={() => setAgentMode((value) => !value)} aria-pressed={agentMode}>{agentMode ? "Agent mode: On" : "Agent mode: Off"}</button>
           <button type="button" onClick={startNewChat}>New chat</button>
         </nav>
