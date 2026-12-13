@@ -201,11 +201,11 @@ const DHARM_TOOL_DEFINITIONS = [
     type: "function",
     function: {
       name: "call_external_api",
-      description: "Call a configured read-only HTTPS API connector using GET only. Built-in connector: open-meteo at /v1/forecast. Custom connectors must be explicitly configured by the server owner with an allowlisted base URL and paths.",
+      description: "Call a configured read-only HTTPS API connector using GET only. Built-in connectors: open-meteo at /v1/forecast and open-meteo-geocoding at /v1/search. Custom connectors must be explicitly configured by the server owner with an allowlisted base URL and paths.",
       parameters: {
         type: "object",
         properties: {
-          connector: { type: "string", description: "Configured connector name, for example open-meteo." },
+          connector: { type: "string", description: "Configured connector name, for example open-meteo or open-meteo-geocoding." },
           path: { type: "string", description: "An allowlisted path, for example /v1/forecast." },
           query: { type: "object", description: "Optional query parameters as short string values." }
         },
