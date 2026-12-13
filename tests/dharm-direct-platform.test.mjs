@@ -29,7 +29,7 @@ test("capability registry reports unavailable features honestly", () => {
   assert.equal(registry.code_workspace.status, "disabled");
   assert.equal(registry.code_workspace.requiresExplicitOwnerOptIn, true);
   assert.equal(registry.external_api_connectors.status, "configured");
-  assert.equal(registry.external_api_connectors.configuredCount, 1);
+  assert.equal(registry.external_api_connectors.configuredCount, 2);
   assert.deepEqual(registry.external_api_connectors.builtIn, ["open-meteo", "open-meteo-geocoding"]);
   assert.equal(registry.interactive_browser.status, "not_enabled");
   assert.equal(registry.identity_isolation.status, "enabled");
