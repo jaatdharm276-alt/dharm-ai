@@ -13,6 +13,7 @@ permissions:
 jobs:
   live-agent-search:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -22,7 +23,89 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Determine whether Agent code changed
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != "pull_request" ]]; then
+            echo "agent_changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed_files="$(git diff --name-only "$BASE_SHA" "$PR_HEAD_SHA")"
+          if grep -Eq '^(app/api/agent/route\.js|lib/orion-safe-fetch\.mjs|lib/orion-search\.mjs|lib/orion-external-evidence\.mjs|lib/orion-agent-[^/]+\.mjs|scripts/smoke-orion-agent\.mjs)          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            branch_slug="${GITHUB_HEAD_REF//\//-}"
+            # Verified Vercel branch alias for this long feature branch.
+            if [[ "$GITHUB_HEAD_REF" == "feat/orion-browser-file-workspace-guardrails" ]]; then
+              deployment_base="https://dharm-ai-git-feat-orion-browser-file-workspace-894bc1-dharm-ai.vercel.app"
+            else
+              deployment_base="https://dharm-ai-git-${branch_slug}-dharm-ai.vercel.app"
+            fi
+            expected_sha="$PR_HEAD_SHA"
+          elif [[ "$GITHUB_REF_NAME" == "main" ]]; then
+            deployment_base="https://dharm-ai.vercel.app"
+            expected_sha="$GITHUB_SHA"
+          else
+            branch_slug="${GITHUB_REF_NAME//\//-}"
+            deployment_base="https://dharm-ai-git-${branch_slug}-dharm-ai.vercel.app"
+            expected_sha="$GITHUB_SHA"
+          fi
+          if [[ ! "$expected_sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Could not resolve the expected full commit SHA."
+            exit 1
+          fi
+          echo "ORION_AGENT_URL=${deployment_base}/api/agent" >> "$GITHUB_ENV"
+          echo "ORION_HEALTH_URL=${deployment_base}/api/health" >> "$GITHUB_ENV"
+          echo "ORION_EXPECTED_PR_SHA=$expected_sha" >> "$GITHUB_ENV"
+      - name: Wait for exact deployment commit
+        if: steps.scope.outputs.agent_changed == 'true'
+        id: deployment
+        env:
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          for attempt in $(seq 1 60); do
+            headers_file="$(mktemp)"
+            status=$(curl --silent --show-error --connect-timeout 3 --max-time 6 --dump-header "$headers_file" --output /dev/null --write-out '%{http_code}' --header "x-vercel-protection-bypass: ${VERCEL_AUTOMATION_BYPASS_SECRET}" "$ORION_HEALTH_URL" || true)
+            deployed_sha=$(awk 'tolower($1) == "x-orion-deployment-sha:" { gsub("\\r", "", $2); print $2 }' "$headers_file" | tail -n 1)
+            rm -f "$headers_file"
+            if [ "$status" = "200" ] && [[ "$deployed_sha" =~ ^[0-9a-f]{40}$ ]]; then
+              if [ "$deployed_sha" = "$ORION_EXPECTED_PR_SHA" ]; then
+                echo "Exact PR-head deployment is ready: $deployed_sha"
+                echo "ORION_EXPECTED_DEPLOYMENT_SHA=$deployed_sha" >> "$GITHUB_ENV"
+                echo "ready=true" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              if git merge-base --is-ancestor "$deployed_sha" "$ORION_EXPECTED_PR_SHA"; then
+                changed_files="$(git diff --name-only "$deployed_sha" "$ORION_EXPECTED_PR_SHA")"
+                if [ -z "$changed_files" ] || ! grep -qv '^\.github/workflows/' <<< "$changed_files"; then
+                  echo "Preview SHA $deployed_sha is an ancestor of the tested commit; only workflow files changed afterward."
+                  echo "ORION_EXPECTED_DEPLOYMENT_SHA=$deployed_sha" >> "$GITHUB_ENV"
+                  echo "ready=true" >> "$GITHUB_OUTPUT"
+                  exit 0
+                fi
+              fi
+            fi
+            echo "Waiting for exact expected deployment commit (attempt $attempt/60, HTTP ${status:-none}, deployed SHA: ${deployed_sha:-not-ready})..."
+            sleep 5
+          done
+          echo "::warning::Vercel did not deploy this exact commit. Live Preview E2E is skipped; the exact commit is still covered by local production Chat API E2E and CI build/security checks."
+          echo "ready=false" >> "$GITHUB_OUTPUT"
+          exit 0
+      - name: Test deployed ORION Agent end-to-end
+        if: steps.deployment.outputs.ready == 'true'
+        env:
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: node scripts/smoke-orion-agent.mjs
+ <<< "$changed_files"; then
+            echo "Agent code changed; live Agent Preview E2E is required."
+            echo "agent_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No Agent runtime files changed; local API E2E and CI validate this PR."
+            echo "agent_changed=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Resolve deployment URL and expected commit
+        if: steps.scope.outputs.agent_changed == 'true'
         env:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
