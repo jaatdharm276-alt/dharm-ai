@@ -147,3 +147,16 @@ test("DHARM chat layout constrains wide content and scrolls tables inside the vi
   assert.match(page, /\.dharm-table-wrap \{[^}]*max-width:100%;[^}]*overflow-x:auto/s);
   assert.match(page, /\.dharm-content,\.dharm-thread,\.dharm-message,\.dharm-message-body \{ min-width:0; max-width:100%; \}/);
 });
+
+
+test("DHARM Agent accepts Gemini-only provider configuration", async () => {
+  const agent = await readFile(new URL("../app/api/agent/route.js", import.meta.url), "utf8");
+  assert.match(agent, /if \(!process\.env\.GROQ_API_KEY && !process\.env\.GEMINI_API_KEY\)/);
+});
+
+test("DHARM broad live-news requests are scoped to current India news", async () => {
+  const agent = await readFile(new URL("../app/api/agent/route.js", import.meta.url), "utf8");
+  assert.match(agent, /India latest news today/);
+  assert.match(agent, /broadIndiaNewsRequest/);
+  assert.match(agent, /searchObjective/);
+});
