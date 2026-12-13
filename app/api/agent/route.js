@@ -952,9 +952,9 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
         },
       ), {
         signal,
-        maxRetries: 1,
-        delayMs: 900,
-        maxRetryAfterMs: 10_000,
+        maxRetries: 2,
+        delayMs: 1_500,
+        maxRetryAfterMs: 15_000,
         onRetry: ({ attempt, waitMs, status, code }) => {
           console.info("ORION verifier retry scheduled:", { attempt, waitMs, status, code });
         },
