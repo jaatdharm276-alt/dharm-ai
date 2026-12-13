@@ -51,7 +51,10 @@ test("DHARM UI is independent and uses dedicated API endpoints", async () => {
 test("DHARM chat prompt does not inherit ORION branding or claim browsing", async () => {
   const chat = await readFile(new URL("../app/api/chat/route.js", import.meta.url), "utf8");
   assert.match(chat, /function buildDharmSystemPrompt/);
-  assert.match(chat, /This Chat endpoint provides text conversation only/);
+  assert.match(chat, /distinguish the current Chat mode from the complete DHARM AI platform/);
+  assert.match(chat, /Agent mode can perform read-only public web research through search_web/);
+  assert.match(chat, /Do not say the entire platform cannot browse or use APIs/);
+  assert.match(chat, /do not conflate unrelated products such as OpenAI Project Orion and Meta Orion smart glasses/);
   assert.match(chat, /brand === "DHARM AI"\s*\? buildDharmSystemPrompt/);
 });
 
@@ -135,4 +138,12 @@ test("DHARM chat history is bounded and stored locally without blocking the UI",
   assert.match(page, /MAX_STORED_MESSAGES = 60/);
   assert.match(page, /History saved on this device/);
   assert.match(page, /Local history is best-effort/);
+});
+
+
+test("DHARM chat layout constrains wide content and scrolls tables inside the viewport", async () => {
+  const page = await readFile(new URL("../app/dharm/dharm-chat.jsx", import.meta.url), "utf8");
+  assert.match(page, /\.dharm-shell \{ width:100%; max-width:100vw; overflow-x:hidden; \}/);
+  assert.match(page, /\.dharm-table-wrap \{[^}]*max-width:100%;[^}]*overflow-x:auto/s);
+  assert.match(page, /\.dharm-content,\.dharm-thread,\.dharm-message,\.dharm-message-body \{ min-width:0; max-width:100%; \}/);
 });
