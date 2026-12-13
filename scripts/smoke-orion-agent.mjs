@@ -36,7 +36,7 @@ try {
           : {}),
       },
       body: JSON.stringify({
-        message: "Use only this official Ministry of Education, Government of India source https://www.education.gov.in/sites/upload_files/mhrd/files/upload_document/SSA-Frame-work.pdf#page=1. Which Act is the official Sarva Shiksha Abhiyan implementation framework based on? Answer with the Act name and year, and cite this exact HTTPS URL.",
+        message: "Use only this official Ministry of Education, Government of India source https://dsel.education.gov.in/sites/default/files/miscellaneous/FM%26P_Manual_for_CD.pdf#page=11. What is Sarva Shiksha Abhiyan described as? Answer with the official programme name and its description, and cite this exact HTTPS URL.",
         messages: [],
         memories: [],
       }),
@@ -105,7 +105,7 @@ try {
       toolFailed,
       searchSucceeded,
       answer,
-      expectedHost: "www.education.gov.in",
+      expectedHost: "dsel.education.gov.in",
     });
   } catch (error) {
     throw new Error(
