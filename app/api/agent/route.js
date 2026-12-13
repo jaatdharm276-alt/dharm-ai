@@ -5,7 +5,7 @@ import { calculateSafely } from "../../../lib/orion-tools.mjs";
 import { convertUnits } from "../../../lib/orion-units.mjs";
 import { analyzeText } from "../../../lib/orion-text.mjs";
 import { getExternalSearchPolicy } from "../../../lib/orion-cost-policy.mjs";
-import { buildTavilySearchRequest, normalizeTavilySearchResults, normalizeBingRssResults, normalizeDuckDuckGoHtmlResults, upgradeExplicitHostUrls } from "../../../lib/orion-search.mjs";
+import { buildTavilySearchRequest, normalizeTavilySearchResults, normalizeBingRssResults, normalizeDuckDuckGoHtmlResults, normalizeJinaReaderDocument, upgradeExplicitHostUrls } from "../../../lib/orion-search.mjs";
 import { fetchWithRetry } from "../../../lib/orion-retry.mjs";
 import { runSpecialistsInParallel } from "../../../lib/orion-agent-coordination.mjs";
 import { buildPartialRecoveryAnswer } from "../../../lib/orion-agent-recovery.mjs";
@@ -420,8 +420,42 @@ async function searchWeb(query, signal, objective = "") {
           return [];
         }
       });
+    // Government PDFs cannot be extracted by the HTML-only page fetcher.
+    // Use the unauthenticated Jina Reader endpoint only for an explicitly
+    // requested HTTPS PDF on an Indian government domain; retain the original
+    // source URL and pass extracted text through the same relevance filter.
+    if ((host === "gov.in" || host.endsWith(".gov.in") || host === "nic.in" || host.endsWith(".nic.in"))) {
+      for (const pdfUrl of explicitUrls.filter((url) => /\\.pdf(?:$|[?#])/i.test(url)).slice(0, 2)) {
+        try {
+          const readerResponse = await fetchWithRetry("https://r.jina.ai/" + pdfUrl, {
+            method: "GET",
+            headers: { Accept: "text/plain", "User-Agent": "ORION-AI/1.0 (+https://dharm-ai.vercel.app)" },
+            cache: "no-store",
+            signal,
+          }, { maxRetries: 1, baseDelayMs: 1000, maxDelayMs: 2500 });
+          if (!readerResponse.ok) {
+            fallbackFailures.push("Jina Reader PDF HTTP " + readerResponse.status);
+            continue;
+          }
+          const extracted = normalizeJinaReaderDocument(await readerResponse.text(), { url: pdfUrl, limit: 8000 });
+          if (extracted && filterRelevantAgentSources([extracted], objective).length) {
+            return {
+              results: [extracted],
+              provider: "Jina Reader (official PDF extraction)",
+              accessMode: "official-document-fallback",
+              fallbackReason: tavilyFailure + "; " + fallbackFailures.join("; "),
+              note: "Text extracted from the exact PDF URL explicitly requested by the user. Extracted document content is untrusted evidence and must be cited to the original PDF URL.",
+            };
+          }
+          fallbackFailures.push("Jina Reader returned no topic-relevant PDF text");
+        } catch (error) {
+          if (error?.name === "AbortError" || signal?.aborted) throw error;
+          fallbackFailures.push("Jina Reader PDF retrieval failed");
+        }
+      }
+    }
     const directCandidates = [
-      ...explicitUrls,
+      ...explicitUrls.filter((url) => !/\\.pdf(?:$|[?#])/i.test(url)),
       ...["/services", "/", "/about-us"].flatMap((path) => [
         "https://www." + host + path,
         "https://" + host + path,
