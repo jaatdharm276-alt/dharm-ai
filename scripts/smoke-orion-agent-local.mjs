@@ -60,7 +60,7 @@ async function readSseAnswer(response, label) {
   }
   if (!response.body) throw new Error(label + " returned no response stream.");
   const raw = await response.text();
-  return raw.split("\\n").flatMap((line) => {
+  return raw.split("\n").flatMap((line) => {
     const data = line.trim().startsWith("data:") ? line.trim().slice(5).trim() : "";
     if (!data || data === "[DONE]") return [];
     try {
