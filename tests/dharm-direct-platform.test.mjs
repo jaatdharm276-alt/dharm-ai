@@ -26,8 +26,10 @@ test("DHARM Agent does not expose ORION Android browser commands", async () => {
 test("capability registry reports unavailable features honestly", () => {
   const registry = getDharmCapabilityRegistry();
   assert.equal(registry.code_workspace.status, "disabled");
+  assert.equal(registry.code_workspace.requiresExplicitOwnerOptIn, true);
   assert.equal(registry.external_api_connectors.status, "configured");
   assert.equal(registry.external_api_connectors.configuredCount, 1);
+  assert.deepEqual(registry.external_api_connectors.builtIn, ["open-meteo"]);
   assert.equal(registry.interactive_browser.status, "not_enabled");
   assert.equal(registry.identity_isolation.status, "enabled");
 });
@@ -68,4 +70,13 @@ test("DHARM external API connector rejects unknown connectors and unallowlisted 
   const { callDharmExternalConnector } = await import("../lib/dharm-capabilities.mjs");
   await assert.rejects(() => callDharmExternalConnector({ connector: "unknown", path: "/" }), /not configured/);
   await assert.rejects(() => callDharmExternalConnector({ connector: "open-meteo", path: "/admin" }), /not allowlisted/);
+});
+
+test("DHARM-only code and API tools are not added to the ORION tool schema", async () => {
+  const agent = await readFile(new URL("../app/api/agent/route.js", import.meta.url), "utf8");
+  assert.match(agent, /const DHARM_TOOL_DEFINITIONS = \[/);
+  assert.match(agent, /isDharm \? \[\.\.\.TOOL_DEFINITIONS/);
+  assert.match(agent, /name: "run_code"/);
+  assert.match(agent, /name: "call_external_api"/);
+  assert.match(agent, /context\.brand !== "DHARM AI"/);
 });

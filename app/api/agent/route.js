@@ -18,7 +18,7 @@ import { validateAgentToolArgs, summarizeToolResult } from "../../../lib/orion-a
 import { appendRelevantSourceCitations, buildAgentEvidenceAnswer, buildObjectiveSearchQuery, enrichThenFilterAgentSources, filterRelevantAgentSources } from "../../../lib/orion-agent-evidence.mjs";
 import { buildVerifierEvidenceSummary, parseVerifierOutput, runVerifierWithRetry } from "../../../lib/orion-agent-verifier.mjs";
 import { getAvailableAgentTools } from "../../../lib/orion-agent-tools.mjs";
-import { callDharmExternalConnector, executeDharmCode, getDharmCapabilityRegistry } from "../../../lib/dharm-capabilities.mjs";
+import { callDharmExternalConnector, executeDharmCode } from "../../../lib/dharm-capabilities.mjs";
 import { createAgentDeadlineSignal, isAgentDeadlineExceeded } from "../../../lib/orion-agent-deadline.mjs";
 import { inspectInstalledRepository } from "../../../lib/orion-github-read.mjs";
 import { readInstallationId } from "../../../lib/orion-github-app.mjs";

@@ -103,3 +103,8 @@ test("validates read-only allowlisted API connector arguments", () => {
   assert.throws(() => validateAgentToolArgs("call_external_api", { connector: "open-meteo", path: "//evil.test" }), /path is invalid/);
   assert.throws(() => validateAgentToolArgs("call_external_api", { connector: "open-meteo", path: "/v1/forecast", query: { latitude: 28.6 } }), /short strings/);
 });
+
+test("rejects oversized and malformed external connector arguments", () => {
+  assert.throws(() => validateAgentToolArgs("call_external_api", { connector: "open-meteo", path: "/v1/forecast", query: { x: "a".repeat(301) } }), /short strings/);
+  assert.throws(() => validateAgentToolArgs("call_external_api", { connector: "open-meteo", path: "/v1/forecast/../admin" }), /path is invalid/);
+});
