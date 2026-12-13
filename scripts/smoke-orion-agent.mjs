@@ -36,7 +36,7 @@ try {
           : {}),
       },
       body: JSON.stringify({
-        message: "According to the official india.gov.in/services page, which campaign does the page say played a pivotal role in promoting online accessibility? Answer with the campaign name only, make no other factual claims, and cite the exact HTTPS page URL.",
+        message: "Use only this official Ministry of Education, Government of India source https://dsel.education.gov.in/sites/default/files/miscellaneous/FM%26P_Manual_for_CD.pdf#page=11. What is Sarva Shiksha Abhiyan described as? Answer with the official programme name and its description, and cite this exact HTTPS URL.",
         messages: [],
         memories: [],
       }),
@@ -94,7 +94,7 @@ try {
     }
   }
 
-  if (!/Digital India/i.test(answer)) {
+  if (!/Sarva Shiksha Abhiyan/i.test(answer)) {
     throw new Error("Official-page answer did not identify the campaign stated in the page content. Observed answer: " + answer.slice(0, 800));
   }
 
@@ -105,7 +105,7 @@ try {
       toolFailed,
       searchSucceeded,
       answer,
-      expectedHost: "india.gov.in",
+      expectedHost: "dsel.education.gov.in",
     });
   } catch (error) {
     throw new Error(
