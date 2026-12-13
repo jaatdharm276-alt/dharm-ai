@@ -711,7 +711,7 @@ async function executeTool(name, rawArgs, context) {
     context.searchCalls += 1;
     try {
       const objectiveQuery = buildObjectiveSearchQuery(context.objective, args.query);
-      const results = await searchWeb(objectiveQuery, context.signal, message);
+      const results = await searchWeb(objectiveQuery, context.signal, context.objective);
       if (Array.isArray(results?.results) && results.results.length > 0) {
         context.searchResults = results;
         return results;
