@@ -111,3 +111,20 @@ test("custom API connector registry accepts only bounded public HTTPS allowlists
     else process.env.DHARM_API_CONNECTORS_JSON = previous;
   }
 });
+
+test("DHARM has independent PWA metadata and manifest branding", async () => {
+  const layout = await readFile(new URL("../app/dharm/layout.jsx", import.meta.url), "utf8");
+  const manifestModule = await import("../app/dharm/manifest.js");
+  const manifest = manifestModule.default();
+  assert.match(layout, /applicationName: "DHARM AI"/);
+  assert.match(layout, /manifest: "\/dharm\/manifest.webmanifest"/);
+  assert.equal(manifest.name, "DHARM AI");
+  assert.equal(manifest.short_name, "DHARM");
+  assert.equal(manifest.start_url, "/dharm");
+  assert.equal(manifest.icons[0].src, "/dharm-icon.svg");
+});
+test("DHARM capability limitations agree with configured built-in APIs", async () => {
+  const route = await readFile(new URL("../app/api/dharm/capabilities/route.js", import.meta.url), "utf8");
+  assert.match(route, /Only the built-in Open-Meteo forecast and geocoding connectors are configured/);
+  assert.doesNotMatch(route, /External API connectors are not configured in this DHARM build/);
+});
