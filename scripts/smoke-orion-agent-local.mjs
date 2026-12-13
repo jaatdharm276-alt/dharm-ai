@@ -109,3 +109,13 @@ if (capabilityPayload.product !== "DHARM AI" ||
     capabilityPayload.capabilities?.interactive_browser?.status !== "not_enabled") {
   throw new Error("DHARM capability registry returned an inaccurate product/capability state.");
 }
+
+const dharmCodeResponse = await fetch("http://127.0.0.1:3000/api/dharm/code", {
+  method: "POST",
+  headers: { "Content-Type": "application/json", Origin: "http://127.0.0.1:3000" },
+  body: JSON.stringify({ language: "python", code: "print(1)" }),
+  signal: AbortSignal.timeout(10_000),
+});
+if (dharmCodeResponse.status !== 503) {
+  throw new Error("DHARM Code Workspace must remain disabled until explicit owner opt-in; got HTTP " + dharmCodeResponse.status);
+}
