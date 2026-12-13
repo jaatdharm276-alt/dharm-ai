@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildTavilySearchRequest, normalizeTavilySearchResults, normalizeBingRssResults } from "../lib/orion-search.mjs";
+import { buildTavilySearchRequest, normalizeTavilySearchResults, normalizeBingRssResults, normalizeDuckDuckGoHtmlResults } from "../lib/orion-search.mjs";
 
 test("builds a free keyless Tavily request without credentials", () => {
   const request = buildTavilySearchRequest({ query: " latest AI news " });
@@ -91,4 +91,13 @@ test("does not upgrade arbitrary HTTP URLs when no host is explicitly requested"
   const { upgradeExplicitHostUrls } = await import("../lib/orion-search.mjs");
   const results = upgradeExplicitHostUrls([{ url: "http://india.gov.in/" }], "Find government services in India.");
   assert.equal(results[0].url, "http://india.gov.in/");
+});
+
+test("normalizes DuckDuckGo HTML search results and extracts the snippet", () => {
+  const html = `<div class="result"><a class="result__a" href="https://dsel.education.gov.in/manual.pdf">Sarva Shiksha Abhiyan</a><a class="result__snippet">SSA is the flagship programme for universal elementary education in India.</a></div>`;
+  const output = normalizeDuckDuckGoHtmlResults(html);
+  assert.equal(output.provider, "DuckDuckGo HTML");
+  assert.equal(output.results.length, 1);
+  assert.equal(output.results[0].url, "https://dsel.education.gov.in/manual.pdf");
+  assert.match(output.results[0].content, /universal elementary education/i);
 });
