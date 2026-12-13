@@ -80,3 +80,31 @@ test("DHARM-only code and API tools are not added to the ORION tool schema", asy
   assert.match(agent, /name: "call_external_api"/);
   assert.match(agent, /context\.brand !== "DHARM AI"/);
 });
+
+test("capability registry enables code execution only after explicit owner opt-in", async () => {
+  const previous = process.env.DHARM_ENABLE_CODE_EXECUTION;
+  process.env.DHARM_ENABLE_CODE_EXECUTION = "true";
+  try {
+    const registry = getDharmCapabilityRegistry();
+    assert.equal(registry.code_workspace.status, "enabled");
+    assert.deepEqual(registry.code_workspace.languages, ["python", "javascript"]);
+  } finally {
+    if (previous === undefined) delete process.env.DHARM_ENABLE_CODE_EXECUTION;
+    else process.env.DHARM_ENABLE_CODE_EXECUTION = previous;
+  }
+});
+test("custom API connector registry accepts only bounded public HTTPS allowlists", () => {
+  const previous = process.env.DHARM_API_CONNECTORS_JSON;
+  process.env.DHARM_API_CONNECTORS_JSON = JSON.stringify([
+    { name: "public-json", baseUrl: "https://api.example.org", auth: "none", allowedPaths: ["/v1/data"] },
+    { name: "private-host", baseUrl: "https://127.0.0.1", auth: "none", allowedPaths: ["/v1/data"] },
+  ]);
+  try {
+    const registry = getDharmCapabilityRegistry();
+    assert.equal(registry.external_api_connectors.customConnectorCount, 1);
+    assert.equal(registry.external_api_connectors.configuredCount, 2);
+  } finally {
+    if (previous === undefined) delete process.env.DHARM_API_CONNECTORS_JSON;
+    else process.env.DHARM_API_CONNECTORS_JSON = previous;
+  }
+});
