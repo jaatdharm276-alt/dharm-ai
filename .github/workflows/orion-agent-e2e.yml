@@ -2,24 +2,8 @@ name: ORION Live Agent Search E2E
 # The preview smoke test verifies the exact deployed commit before calling the Agent.
 
 on:
+  # Expensive live Preview checks are deliberately manual to conserve Vercel deployments.
   workflow_dispatch:
-  pull_request:
-    branches:
-      - main
-  push:
-    branches:
-      - main
-      - "hardening/orion-production-security"
-    paths:
-      - "scripts/smoke-orion-agent.mjs"
-      - "lib/orion-agent-e2e-assertions.mjs"
-      - "lib/orion-agent-evidence.mjs"
-      - "lib/orion-agent-verifier.mjs"
-      - "tests/orion-agent-evidence.test.mjs"
-      - "tests/orion-agent-verifier.test.mjs"
-      - "app/api/agent/route.js"
-      - "app/api/health/route.js"
-      - ".github/workflows/orion-agent-e2e.yml"
 
 permissions:
   contents: read
