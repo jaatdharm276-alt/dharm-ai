@@ -71,3 +71,28 @@ test("reports search links without claiming that the facts were verified", () =>
   assert.match(answer, /प्रासंगिकता\/तथ्य सत्यापित नहीं/);
   assert.match(answer, /https:\/\/example.com/);
 });
+
+
+test("DHARM recovery uses DHARM branding and filters unrelated web results", () => {
+  const answer = buildPartialRecoveryAnswer({
+    brand: "DHARM AI",
+    objective: "India latest news today",
+    failureStage: "verification",
+    toolResults: [{
+      name: "search_web",
+      result: { results: [
+        { title: "BTAO no terminal policy downtown Bacolod", url: "https://example.org/bacolod", content: "local transport policy" },
+        { title: "India latest news today: national update", url: "https://example.org/india-news", content: "India news national update today" },
+      ] },
+    }],
+  });
+  assert.match(answer, /DHARM AI verification चरण पूरा नहीं कर पाया/);
+  assert.doesNotMatch(answer, /ORION/);
+  assert.match(answer, /india-news/);
+  assert.doesNotMatch(answer, /bacolod/);
+});
+
+test("ORION recovery branding remains unchanged for ORION callers", () => {
+  const answer = buildPartialRecoveryAnswer({ failureStage: "verification" });
+  assert.match(answer, /ORION/);
+});
