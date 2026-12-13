@@ -5,7 +5,7 @@ import { calculateSafely } from "../../../lib/orion-tools.mjs";
 import { convertUnits } from "../../../lib/orion-units.mjs";
 import { analyzeText } from "../../../lib/orion-text.mjs";
 import { getExternalSearchPolicy } from "../../../lib/orion-cost-policy.mjs";
-import { buildTavilySearchRequest, normalizeTavilySearchResults, normalizeBingRssResults, normalizeDuckDuckGoHtmlResults, normalizeJinaReaderDocument, upgradeExplicitHostUrls } from "../../../lib/orion-search.mjs";
+import { buildTavilySearchRequest, normalizeTavilySearchResults, normalizeBingRssResults, normalizeBingHtmlResults, normalizeDuckDuckGoHtmlResults, normalizeJinaReaderDocument, upgradeExplicitHostUrls } from "../../../lib/orion-search.mjs";
 import { fetchWithRetry } from "../../../lib/orion-retry.mjs";
 import { runSpecialistsInParallel } from "../../../lib/orion-agent-coordination.mjs";
 import { buildPartialRecoveryAnswer } from "../../../lib/orion-agent-recovery.mjs";
@@ -347,6 +347,12 @@ async function searchWeb(query, signal, objective = "") {
     {
       name: "Bing RSS",
       url: "https://www.bing.com/search?format=rss&q=" + encodeURIComponent(fallbackQuery),
+      format: "rss",
+    },
+    {
+      name: "Bing HTML",
+      url: "https://www.bing.com/search?q=" + encodeURIComponent(fallbackQuery),
+      format: "bing-html",
     },
     {
       name: "Google News RSS",
@@ -381,7 +387,9 @@ async function searchWeb(query, signal, objective = "") {
       const responseText = await rssResponse.text();
       const fallback = provider.format === "html"
         ? normalizeDuckDuckGoHtmlResults(responseText, { limit: SEARCH_POLICY.maxResults })
-        : normalizeBingRssResults(responseText, {
+        : provider.format === "bing-html"
+          ? normalizeBingHtmlResults(responseText, { limit: SEARCH_POLICY.maxResults })
+          : normalizeBingRssResults(responseText, {
             limit: SEARCH_POLICY.maxResults,
             provider: provider.name,
           });
