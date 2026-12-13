@@ -136,3 +136,15 @@ test("DHARM chat history is bounded and stored locally without blocking the UI",
   assert.match(page, /History saved on this device/);
   assert.match(page, /Local history is best-effort/);
 });
+
+test("DHARM Code Workspace has a dedicated same-origin API and bounded UI", async () => {
+  const route = await readFile(new URL("../app/api/dharm/code/route.js", import.meta.url), "utf8");
+  const page = await readFile(new URL("../app/dharm/dharm-chat.jsx", import.meta.url), "utf8");
+  assert.match(route, /origin !== new URL\(request.url\)\.origin/);
+  assert.match(route, /prefix: "dharm:code-workspace"/);
+  assert.match(route, /DHARM_ENABLE_CODE_EXECUTION !== "true"/);
+  assert.match(page, /Code Workspace/);
+  assert.match(page, /\/api\/dharm\/code/);
+  assert.match(page, /Remote execution is disabled until the server owner explicitly enables it/);
+  assert.match(page, /Never paste passwords, API keys, private files/);
+});
