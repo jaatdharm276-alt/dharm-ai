@@ -20,3 +20,10 @@ test("redirect host-family check does not accept unrelated domains",()=>{
  assert.equal(isSameHostFamily("www.example.com","example.com"),true);
  assert.equal(isSameHostFamily("example.com","evil-example.com"),false);
 });
+
+test("blocks additional special-purpose IPv4 and IPv6 ranges", () => {
+  for (const ip of ["192.88.99.1", "2001:20::1", "2001:100::1", "64:ff9b::a00:1", "64:ff9b:1::1", "100::1", "2002:7f00:1::1", "::ffff:127.0.0.1", "::ffff:7f00:1"]) {
+    assert.equal(isBlockedAddress(ip), true, ip);
+  }
+  assert.equal(isBlockedAddress("2606:4700:4700::1111"), false);
+});
