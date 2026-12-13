@@ -4,7 +4,7 @@ export default function manifest() {
     name: "DHARM AI",
     short_name: "DHARM",
     description: "Independent AI platform by Dharmraj Jat.",
-    start_url: "/dharm",
+    start_url: "/dharm/",
     scope: "/dharm/",
     display: "standalone",
     orientation: "portrait",

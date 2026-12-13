@@ -119,7 +119,7 @@ test("DHARM has independent PWA metadata and manifest branding", async () => {
   assert.match(layout, /manifest: "\/dharm\/manifest.webmanifest"/);
   assert.match(manifest, /name: "DHARM AI"/);
   assert.match(manifest, /short_name: "DHARM"/);
-  assert.match(manifest, /start_url: "\/dharm"/);
+  assert.match(manifest, /start_url: "\/dharm\/"/);
   assert.match(manifest, /src: "\/dharm-icon.svg"/);
 });
 test("DHARM capability limitations agree with configured built-in APIs", async () => {
