@@ -520,11 +520,12 @@ async function callGeminiModel(messages, options = {}, signal) {
     ? AbortSignal.any([signal, AbortSignal.timeout(55_000)])
     : AbortSignal.timeout(55_000);
   const payload = {
-    model: process.env.GEMINI_AGENT_MODEL || "gemini-3.6-flash",
+    model: process.env.GEMINI_AGENT_MODEL || "gemini-3.5-flash-lite",
     messages,
     temperature: options.temperature ?? 0.25,
     max_tokens: options.max_tokens ?? 1000,
     stream: false,
+    reasoning_effort: options.reasoning_effort || "low",
     ...(options.tools ? { tools: options.tools, tool_choice: options.tool_choice ?? "auto" } : {}),
     ...(options.response_format ? { response_format: options.response_format } : {}),
   };
