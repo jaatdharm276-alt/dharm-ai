@@ -227,14 +227,14 @@ export default function DharmChat() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || "Remote code execution failed.");
       const sections = [
-        payload.stdout ? "STDOUT\\n" + payload.stdout : "",
-        payload.stderr ? "STDERR\\n" + payload.stderr : "",
-        payload.compileError ? "COMPILE ERROR\\n" + payload.compileError : "",
-        payload.compileOutput ? "COMPILER OUTPUT\\n" + payload.compileOutput : "",
+        payload.stdout ? "STDOUT\n" + payload.stdout : "",
+        payload.stderr ? "STDERR\n" + payload.stderr : "",
+        payload.compileError ? "COMPILE ERROR\n" + payload.compileError : "",
+        payload.compileOutput ? "COMPILER OUTPUT\n" + payload.compileOutput : "",
         "Exit code: " + (payload.exitCode ?? "unknown"),
         payload.note || "",
       ].filter(Boolean);
-      setCodeOutput(sections.join("\\n\\n") || "Execution completed with no output.");
+      setCodeOutput(sections.join("\n\n") || "Execution completed with no output.");
     } catch (cause) {
       setCodeOutput(cause?.message || "Remote code execution failed.");
     } finally {
