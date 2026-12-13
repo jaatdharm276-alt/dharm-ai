@@ -118,7 +118,12 @@ try {
   const chatEndpoint = endpoint.replace(/\/api\/agent$/, "/api/chat");
   const chatResponse = await fetch(chatEndpoint, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(process.env.VERCEL_AUTOMATION_BYPASS_SECRET
+        ? { "x-vercel-protection-bypass": process.env.VERCEL_AUTOMATION_BYPASS_SECRET }
+        : {}),
+    },
     body: JSON.stringify({
       message: "Reply with exactly these words: ORION CHAT BACKUP OK",
       history: [],
