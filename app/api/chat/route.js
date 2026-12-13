@@ -554,6 +554,9 @@ async function callGroq({
     throw error;
   }
   const payload = buildGroqPayload({ systemPrompt, history, userMessage });
+  if (process.env.ORION_FORCE_GEMINI_FALLBACK === "true" && process.env.GEMINI_API_KEY) {
+    return callGeminiChat(payload, signal);
+  }
   if (!process.env.GROQ_API_KEY && process.env.GEMINI_API_KEY) {
     return callGeminiChat(payload, signal);
   }
