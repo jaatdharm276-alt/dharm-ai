@@ -773,11 +773,14 @@ async function executeTool(name, rawArgs, context) {
     }
     context.searchCalls += 1;
     try {
-      const broadIndiaNewsRequest = /(?:\b(?:live|latest|breaking|today(?:'s)?)\s+news\b|लाइव\s*न्यूज़|ताज़ा\s*खबरें|आज\s*की\s*खबरें)/i.test(context.objective);
-      const searchObjective = broadIndiaNewsRequest ? "India latest news today" : context.objective;
+      const broadIndiaNewsRequest = /(?:\\b(?:live|latest|breaking|today(?:'s)?)\\s+news\\b|लाइव\\s*न्यूज़|ताज़ा\\s*खबरें|आज\\s*की\\s*खबरें)/i.test(context.objective);
+      const rajasthanNewsRequest = /(?:rajasthan|राजस्थान)/i.test(context.objective) && /(?:\\b(?:news|headlines|breaking|latest|live|today)\\b|खबर|समाचार|न्यूज़|न्यूज|ताज़ा|आज)/i.test(context.objective);
+      const searchObjective = broadIndiaNewsRequest ? "India latest news today" : rajasthanNewsRequest ? "Rajasthan India latest news today" : context.objective;
       const objectiveQuery = broadIndiaNewsRequest
-        ? "India latest news today"
-        : buildObjectiveSearchQuery(context.objective, args.query);
+        ? "India latest news today published in the last 24 hours"
+        : rajasthanNewsRequest
+          ? "Rajasthan latest news today published in the last 24 hours Jaipur Rajasthan India"
+          : buildObjectiveSearchQuery(context.objective, args.query);
       const results = await searchWeb(objectiveQuery, context.signal, searchObjective);
       if (Array.isArray(results?.results) && results.results.length > 0) {
         context.searchResults = { ...results, searchObjective };
