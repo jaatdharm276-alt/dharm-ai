@@ -105,7 +105,7 @@ try {
       toolFailed,
       searchSucceeded,
       answer,
-      expectedHost: "dsel.education.gov.in",
+      expectedHost: "www.education.gov.in",
     });
   } catch (error) {
     throw new Error(
