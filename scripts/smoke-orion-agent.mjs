@@ -36,7 +36,7 @@ try {
           : {}),
       },
       body: JSON.stringify({
-        message: "Use only this official Ministry of Education, Government of India source https://dsel.education.gov.in/sites/default/files/update/merging_0.pdf#page=3. What does Sarva Shiksha Abhiyan cover, and what is its role under the RTE Act, 2009? Answer with the official scope and role, and cite this exact HTTPS URL.",
+        message: "Use only this official Ministry of Education, Government of India source https://www.education.gov.in/sites/upload_files/mhrd/files/upload_document/SSA-Frame-work.pdf#page=1. Which Act is the official Sarva Shiksha Abhiyan implementation framework based on? Answer with the Act name and year, and cite this exact HTTPS URL.",
         messages: [],
         memories: [],
       }),
