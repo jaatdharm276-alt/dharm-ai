@@ -36,7 +36,7 @@ try {
           : {}),
       },
       body: JSON.stringify({
-        message: "Use only this official Ministry of Education, Government of India source https://dsel.education.gov.in/sites/default/files/update/merging_0.pdf#page=4. What is Sarva Shiksha Abhiyan designated as under this document? Answer with its stated role and cite this exact HTTPS URL.",
+        message: "Use only this official Ministry of Education, Government of India source https://www.education.gov.in/sites/upload_files/mhrd/files/upload_document/CPIOs.pdf#page=2. According to the Ministry's Brief on SSA-RTE, what is Sarva Shiksha Abhiyan's role in implementing the RTE Act, 2009? Answer with the official role and cite this exact HTTPS URL.",
         messages: [],
         memories: [],
       }),
@@ -105,7 +105,7 @@ try {
       toolFailed,
       searchSucceeded,
       answer,
-      expectedHost: "dsel.education.gov.in",
+      expectedHost: "www.education.gov.in",
     });
   } catch (error) {
     throw new Error(
