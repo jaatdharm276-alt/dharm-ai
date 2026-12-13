@@ -893,7 +893,7 @@ function runAgent(body, signal, cookieHeader = "") {
           emitStatus("planning_done", "सीधी वेब खोज के लिए योजना तैयार है");
           emitStatus("tool", "वेब पर जानकारी खोज रहा हूँ");
           try {
-            const result = await searchWeb(requestedQuery || message, signal);
+            const result = await searchWeb(requestedQuery || message, signal, message);
             if (!Array.isArray(result?.results) || result.results.length === 0) {
               emitStatus("tool_error", "वेब खोज में सत्यापित स्रोत नहीं मिले");
               emitStatus("partial_recovery", "वेब स्रोत उपलब्ध नहीं हुए — कोई अप्रमाणित लिंक नहीं दिया गया");
