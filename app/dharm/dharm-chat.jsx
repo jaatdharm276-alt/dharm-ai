@@ -128,6 +128,9 @@ function renderMarkdown(source) {
   return blocks;
 }
 
+const DHARM_HISTORY_KEY = "dharm-ai:chat-history:v1";
+const MAX_STORED_MESSAGES = 60;
+
 const STARTER_PROMPTS = [
   "Explain a difficult topic simply",
   "Help me plan a project",
@@ -161,8 +164,39 @@ export default function DharmChat() {
   const [agentMode, setAgentMode] = useState(false);
   const [capabilities, setCapabilities] = useState(null);
   const [error, setError] = useState("");
+  const [historyLoaded, setHistoryLoaded] = useState(false);
   const abortRef = useRef(null);
   const bottomRef = useRef(null);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(DHARM_HISTORY_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(parsed)) {
+        const safeMessages = parsed
+          .filter((item) => item && (item.role === "user" || item.role === "assistant") && typeof item.content === "string")
+          .slice(-MAX_STORED_MESSAGES)
+          .map((item) => ({ role: item.role, content: item.content.slice(0, 12_000) }));
+        setMessages(safeMessages);
+      }
+    } catch {
+      // Local history is best-effort; chat remains usable when storage is unavailable.
+    }
+    setHistoryLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!historyLoaded) return;
+    try {
+      const safeMessages = messages
+        .filter((item) => item && (item.role === "user" || item.role === "assistant") && typeof item.content === "string")
+        .slice(-MAX_STORED_MESSAGES)
+        .map((item) => ({ role: item.role, content: item.content.slice(0, 12_000) }));
+      window.localStorage.setItem(DHARM_HISTORY_KEY, JSON.stringify(safeMessages));
+    } catch {
+      // Storage quota/private browsing must not block chat.
+    }
+  }, [messages, historyLoaded]);
 
   useEffect(() => {
     let active = true;
@@ -309,7 +343,7 @@ export default function DharmChat() {
             disabled={busy}
           />
           <div className="dharm-composer-bottom">
-            <span>Enter to send · Shift + Enter for a new line</span>
+            <span>Enter to send · Shift + Enter for a new line · History saved on this device</span>
             <button type="submit" disabled={busy || !input.trim()} aria-label="Send message">{busy ? "…" : "↑"}</button>
           </div>
         </form>
