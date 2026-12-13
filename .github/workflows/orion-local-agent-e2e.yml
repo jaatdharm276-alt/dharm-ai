@@ -14,8 +14,8 @@ concurrency:
 
 jobs:
   local-agent-e2e:
-    # Secrets are intentionally required: the real agent uses Groq, Tavily full-page
-    # evidence, and a shared Upstash limiter in production mode. No Vercel deployment is used.
+    # The live Agent research and Gemini fallback are tested by the Preview E2E.
+    # This local check covers the production Chat route without consuming model quota.
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
