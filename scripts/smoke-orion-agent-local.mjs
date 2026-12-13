@@ -20,7 +20,7 @@ try {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      message: "According to this official Government of India page https://www.india.gov.in/category/education-learning/subcategory/school-education/details/website-of-sarva-shiksha-abhiyan, what is the name of the programme identified by the page title? Answer with the official programme name only and cite this exact HTTPS page URL.",
+      message: "According to this official Ministry of Education, Government of India document https://dsel.education.gov.in/sites/default/files/miscellaneous/FM%26P_Manual_for_CD.pdf#page=1, what programme is named in the document's main title? Answer with the official programme name only and cite this exact HTTPS document URL.",
       messages: [],
       memories: [],
     }),
@@ -88,7 +88,7 @@ try {
     toolFailed,
     searchSucceeded,
     answer,
-    expectedHost: "india.gov.in",
+    expectedHost: "dsel.education.gov.in",
   });
 
   console.log(JSON.stringify({
