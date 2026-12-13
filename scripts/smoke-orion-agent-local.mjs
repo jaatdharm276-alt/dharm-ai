@@ -20,7 +20,7 @@ try {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      message: "Find the official Ministry of Education, Government of India document about Sarva Shiksha Abhiyan (SSA). According to this exact source https://dsel.education.gov.in/sites/default/files/miscellaneous/FM%26P_Manual_for_CD.pdf#page=11, what is Sarva Shiksha Abhiyan described as? Answer with the official programme name and its description, and cite this exact HTTPS document URL.",
+      message: "Find the official Ministry of Education, Government of India document about Sarva Shiksha Abhiyan (SSA). Use only this official source https://dsel.education.gov.in/sites/default/files/miscellaneous/FM%26P_Manual_for_CD.pdf#page=11. What is Sarva Shiksha Abhiyan described as? Answer with the official programme name and its description, and cite this exact HTTPS document URL.",
       messages: [],
       memories: [],
     }),
