@@ -127,3 +127,12 @@ test("DHARM capability limitations agree with configured built-in APIs", async (
   assert.match(route, /Only the built-in Open-Meteo forecast and geocoding connectors are configured/);
   assert.doesNotMatch(route, /External API connectors are not configured in this DHARM build/);
 });
+
+test("DHARM chat history is bounded and stored locally without blocking the UI", async () => {
+  const page = await readFile(new URL("../app/dharm/dharm-chat.jsx", import.meta.url), "utf8");
+  assert.match(page, /window\.localStorage\.getItem\(DHARM_HISTORY_KEY\)/);
+  assert.match(page, /window\.localStorage\.setItem\(DHARM_HISTORY_KEY/);
+  assert.match(page, /MAX_STORED_MESSAGES = 60/);
+  assert.match(page, /History saved on this device/);
+  assert.match(page, /Local history is best-effort/);
+});
