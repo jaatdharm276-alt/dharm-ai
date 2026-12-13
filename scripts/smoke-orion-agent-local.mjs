@@ -30,7 +30,7 @@ if (!response.ok) {
 if (!response.body) throw new Error("Local ORION Chat API returned no response stream.");
 
 const raw = await response.text();
-const answer = raw.split("\\n").flatMap((line) => {
+const answer = raw.split("\n").flatMap((line) => {
   const data = line.trim().startsWith("data:") ? line.trim().slice(5).trim() : "";
   if (!data || data === "[DONE]") return [];
   try {
@@ -41,7 +41,7 @@ const answer = raw.split("\\n").flatMap((line) => {
     return [];
   }
 }).join("");
-if (!/=\\s*4(?:\\.0*)?\\b/.test(answer)) {
+if (!/=\s*4(?:\.0*)?\b/.test(answer)) {
   throw new Error("Local deterministic Chat utility returned an unexpected answer: " + answer.slice(0, 800));
 }
 
