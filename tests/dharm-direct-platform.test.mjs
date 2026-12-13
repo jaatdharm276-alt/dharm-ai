@@ -25,8 +25,9 @@ test("DHARM Agent does not expose ORION Android browser commands", async () => {
 });
 test("capability registry reports unavailable features honestly", () => {
   const registry = getDharmCapabilityRegistry();
-  assert.equal(registry.code_workspace.status, "not_enabled");
-  assert.equal(registry.external_api_connectors.status, "not_configured");
+  assert.equal(registry.code_workspace.status, "disabled");
+  assert.equal(registry.external_api_connectors.status, "configured");
+  assert.equal(registry.external_api_connectors.configuredCount, 1);
   assert.equal(registry.interactive_browser.status, "not_enabled");
   assert.equal(registry.identity_isolation.status, "enabled");
 });
@@ -49,4 +50,22 @@ test("DHARM chat prompt does not inherit ORION branding or claim browsing", asyn
   assert.match(chat, /function buildDharmSystemPrompt/);
   assert.match(chat, /This Chat endpoint provides text conversation only/);
   assert.match(chat, /brand === "DHARM AI"\s*\? buildDharmSystemPrompt/);
+});
+
+test("DHARM remote code execution stays disabled without explicit owner opt-in", async () => {
+  const { executeDharmCode } = await import("../lib/dharm-capabilities.mjs");
+  const previous = process.env.DHARM_ENABLE_CODE_EXECUTION;
+  delete process.env.DHARM_ENABLE_CODE_EXECUTION;
+  try {
+    const result = await executeDharmCode({ language: "python", code: "print(1)" });
+    assert.equal(result.status, "disabled");
+  } finally {
+    if (previous === undefined) delete process.env.DHARM_ENABLE_CODE_EXECUTION;
+    else process.env.DHARM_ENABLE_CODE_EXECUTION = previous;
+  }
+});
+test("DHARM external API connector rejects unknown connectors and unallowlisted paths", async () => {
+  const { callDharmExternalConnector } = await import("../lib/dharm-capabilities.mjs");
+  await assert.rejects(() => callDharmExternalConnector({ connector: "unknown", path: "/" }), /not configured/);
+  await assert.rejects(() => callDharmExternalConnector({ connector: "open-meteo", path: "/admin" }), /not allowlisted/);
 });
