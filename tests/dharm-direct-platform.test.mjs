@@ -97,7 +97,7 @@ test("capability registry enables code execution only after explicit owner opt-i
 test("custom API connector registry accepts only bounded public HTTPS allowlists", () => {
   const previous = process.env.DHARM_API_CONNECTORS_JSON;
   process.env.DHARM_API_CONNECTORS_JSON = JSON.stringify([
-    { name: "public-json", baseUrl: "https://api.example.org", auth: "none", allowedPaths: ["/v1/data"] },
+    { name: "public-json", baseUrl: "https://api.example.org", auth: "none", allowedPaths: ["/v1/data"], allowedQueryKeys: ["q"] },
     { name: "private-host", baseUrl: "https://127.0.0.1", auth: "none", allowedPaths: ["/v1/data"] },
   ]);
   try {
