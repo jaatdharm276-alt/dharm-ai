@@ -503,20 +503,42 @@ function streamResponse(stream) {
 }
 
 function validateEnvironment() {
-  const apiKey =
-    process.env.GROQ_API_KEY;
-
-  if (!apiKey) {
+  if (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY) {
     return {
       ok: false,
-      code: "GROQ_KEY_MISSING",
-      error: "GROQ_API_KEY is not configured. Add it in Vercel Project Settings → Environment Variables for Production, then redeploy.",
+      code: "AI_PROVIDER_KEY_MISSING",
+      error: "No AI provider key is configured.",
     };
   }
+  return { ok: true };
+}
 
-  return {
-    ok: true,
-  };
+async function callGeminiChat(payload, signal) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    const error = new Error("Gemini fallback is not configured.");
+    error.code = "GEMINI_KEY_MISSING";
+    throw error;
+  }
+  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({ ...payload, model: process.env.GEMINI_CHAT_MODEL || "gemini-3.5-flash", stream: true }),
+    cache: "no-store",
+    signal,
+  });
+  if (!response.ok) {
+    const error = new Error("Gemini fallback returned HTTP " + response.status + ".");
+    error.providerStatus = response.status;
+    error.code = response.status === 429 ? "GEMINI_RATE_LIMITED" : response.status === 401 || response.status === 403 ? "GEMINI_AUTH_REJECTED" : "GEMINI_PROVIDER_ERROR";
+    throw error;
+  }
+  if (!response.body) {
+    const error = new Error("Gemini fallback returned an empty response stream.");
+    error.code = "GEMINI_EMPTY_RESPONSE";
+    throw error;
+  }
+  return response;
 }
 
 async function callGroq({
@@ -525,62 +547,56 @@ async function callGroq({
   userMessage,
   signal,
 }) {
-  const environment =
-    validateEnvironment();
-
+  const environment = validateEnvironment();
   if (!environment.ok) {
     const error = new Error(environment.error);
-    error.code = environment.code || "GROQ_KEY_MISSING";
+    error.code = environment.code;
     throw error;
   }
-
-  const payload =
-    buildGroqPayload({
-      systemPrompt,
-      history,
-      userMessage,
+  const payload = buildGroqPayload({ systemPrompt, history, userMessage });
+  if (process.env.ORION_FORCE_GEMINI_FALLBACK === "true" && process.env.GEMINI_API_KEY) {
+    return callGeminiChat(payload, signal);
+  }
+  if (!process.env.GROQ_API_KEY && process.env.GEMINI_API_KEY) {
+    return callGeminiChat(payload, signal);
+  }
+  try {
+    const response = await fetch(GROQ_API_URL, {
+      method: "POST",
+      headers: getGroqHeaders(),
+      body: JSON.stringify(payload),
+      cache: "no-store",
+      signal,
     });
-
-  const response =
-    await fetch(
-      GROQ_API_URL,
-      {
-        method: "POST",
-
-        headers:
-          getGroqHeaders(),
-
-        body: JSON.stringify(
-          payload
-        ),
-
-        cache: "no-store",
-        signal,
+    if (response.ok && response.body) return response;
+    if (!response.ok) {
+      const error = new Error("Groq provider request failed.");
+      error.providerStatus = response.status;
+      error.code = response.status === 401 || response.status === 403
+        ? "GROQ_AUTH_REJECTED"
+        : response.status === 429
+          ? "GROQ_RATE_LIMITED"
+          : response.status >= 500
+            ? "GROQ_PROVIDER_UNAVAILABLE"
+            : "GROQ_PROVIDER_HTTP_ERROR";
+      throw error;
+    }
+    const error = new Error("Groq returned an empty response stream.");
+    error.code = "GROQ_EMPTY_RESPONSE";
+    throw error;
+  } catch (error) {
+    if (error?.name === "AbortError" || signal?.aborted) throw error;
+    if (["GROQ_RATE_LIMITED", "GROQ_PROVIDER_UNAVAILABLE"].includes(error?.code) && process.env.GEMINI_API_KEY) {
+      try {
+        console.warn("ORION Groq unavailable; switching Chat to Gemini free-tier fallback.");
+        return await callGeminiChat(payload, signal);
+      } catch (fallbackError) {
+        console.error("ORION Gemini Chat fallback unavailable:", fallbackError?.code || "GEMINI_PROVIDER_ERROR");
+        throw fallbackError;
       }
-    );
-
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    console.error("ORION Groq provider error:", response.status, detail.slice(0, 1000));
-    const error = new Error("Groq provider request failed.");
-    error.providerStatus = response.status;
-    error.code = response.status === 401 || response.status === 403
-      ? "GROQ_AUTH_REJECTED"
-      : response.status === 429
-        ? "GROQ_RATE_LIMITED"
-        : response.status >= 500
-          ? "GROQ_PROVIDER_UNAVAILABLE"
-          : "GROQ_PROVIDER_HTTP_ERROR";
+    }
     throw error;
   }
-
-  if (!response.body) {
-    throw new Error(
-      "Groq returned an empty response stream."
-    );
-  }
-
-  return response;
 }
 
 function getRequestData(body) {
@@ -907,11 +923,14 @@ export async function POST(
     }
 
     const safeErrors = {
-      GROQ_KEY_MISSING: "ORION AI सेवा फिलहाल उपलब्ध नहीं है। कृपया कुछ देर बाद दोबारा प्रयास करें.",
+      AI_PROVIDER_KEY_MISSING: "ORION AI सेवा फिलहाल उपलब्ध नहीं है। कृपया कुछ देर बाद दोबारा प्रयास करें.",
       GROQ_AUTH_REJECTED: "ORION AI सेवा से सुरक्षित कनेक्शन नहीं हो पाया। कृपया बाद में फिर प्रयास करें.",
       GROQ_RATE_LIMITED: "अभी ORION AI पर अधिक अनुरोध आ रहे हैं। कृपया थोड़ी देर बाद दोबारा प्रयास करें.",
       GROQ_PROVIDER_UNAVAILABLE: "ORION AI सेवा अस्थायी रूप से उपलब्ध नहीं है। कृपया थोड़ी देर बाद प्रयास करें.",
       GROQ_PROVIDER_HTTP_ERROR: "आपका अनुरोध अभी पूरा नहीं हो पाया। कृपया बाद में फिर प्रयास करें.",
+      GEMINI_RATE_LIMITED: "अभी ORION AI के सभी free model limits पूरी हैं। कृपया कुछ देर बाद दोबारा प्रयास करें.",
+      GEMINI_AUTH_REJECTED: "Gemini fallback की API key स्वीकार नहीं हुई। Configuration जाँच आवश्यक है.",
+      GEMINI_PROVIDER_ERROR: "ORION AI का backup model अभी उपलब्ध नहीं है। कृपया थोड़ी देर बाद प्रयास करें.",
     };
     const safeMessage = safeErrors[error?.code] || "ORION AI could not complete the request. Please try again.";
     return createErrorResponse(safeMessage, error?.providerStatus === 429 ? 429 : 500);

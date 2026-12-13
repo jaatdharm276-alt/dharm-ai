@@ -11,6 +11,7 @@ on:
   pull_request:
     branches:
       - main
+      - "fix/agent-search-and-provider-fallback"
 
 permissions:
   contents: read

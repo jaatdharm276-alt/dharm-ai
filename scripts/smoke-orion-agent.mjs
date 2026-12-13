@@ -23,9 +23,6 @@ const timeout = setTimeout(() => controller.abort(), 150_000);
 try {
   let response;
   let deploymentSha = "";
-  // Branch aliases can briefly serve the previous Preview deployment while
-  // Vercel propagates a new alias. Check the response header before consuming
-  // the stream, cancel stale responses, and retry without accepting old code.
   for (let attempt = 1; attempt <= 12; attempt += 1) {
     response = await fetch(endpoint, {
       method: "POST",
@@ -36,7 +33,7 @@ try {
           : {}),
       },
       body: JSON.stringify({
-        message: "Use only this official Ministry of Education, Government of India source https://dsel.education.gov.in/sites/default/files/miscellaneous/FM%26P_Manual_for_CD.pdf#page=11. What is Sarva Shiksha Abhiyan described as? Answer with the official programme name and its description, and cite this exact HTTPS URL.",
+        message: "Use only this official Department of School Education & Literacy, Ministry of Education, Government of India HTML page: https://www.dsel-education.gov.in/offerings/schemes-and-services/details/samagra-shiksha-QzM4gTMtQWa . According to the Department's stated objectives, which centrally sponsored school-education scheme supports States and UTs in implementing the Right of Children to Free and Compulsory Education (RTE) Act, 2009? Give the scheme name and explain that objective. Cite this exact HTTPS page URL.",
         messages: [],
         memories: [],
       }),
@@ -94,8 +91,12 @@ try {
     }
   }
 
-  if (!/Sarva Shiksha Abhiyan/i.test(answer)) {
-    throw new Error("Official-page answer did not identify the campaign stated in the page content. Observed answer: " + answer.slice(0, 800));
+  if (!/Samagra Shiksha/i.test(answer)) {
+    throw new Error(
+      "Official DSEL page answer did not identify Samagra Shiksha. " +
+      "Observed stages: " + [...new Set(stages)].join(" | ") +
+      "\nAgent response: " + answer.slice(0, 1200),
+    );
   }
 
   let evidence;
@@ -105,14 +106,52 @@ try {
       toolFailed,
       searchSucceeded,
       answer,
-      expectedHost: "dsel.education.gov.in",
+      expectedHost: "www.dsel-education.gov.in",
     });
   } catch (error) {
     throw new Error(
       error.message +
       "\\nObserved stages: " + [...new Set(stages)].join(" | ") +
-      "\\nAgent response: " + answer.slice(0, 1200),
+      "\\nSearch succeeded: " + searchSucceeded +
+      "\\nTool failed: " + toolFailed +
+      "\\nAgent response: " + answer.slice(0, 1800),
     );
+  }
+
+  const chatEndpoint = endpoint.replace(/\/api\/agent$/, "/api/chat");
+  const chatResponse = await fetch(chatEndpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(process.env.VERCEL_AUTOMATION_BYPASS_SECRET
+        ? { "x-vercel-protection-bypass": process.env.VERCEL_AUTOMATION_BYPASS_SECRET }
+        : {}),
+    },
+    body: JSON.stringify({
+      message: "Reply with exactly these words: ORION CHAT BACKUP OK",
+      history: [],
+      memories: [],
+    }),
+    signal: controller.signal,
+  });
+  if (!chatResponse.ok) {
+    const detail = (await chatResponse.text()).slice(0, 800);
+    throw new Error("ORION Chat fallback returned HTTP " + chatResponse.status + ": " + detail);
+  }
+  const chatRaw = await chatResponse.text();
+  const chatAnswer = chatRaw.split("\n").flatMap((line) => {
+    const data = line.trim().startsWith("data:") ? line.trim().slice(5).trim() : "";
+    if (!data || data === "[DONE]") return [];
+    try {
+      const event = JSON.parse(data);
+      const delta = event.choices?.[0]?.delta?.content;
+      return typeof delta === "string" ? [delta] : [];
+    } catch {
+      return [];
+    }
+  }).join("");
+  if (!/ORION CHAT BACKUP OK/i.test(chatAnswer)) {
+    throw new Error("ORION Chat did not complete through the forced Gemini Preview provider. Observed answer: " + chatAnswer.slice(0, 800));
   }
 
   console.log(JSON.stringify({
@@ -124,6 +163,7 @@ try {
     deploymentSha,
     expectedDeploymentSha,
     evidenceStatus: "verified-agent-answer",
+    chatFallbackStatus: "passed",
     citedSources: evidence.citedSources,
     matchingSourceHosts: evidence.matchingSourceHosts,
     responseCharacters: answer.length,

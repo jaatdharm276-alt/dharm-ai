@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
+import { safeFetch, isSameHostFamily, validatePublicUrl } from "../../../lib/orion-safe-fetch.mjs";
+import { needsExternalEvidenceForMessage } from "../../../lib/orion-external-evidence.mjs";
 import { selectRelevantMemories } from "../../../lib/orion-memory.mjs";
 import { calculateSafely } from "../../../lib/orion-tools.mjs";
 import { convertUnits } from "../../../lib/orion-units.mjs";
 import { analyzeText } from "../../../lib/orion-text.mjs";
 import { getExternalSearchPolicy } from "../../../lib/orion-cost-policy.mjs";
-import { buildTavilySearchRequest, normalizeTavilySearchResults, normalizeBingRssResults, upgradeExplicitHostUrls } from "../../../lib/orion-search.mjs";
+import { buildTavilySearchRequest, normalizeTavilySearchResults, normalizeBingRssResults, normalizeBingHtmlResults, normalizeDuckDuckGoHtmlResults, normalizeJinaReaderDocument, upgradeExplicitHostUrls } from "../../../lib/orion-search.mjs";
 import { fetchWithRetry } from "../../../lib/orion-retry.mjs";
 import { runSpecialistsInParallel } from "../../../lib/orion-agent-coordination.mjs";
 import { buildPartialRecoveryAnswer } from "../../../lib/orion-agent-recovery.mjs";
@@ -205,64 +207,37 @@ function decodePageEntities(value) {
     .replace(/&#39;|&apos;/gi, "'");
 }
 
-function isSafePublicPageUrl(value) {
-  try {
-    const url = new URL(String(value || ""));
-    if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443")) return false;
-    const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
-    if (!host || host.includes(":") || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return false;
-    if (/^(0\.|10\.|127\.|169\.254\.|192\.168\.)/.test(host) || /^172\.(1[6-9]|2[0-9]|3[01])\./.test(host)) return false;
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 async function enrichSearchResultsWithPageContent(results, signal) {
   const candidates = (Array.isArray(results) ? results : []).slice(0, 3);
   return Promise.all(candidates.map(async (source) => {
-    if (!isSafePublicPageUrl(source?.url) || signal?.aborted) return source;
     try {
-      const pageSignal = AbortSignal.any([signal || new AbortController().signal, AbortSignal.timeout(12_000)]);
-      const originalUrl = new URL(source.url);
-      let currentUrl = originalUrl;
-      let response;
-      // Follow only HTTPS redirects that remain on the same host or its
-      // apex/subdomain pair. Never allow a public page to redirect server-side
-      // retrieval to an unrelated host or a private/non-HTTPS destination.
-      for (let redirectCount = 0; redirectCount <= 3; redirectCount += 1) {
-        response = await fetch(currentUrl.toString(), {
-          method: "GET",
-          headers: { Accept: "text/html,application/xhtml+xml;q=0.9", "Accept-Language": "en-IN,en;q=0.9", "User-Agent": "Mozilla/5.0 (compatible; ORION-AI/1.0; +https://dharm-ai.vercel.app)" },
-          cache: "no-store",
-          redirect: "manual",
-          signal: pageSignal,
-        });
-        if (![301, 302, 303, 307, 308].includes(response.status)) break;
-        const location = response.headers.get("location");
-        if (!location || redirectCount === 3) return source;
-        const nextUrl = new URL(location, currentUrl);
-        const originalHost = originalUrl.hostname.toLowerCase();
-        const nextHost = nextUrl.hostname.toLowerCase();
-        const sameHostFamily = nextHost === originalHost ||
-          nextHost.endsWith("." + originalHost) ||
-          originalHost.endsWith("." + nextHost);
-        if (!isSafePublicPageUrl(nextUrl.toString()) || !sameHostFamily) return source;
-        currentUrl = nextUrl;
-      }
-      if (!response?.ok || !/text\/html|application\/xhtml\+xml/i.test(response.headers.get("content-type") || "")) return source;
-      const html = (await response.text()).slice(0, 350_000);
+      validatePublicUrl(source?.url);
+      if (signal?.aborted) return source;
+      const response = await safeFetch(source.url, {
+        headers: {
+          Accept: "text/html,application/xhtml+xml;q=0.9",
+          "Accept-Language": "en-IN,en;q=0.9",
+          "User-Agent": "Mozilla/5.0 (compatible; ORION-AI/1.0; +https://dharm-ai.vercel.app)",
+        },
+        signal,
+        timeoutMs: 12_000,
+        maxBytes: 350_000,
+        maxRedirects: 3,
+        redirectPolicy: (origin, next) => isSameHostFamily(origin.hostname, next.hostname),
+      });
+      if (!response.ok || !/text\/html|application\/xhtml\+xml/i.test(response.headers.get("content-type") || "")) return source;
+      const html = await response.text();
       const text = decodePageEntities(html
-        .replace(/<!--[\s\S]*?-->/g, " ")
-        .replace(/<(script|style|noscript|svg|nav|footer|header)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
-        .replace(/<\/(p|div|li|h[1-6]|article|section|tr)>/gi, "\n")
-        .replace(/<[^>]+>/g, " ")
-        .replace(/\s+/g, " ")
+        .replace(new RegExp("<!--[\\s\\S]*?-->","g"), " ")
+        .replace(new RegExp("<(script|style|noscript|svg|nav|footer|header)\\b[^>]*>[\\s\\S]*?</(script|style|noscript|svg|nav|footer|header)>","gi"), " ")
+        .replace(new RegExp("</(p|div|li|h[1-6]|article|section|tr)>","gi"), "\n")
+        .replace(new RegExp("<[^>]+>","g"), " ")
+        .replace(new RegExp("\\s+","g"), " ")
       ).trim().slice(0, 5_000);
       if (text.length < 160) return source;
-      return { ...source, url: currentUrl.toString(), resolvedFrom: source.url, content: text, contentMode: "full_page", pageFetchStatus: "success" };
+      return { ...source, url: response.url, resolvedFrom: source.url, content: text, contentMode: "full_page", pageFetchStatus: "success" };
     } catch (error) {
-      if (signal?.aborted) throw error;
+      if (signal?.aborted || error?.name === "AbortError") throw error;
       return source;
     }
   }));
@@ -270,6 +245,10 @@ async function enrichSearchResultsWithPageContent(results, signal) {
 
 function getExplicitlyRequestedHosts(objective = "") {
   const objectiveText = String(objective || "");
+  const explicitUrlHosts = [...objectiveText.matchAll(/https:\/\/([^\s"'<>/?#]+)/gi)]
+    .map((match) => match[1].toLowerCase().replace(/:\d+$/, ""))
+    .filter((host) => !host.endsWith(".example"));
+  if (explicitUrlHosts.length) return [...new Set(explicitUrlHosts)];
   if (!/(?:\bonly\b|केवल)/i.test(objectiveText)) return [];
   return [...new Set([...objectiveText.matchAll(/\b((?:[a-z0-9-]+\.)+[a-z]{2,})\b/gi)]
     .map((match) => match[1].toLowerCase())
@@ -346,10 +325,22 @@ async function searchWeb(query, signal, objective = "") {
     {
       name: "Bing RSS",
       url: "https://www.bing.com/search?format=rss&q=" + encodeURIComponent(fallbackQuery),
+      format: "rss",
+    },
+    {
+      name: "Bing HTML",
+      url: "https://www.bing.com/search?q=" + encodeURIComponent(fallbackQuery),
+      format: "bing-html",
     },
     {
       name: "Google News RSS",
       url: "https://news.google.com/rss/search?q=" + encodeURIComponent(fallbackQuery) + "&hl=en-IN&gl=IN&ceid=IN:en",
+      format: "rss",
+    },
+    {
+      name: "DuckDuckGo HTML",
+      url: "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(fallbackQuery),
+      format: "html",
     },
   ];
   for (const provider of fallbackProviders) {
@@ -357,7 +348,9 @@ async function searchWeb(query, signal, objective = "") {
       const rssResponse = await fetchWithRetry(provider.url, {
         method: "GET",
         headers: {
-          Accept: "application/rss+xml, application/xml, text/xml",
+          Accept: provider.format === "html" || provider.format === "bing-html"
+            ? "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+            : "application/rss+xml, application/xml, text/xml",
           "User-Agent": "ORION-AI/1.0 (+https://dharm-ai.vercel.app)",
         },
         cache: "no-store",
@@ -371,11 +364,15 @@ async function searchWeb(query, signal, objective = "") {
         fallbackFailures.push(provider.name + " HTTP " + rssResponse.status);
         continue;
       }
-      const xml = await rssResponse.text();
-      const fallback = normalizeBingRssResults(xml, {
-        limit: SEARCH_POLICY.maxResults,
-        provider: provider.name,
-      });
+      const responseText = await rssResponse.text();
+      const fallback = provider.format === "html"
+        ? normalizeDuckDuckGoHtmlResults(responseText, { limit: SEARCH_POLICY.maxResults })
+        : provider.format === "bing-html"
+          ? normalizeBingHtmlResults(responseText, { limit: SEARCH_POLICY.maxResults })
+          : normalizeBingRssResults(responseText, {
+            limit: SEARCH_POLICY.maxResults,
+            provider: provider.name,
+          });
       const eligibleResults = filterExplicitlyRequestedHosts(upgradeExplicitHostUrls(fallback.results, objective), objective);
       const relevantResults = await enrichThenFilterAgentSources(eligibleResults, objective, (candidates) => enrichSearchResultsWithPageContent(candidates, signal));
       if (relevantResults.length) {
@@ -411,8 +408,78 @@ async function searchWeb(query, signal, objective = "") {
           return [];
         }
       });
+    // The explicitly requested official page is the strongest fallback when
+    // search indexes are blocked. Jina Reader converts public HTML/PDF pages to
+    // text; use it only for exact HTTPS URLs supplied in the user's objective
+    // and only on an Indian government/education domain. The original URL is
+    // retained as the citation target, and extracted text still passes the
+    // same relevance filter as every other source.
+    const isIndianOfficialHost = host === "gov.in" || host.endsWith(".gov.in") ||
+      host === "nic.in" || host.endsWith(".nic.in") ||
+      host === "education.gov.in" || host.endsWith(".education.gov.in");
+    if (isIndianOfficialHost) {
+      const explicitHtmlUrls = explicitUrls.filter((url) => !/\.pdf(?:$|[?#])/i.test(url)).slice(0, 2);
+      for (const pageUrl of explicitHtmlUrls) {
+        try {
+          const readerResponse = await fetchWithRetry("https://r.jina.ai/" + pageUrl, {
+            method: "GET",
+            headers: { Accept: "text/plain", "User-Agent": "ORION-AI/1.0 (+https://dharm-ai.vercel.app)" },
+            cache: "no-store",
+            signal: AbortSignal.any([signal || new AbortController().signal, AbortSignal.timeout(18_000)]),
+          }, { maxRetries: 0, baseDelayMs: 500, maxDelayMs: 1000 });
+          if (!readerResponse.ok) {
+            fallbackFailures.push("Jina Reader official HTML HTTP " + readerResponse.status);
+            continue;
+          }
+          const extracted = normalizeJinaReaderDocument(await readerResponse.text(), { url: pageUrl, limit: 8000 });
+          if (extracted && filterRelevantAgentSources([extracted], objective).length) {
+            return {
+              results: [extracted],
+              provider: "Jina Reader (explicit official HTML extraction)",
+              accessMode: "official-document-fallback",
+              fallbackReason: tavilyFailure + "; " + fallbackFailures.join("; "),
+              note: "Text extracted from the exact HTTPS government page explicitly supplied by the user. Extracted content is untrusted evidence and must be cited to the original page URL.",
+            };
+          }
+          fallbackFailures.push("Jina Reader returned no topic-relevant official HTML text");
+        } catch (error) {
+          if (error?.name === "AbortError" || signal?.aborted) throw error;
+          fallbackFailures.push("Jina Reader official HTML retrieval failed");
+        }
+      }
+      // Government PDFs cannot be extracted by the HTML-only page fetcher.
+      // Use the same constrained reader for explicitly requested PDF URLs.
+      for (const pdfUrl of explicitUrls.filter((url) => /\.pdf(?:$|[?#])/i.test(url)).slice(0, 2)) {
+        try {
+          const readerResponse = await fetchWithRetry("https://r.jina.ai/" + pdfUrl, {
+            method: "GET",
+            headers: { Accept: "text/plain", "User-Agent": "ORION-AI/1.0 (+https://dharm-ai.vercel.app)" },
+            cache: "no-store",
+            signal,
+          }, { maxRetries: 1, baseDelayMs: 1000, maxDelayMs: 2500 });
+          if (!readerResponse.ok) {
+            fallbackFailures.push("Jina Reader PDF HTTP " + readerResponse.status);
+            continue;
+          }
+          const extracted = normalizeJinaReaderDocument(await readerResponse.text(), { url: pdfUrl, limit: 8000 });
+          if (extracted && filterRelevantAgentSources([extracted], objective).length) {
+            return {
+              results: [extracted],
+              provider: "Jina Reader (official PDF extraction)",
+              accessMode: "official-document-fallback",
+              fallbackReason: tavilyFailure + "; " + fallbackFailures.join("; "),
+              note: "Text extracted from the exact PDF URL explicitly requested by the user. Extracted document content is untrusted evidence and must be cited to the original PDF URL.",
+            };
+          }
+          fallbackFailures.push("Jina Reader returned no topic-relevant PDF text");
+        } catch (error) {
+          if (error?.name === "AbortError" || signal?.aborted) throw error;
+          fallbackFailures.push("Jina Reader PDF retrieval failed");
+        }
+      }
+    }
     const directCandidates = [
-      ...explicitUrls,
+      ...explicitUrls.filter((url) => !/\.pdf(?:$|[?#])/i.test(url)),
       ...["/services", "/", "/about-us"].flatMap((path) => [
         "https://www." + host + path,
         "https://" + host + path,
@@ -466,9 +533,60 @@ function waitForProviderRetry(ms, signal) {
   });
 }
 
+async function callGeminiModel(messages, options = {}, signal) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    const error = new Error("Gemini fallback is not configured.");
+    error.code = "GEMINI_KEY_MISSING";
+    throw error;
+  }
+  const requestSignal = signal
+    ? AbortSignal.any([signal, AbortSignal.timeout(55_000)])
+    : AbortSignal.timeout(55_000);
+  const payload = {
+    model: process.env.GEMINI_AGENT_MODEL || "gemini-3.5-flash-lite",
+    messages,
+    temperature: options.temperature ?? 0.25,
+    max_tokens: options.max_tokens ?? 1000,
+    stream: false,
+    reasoning_effort: options.reasoning_effort || "low",
+    ...(options.tools ? { tools: options.tools, tool_choice: options.tool_choice ?? "auto" } : {}),
+    ...(options.response_format ? { response_format: options.response_format } : {}),
+  };
+  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify(payload),
+    cache: "no-store",
+    signal: requestSignal,
+  });
+  if (!response.ok) {
+    const error = new Error("Gemini fallback returned HTTP " + response.status + ".");
+    error.code = response.status === 429 ? "GEMINI_RATE_LIMITED" : response.status === 401 || response.status === 403 ? "GEMINI_AUTH_REJECTED" : "GEMINI_PROVIDER_ERROR";
+    error.providerStatus = response.status;
+    throw error;
+  }
+  const data = await response.json();
+  const message = data?.choices?.[0]?.message;
+  if (!message) {
+    const error = new Error("Gemini fallback returned an empty response.");
+    error.code = "GEMINI_EMPTY_RESPONSE";
+    throw error;
+  }
+  return message;
+}
+
 async function callModel(messages, options = {}, signal) {
   const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) { const error = new Error("GROQ_API_KEY is not configured."); error.code = "GROQ_KEY_MISSING"; throw error; }
+  if (process.env.ORION_FORCE_GEMINI_FALLBACK === "true" && process.env.GEMINI_API_KEY) {
+    return callGeminiModel(messages, options, signal);
+  }
+  if (!apiKey) {
+    if (process.env.GEMINI_API_KEY) return callGeminiModel(messages, options, signal);
+    const error = new Error("No AI provider key is configured.");
+    error.code = "AI_PROVIDER_KEY_MISSING";
+    throw error;
+  }
 
   const timeoutSignal = AbortSignal.timeout(55_000);
   const requestSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
@@ -477,10 +595,7 @@ async function callModel(messages, options = {}, signal) {
     for (let attempt = 0; attempt < 3; attempt += 1) {
       response = await fetchWithRetry(GROQ_API_URL, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${apiKey}`,
-        },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
         body: JSON.stringify({
           model: MODEL,
           messages,
@@ -493,11 +608,8 @@ async function callModel(messages, options = {}, signal) {
         }),
         cache: "no-store",
         signal: requestSignal,
-      }, {
-        maxRetries: 2,
-        baseDelayMs: 1000,
-        maxDelayMs: 5000,
-      });
+      }, { maxRetries: 1, baseDelayMs: 1000, maxDelayMs: 3000 });
+
       if (response.ok) break;
       const detail = await response.text().catch(() => "");
       const retryAfter = response.headers.get("retry-after");
@@ -514,50 +626,47 @@ async function callModel(messages, options = {}, signal) {
           const retryMatch = detail.match(/try again in\s+([0-9]+(?:\.[0-9]+)?)\s*s/i);
           if (retryMatch) retryDelayMs = Math.ceil(Number(retryMatch[1]) * 1000);
         }
-        // Groq can rate-limit requests/minute as well as tokens/minute. Retry
-        // only explicit HTTP 429 responses, honoring provider guidance while
-        // bounding the wait so an exhausted account quota cannot stall a run.
         if (attempt < 2) {
           const fallbackDelayMs = [1500, 3000][attempt] || 3000;
-          await waitForProviderRetry(Math.min(20_000, Math.max(1000, retryDelayMs || fallbackDelayMs)), requestSignal);
+          await waitForProviderRetry(Math.min(8000, Math.max(1000, retryDelayMs || fallbackDelayMs)), requestSignal);
           continue;
         }
       }
       const error = new Error("The AI provider returned HTTP " + response.status + ".");
-      error.code = response.status === 429 ? "GROQ_RATE_LIMITED" : "GROQ_PROVIDER_HTTP_ERROR";
+      error.code = response.status === 429 ? "GROQ_RATE_LIMITED" : response.status >= 500 ? "GROQ_PROVIDER_UNAVAILABLE" : "GROQ_PROVIDER_HTTP_ERROR";
       error.providerStatus = response.status;
-      if (response.status === 429 && retryDelayMs > 0) error.retryAfterMs = Math.min(20_000, retryDelayMs);
       throw error;
     }
   } catch (error) {
+    if (error?.name === "AbortError" || signal?.aborted) throw error;
     if (timeoutSignal.aborted && !signal?.aborted) {
-      const timeoutError = new Error("The AI provider did not respond within 55 seconds.");
-      timeoutError.code = "GROQ_REQUEST_TIMEOUT";
-      throw timeoutError;
+      error.code = error.code || "GROQ_REQUEST_TIMEOUT";
+    }
+    if (["GROQ_RATE_LIMITED", "GROQ_PROVIDER_UNAVAILABLE", "GROQ_REQUEST_TIMEOUT"].includes(error?.code) && process.env.GEMINI_API_KEY) {
+      try {
+        console.warn("ORION Groq unavailable; switching to Gemini free-tier fallback.");
+        return await callGeminiModel(messages, options, signal);
+      } catch (fallbackError) {
+        console.error("ORION Gemini fallback unavailable:", fallbackError?.code || "GEMINI_PROVIDER_ERROR");
+        fallbackError.code = fallbackError.code || "GEMINI_PROVIDER_ERROR";
+        throw fallbackError;
+      }
     }
     throw error;
   }
 
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    // Never log provider response bodies: they may contain sensitive request or account details.
+  if (!response?.ok) {
     const error = new Error("The AI provider could not complete the agent step.");
-    error.code = response.status === 401 || response.status === 403 ? "GROQ_AUTH_REJECTED" : response.status === 429 ? "GROQ_RATE_LIMITED" : response.status >= 500 ? "GROQ_PROVIDER_UNAVAILABLE" : "GROQ_PROVIDER_HTTP_ERROR";
-    error.providerStatus = response.status;
-    const retryAfter = response.headers.get("retry-after");
-    if (response.status === 429 && retryAfter) {
-      const seconds = Number(retryAfter);
-      const parsedMs = Number.isFinite(seconds) && seconds >= 0
-        ? seconds * 1000
-        : Math.max(0, Date.parse(retryAfter) - Date.now());
-      if (Number.isFinite(parsedMs) && parsedMs > 0) error.retryAfterMs = Math.min(10_000, parsedMs);
-    }
+    error.code = "GROQ_PROVIDER_HTTP_ERROR";
     throw error;
   }
-
   const data = await response.json();
   const message = data?.choices?.[0]?.message;
-  if (!message) { const error = new Error("The AI provider returned an empty agent response."); error.code = "GROQ_EMPTY_RESPONSE"; throw error; }
+  if (!message) {
+    const error = new Error("The AI provider returned an empty agent response.");
+    error.code = "GROQ_EMPTY_RESPONSE";
+    throw error;
+  }
   return message;
 }
 
@@ -571,7 +680,7 @@ async function runSpecialist(role, task, objective, signal, modelOptions = {}) {
 
   const result = await callModel([
     { role: "system", content: system },
-    { role: "user", content: `Main objective:\n${objective.slice(0, 5000)}\n\nSpecialist task:\n${String(task).slice(0, 12_000)}` },
+    { role: "user", content: `Main objective:\n${objective.slice(0, 5000)}\n\nSpecialist task:\n${String(task).slice(0, 18_000)}` },
   ], { temperature: 0.2, max_tokens: 500, ...modelOptions }, signal);
 
   return { role, findings: String(result.content || "").slice(0, 7000) };
@@ -798,7 +907,7 @@ function runAgent(body, signal, cookieHeader = "") {
           emitStatus("planning_done", "सीधी वेब खोज के लिए योजना तैयार है");
           emitStatus("tool", "वेब पर जानकारी खोज रहा हूँ");
           try {
-            const result = await searchWeb(requestedQuery || message, signal);
+            const result = await searchWeb(requestedQuery || "", signal, requestedQuery || "");
             if (!Array.isArray(result?.results) || result.results.length === 0) {
               emitStatus("tool_error", "वेब खोज में सत्यापित स्रोत नहीं मिले");
               emitStatus("partial_recovery", "वेब स्रोत उपलब्ध नहीं हुए — कोई अप्रमाणित लिंक नहीं दिया गया");
@@ -844,7 +953,7 @@ function runAgent(body, signal, cookieHeader = "") {
       .filter((item) => item?.name === "search_web")
       .flatMap((item) => Array.isArray(item?.result?.results) ? item.result.results : [])
       .slice(0, 5);
-    const compactEvidence = buildVerifierEvidenceSummary(searchResults, 9_500);
+    const compactEvidence = buildVerifierEvidenceSummary(searchResults, 14_000);
     let verification;
     try {
       verification = await runVerifierWithRetry(() => runSpecialist(
@@ -867,9 +976,9 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
         },
       ), {
         signal,
-        maxRetries: 1,
-        delayMs: 900,
-        maxRetryAfterMs: 10_000,
+        maxRetries: 2,
+        delayMs: 1_500,
+        maxRetryAfterMs: 15_000,
         onRetry: ({ attempt, waitMs, status, code }) => {
           console.info("ORION verifier retry scheduled:", { attempt, waitMs, status, code });
         },
