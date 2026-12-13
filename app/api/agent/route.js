@@ -519,6 +519,9 @@ async function callGeminiModel(messages, options = {}, signal) {
 
 async function callModel(messages, options = {}, signal) {
   const apiKey = process.env.GROQ_API_KEY;
+  if (process.env.ORION_FORCE_GEMINI_FALLBACK === "true" && process.env.GEMINI_API_KEY) {
+    return callGeminiModel(messages, options, signal);
+  }
   if (!apiKey) {
     if (process.env.GEMINI_API_KEY) return callGeminiModel(messages, options, signal);
     const error = new Error("No AI provider key is configured.");
