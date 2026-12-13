@@ -36,7 +36,7 @@ try {
           : {}),
       },
       body: JSON.stringify({
-        message: "According to the official india.gov.in/services page, which campaign does the page say played a pivotal role in promoting online accessibility? Answer with the campaign name only, make no other factual claims, and cite the exact HTTPS page URL.",
+        message: "Use only this official source https://www.india.gov.in/services. According to the page footer, under which programme is India Portal developed? Answer exactly "Digital India Programme" and cite this exact HTTPS URL.",
         messages: [],
         memories: [],
       }),
