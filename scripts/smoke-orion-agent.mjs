@@ -36,7 +36,7 @@ try {
           : {}),
       },
       body: JSON.stringify({
-        message: "Use only this official Ministry of Education, Government of India source https://www.education.gov.in/sites/upload_files/mhrd/files/upload_document/CPIOs.pdf#page=2. According to the Ministry's Brief on SSA-RTE, what is Sarva Shiksha Abhiyan's role in implementing the RTE Act, 2009? Answer with the official role and cite this exact HTTPS URL.",
+        message: "Use only this official Department of School Education & Literacy, Ministry of Education, Government of India source https://www.dsel-education.gov.in/static/uploads/2026/09/92a0b0bf1aa5d74f96fa6f1199050193.pdf#page=12. According to the Annual Report 2017-18, what does the centrally sponsored Sarva Shiksha Abhiyan scheme support States and UTs in doing? State its role in implementing the RTE Act and cite this exact HTTPS URL.",
         messages: [],
         memories: [],
       }),
@@ -105,7 +105,7 @@ try {
       toolFailed,
       searchSucceeded,
       answer,
-      expectedHost: "www.education.gov.in",
+      expectedHost: "www.dsel-education.gov.in",
     });
   } catch (error) {
     throw new Error(
