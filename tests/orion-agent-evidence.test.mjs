@@ -254,3 +254,29 @@ test("rejects YouTube, Facebook and generic homepages from broad India news resu
     Date.now = originalNow;
   }
 });
+
+
+test("rejects unrelated medical and IMDb profiles from broad India news searches", () => {
+  const now = Date.parse("2026-12-14T02:00:00Z");
+  const originalNow = Date.now;
+  Date.now = () => now;
+  try {
+    const objective = "Aaj ki India ki latest news sources ke saath batao";
+    const provider = "Google News RSS";
+    const publishedAt = "2026-12-14T01:40:00Z";
+    const unrelated = [
+      { title: "Michael Bradford, MD | Hip & Knee Specialist in Henderson", content: "Orthopedic surgeon specializing in hip and knee care, appointments and patient services in Henderson Nevada.", url: "https://www.nevadaorthopedic.com/provider/michael-s-bradford-md", provider, publishedAt },
+      { title: "Michael Bradford - IMDb", content: "Michael Bradford biography, filmography and actor credits.", url: "https://www.imdb.com/name/nm15599710/", provider, publishedAt },
+    ];
+    const relevant = {
+      title: "India government approves new infrastructure policy",
+      content: "The Indian government announced the policy for national infrastructure projects and state transport development.",
+      url: "https://news.example.in/india/government-approves-infrastructure-policy",
+      provider,
+      publishedAt,
+    };
+    assert.deepEqual(filterRelevantAgentSources([...unrelated, relevant], objective), [relevant]);
+  } finally {
+    Date.now = originalNow;
+  }
+});
