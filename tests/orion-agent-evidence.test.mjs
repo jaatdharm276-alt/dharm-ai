@@ -204,3 +204,26 @@ test("matches broad India news requests written in Hinglish without weakening fr
     Date.now = originalNow;
   }
 });
+
+
+test("accepts fresh headlines returned by an India-scoped news index even when headline omits India", () => {
+  const now = Date.parse("2026-12-14T02:00:00Z");
+  const originalNow = Date.now;
+  Date.now = () => now;
+  try {
+    const objective = "India latest news today";
+    const indexedHeadline = {
+      title: "Cabinet approves new infrastructure programme",
+      content: "The Union Cabinet approved a new programme.",
+      url: "https://news.example.org/india-cabinet-update",
+      provider: "Google News RSS",
+      publishedAt: "2026-12-14T01:40:00Z",
+    };
+    const staleHeadline = { ...indexedHeadline, publishedAt: "2026-12-01T01:40:00Z" };
+    const unknownProvider = { ...indexedHeadline, provider: "Untrusted mirror" };
+    assert.equal(isRelevantAgentSource(indexedHeadline, objective), true);
+    assert.deepEqual(filterRelevantAgentSources([indexedHeadline, staleHeadline, unknownProvider], objective), [indexedHeadline]);
+  } finally {
+    Date.now = originalNow;
+  }
+});
