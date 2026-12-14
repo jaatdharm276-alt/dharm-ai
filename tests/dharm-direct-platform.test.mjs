@@ -161,3 +161,14 @@ test("DHARM broad live-news requests are scoped to current India news", async ()
   assert.match(agent, /broadIndiaNewsRequest/);
   assert.match(agent, /searchObjective/);
 });
+
+test("DHARM has a dedicated private cloud workspace and direct navigation", async () => {
+  const page = await readFile(new URL("../app/dharm/workspace/page.jsx", import.meta.url), "utf8");
+  const chat = await readFile(new URL("../app/dharm/dharm-chat.jsx", import.meta.url), "utf8");
+  assert.match(page, /DHARM AI Workspace/);
+  assert.match(page, /\/api\/workspace\/files/);
+  assert.match(page, /session-isolated storage/);
+  assert.match(page, /Back to DHARM AI/);
+  assert.match(chat, /window\.location\.href = "\/dharm\/workspace"/);
+  assert.doesNotMatch(page, /ORION AI/);
+});
