@@ -8,6 +8,7 @@ const results = [];
 try {
   for (const viewport of [{ width: 360, height: 800 }, { width: 390, height: 844 }, { width: 768, height: 1024 }]) {
     const page = await browser.newPage({ viewport });
+    await page.route("**/api/workspace/files", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ files: [], quota: { maxFiles: 100, maxTotalBytes: 52428800, maxFileBytes: 10485760 } }) }));
     await page.goto(base + "/dharm/", { waitUntil: "networkidle" });
     await page.getByRole("heading", { name: "What can I help you with?" }).waitFor();
     const chatMetrics = await page.evaluate(() => ({
