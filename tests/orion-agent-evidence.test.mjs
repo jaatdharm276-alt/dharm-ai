@@ -227,3 +227,30 @@ test("accepts fresh headlines returned by an India-scoped news index even when h
     Date.now = originalNow;
   }
 });
+
+
+test("rejects YouTube, Facebook and generic homepages from broad India news results", () => {
+  const now = Date.parse("2026-12-14T02:00:00Z");
+  const originalNow = Date.now;
+  Date.now = () => now;
+  try {
+    const objective = "India latest news today";
+    const provider = "Google News RSS";
+    const dated = "2026-12-14T01:40:00Z";
+    const bad = [
+      { title: "YouTube", content: "Watch and share videos on YouTube with friends and the world.", url: "https://www.youtube.com/", provider, publishedAt: dated },
+      { title: "YouTube - Facebook", content: "Connect with friends and the world around you.", url: "https://www.facebook.com/youtube/", provider, publishedAt: dated },
+      { title: "About YouTube - YouTube", content: "Learn about YouTube and its mission to give everyone a voice.", url: "https://about.youtube.com/", provider, publishedAt: dated },
+    ];
+    const good = {
+      title: "Cabinet approves major infrastructure programme for Indian states",
+      content: "The Union Cabinet approved a new infrastructure programme on Monday. The programme will support state transport and logistics projects across India.",
+      url: "https://www.example-news.in/india/cabinet-infrastructure-programme",
+      provider,
+      publishedAt: dated,
+    };
+    assert.deepEqual(filterRelevantAgentSources([...bad, good], objective), [good]);
+  } finally {
+    Date.now = originalNow;
+  }
+});
