@@ -82,7 +82,7 @@ test("DHARM recovery uses DHARM branding and filters unrelated web results", () 
       name: "search_web",
       result: { results: [
         { title: "BTAO no terminal policy downtown Bacolod", url: "https://example.org/bacolod", content: "local transport policy" },
-        { title: "India latest news today: national update", url: "https://example.org/india-news", content: "India news national update today" },
+        { title: "India latest news today: national update", url: "https://example.org/india-news", content: "India news national update today", publishedAt: "2026-12-12T08:00:00Z" },
       ] },
     }],
   });
