@@ -41,7 +41,7 @@ try {
     });
     if (!response.ok) {
       const detail = (await response.text()).slice(0, 800);
-      throw new Error("ORION Agent API returned HTTP " + response.status + ": " + detail);
+      throw new Error("DHARM Agent API returned HTTP " + response.status + ": " + detail);
     }
     if (!response.body) throw new Error("ORION Agent API did not return a response stream.");
     deploymentSha = response.headers.get("x-orion-deployment-sha") || "";
@@ -91,7 +91,7 @@ try {
     }
   }
 
-  if (!/Samagra Shiksha/i.test(answer)) {
+  if (!/Samagra\s+Shiksha/i.test(answer)) {
     throw new Error(
       "Official DSEL page answer did not identify Samagra Shiksha. " +
       "Observed stages: " + [...new Set(stages)].join(" | ") +
@@ -118,7 +118,7 @@ try {
     );
   }
 
-  const chatEndpoint = endpoint.replace(/\/api\/agent$/, "/api/chat");
+  const chatEndpoint = endpoint.replace(/\/api\/dharm\/agent$/, "/api/dharm/chat");
   const chatResponse = await fetch(chatEndpoint, {
     method: "POST",
     headers: {
@@ -128,15 +128,15 @@ try {
         : {}),
     },
     body: JSON.stringify({
-      message: "Reply with exactly these words: ORION CHAT BACKUP OK",
-      history: [],
-      memories: [],
+      message: "Reply with exactly these words: DHARM CHAT BACKUP OK",
+      messages: [],
+      taskMode: "chat",
     }),
     signal: controller.signal,
   });
   if (!chatResponse.ok) {
     const detail = (await chatResponse.text()).slice(0, 800);
-    throw new Error("ORION Chat fallback returned HTTP " + chatResponse.status + ": " + detail);
+    throw new Error("DHARM Chat fallback returned HTTP " + chatResponse.status + ": " + detail);
   }
   const chatRaw = await chatResponse.text();
   const chatAnswer = chatRaw.split("\n").flatMap((line) => {
@@ -150,8 +150,8 @@ try {
       return [];
     }
   }).join("");
-  if (!/ORION CHAT BACKUP OK/i.test(chatAnswer)) {
-    throw new Error("ORION Chat did not complete through the forced Gemini Preview provider. Observed answer: " + chatAnswer.slice(0, 800));
+  if (!/DHARM CHAT BACKUP OK/i.test(chatAnswer)) {
+    throw new Error("DHARM Chat did not complete through the configured Groq provider. Observed answer: " + chatAnswer.slice(0, 800));
   }
 
   console.log(JSON.stringify({

@@ -1,0 +1,91 @@
+name: DHARM Workspace and Mobile UI E2E
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/dharm/**"
+      - "app/api/workspace/**"
+      - "lib/orion-workspace-*.mjs"
+      - "scripts/smoke-orion-workspace.mjs"
+      - "scripts/smoke-dharm-mobile-ui.mjs"
+      - ".github/workflows/dharm-preview-workspace-e2e.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dharm-workspace-mobile-e2e-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  production-build-workspace-mobile-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact PR revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install application dependencies
+        run: npm ci
+
+      - name: Install browser test runner
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+
+      - name: Build exact PR revision
+        env:
+          VERCEL_GIT_COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
+        run: npm run build
+
+      - name: Start local production server with isolated test credentials
+        env:
+          UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
+          UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
+          VERCEL_GIT_COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
+          PORT: "3000"
+        run: |
+          npm run start -- --hostname 127.0.0.1 > /tmp/dharm-next-start.log 2>&1 &
+          echo $! > /tmp/dharm-next.pid
+          ready=false
+          for attempt in $(seq 1 60); do
+            if curl --silent --fail http://127.0.0.1:3000/api/health > /tmp/dharm-health.json; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" != "true" ]; then
+            cat /tmp/dharm-next-start.log
+            echo "::error::Local production server did not become healthy."
+            exit 1
+          fi
+          cat /tmp/dharm-health.json
+
+      - name: Verify DHARM chat and workspace at phone and tablet widths
+        env:
+          DHARM_UI_URL: http://127.0.0.1:3000
+        run: node scripts/smoke-dharm-mobile-ui.mjs
+
+      - name: Show server logs on failure
+        if: failure()
+        run: |
+          if [ -f /tmp/dharm-next-start.log ]; then
+            tail -n 200 /tmp/dharm-next-start.log
+          fi
+
+      - name: Stop local server
+        if: always()
+        run: |
+          if [ -f /tmp/dharm-next.pid ]; then
+            kill "$(cat /tmp/dharm-next.pid)" 2>/dev/null || true
+          fi

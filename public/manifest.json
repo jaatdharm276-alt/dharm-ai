@@ -1,9 +1,9 @@
 {
-  "id": "/",
-  "name": "ORION AI",
-  "short_name": "ORION",
-  "description": "Your Intelligent Companion, Powered by Dharm AI",
-  "start_url": "/",
+  "id": "/dharm/",
+  "name": "DHARM AI",
+  "short_name": "DHARM",
+  "description": "Independent AI platform by Dharmraj Jat.",
+  "start_url": "/dharm/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
@@ -12,7 +12,7 @@
   "categories": ["productivity", "education"],
   "icons": [
     {
-      "src": "/orion-icon.svg",
+      "src": "/dharm-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"

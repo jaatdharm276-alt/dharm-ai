@@ -51,7 +51,10 @@ test("DHARM UI is independent and uses dedicated API endpoints", async () => {
 test("DHARM chat prompt does not inherit ORION branding or claim browsing", async () => {
   const chat = await readFile(new URL("../app/api/chat/route.js", import.meta.url), "utf8");
   assert.match(chat, /function buildDharmSystemPrompt/);
-  assert.match(chat, /This Chat endpoint provides text conversation only/);
+  assert.match(chat, /distinguish the current Chat mode from the complete DHARM AI platform/);
+  assert.match(chat, /Agent mode can perform read-only public web research through search_web/);
+  assert.match(chat, /Do not say the entire platform cannot browse or use APIs/);
+  assert.match(chat, /do not conflate unrelated products such as OpenAI Project Orion and Meta Orion smart glasses/);
   assert.match(chat, /brand === "DHARM AI"\s*\? buildDharmSystemPrompt/);
 });
 
@@ -135,4 +138,55 @@ test("DHARM chat history is bounded and stored locally without blocking the UI",
   assert.match(page, /MAX_STORED_MESSAGES = 60/);
   assert.match(page, /History saved on this device/);
   assert.match(page, /Local history is best-effort/);
+});
+
+
+test("DHARM chat layout constrains wide content and scrolls tables inside the viewport", async () => {
+  const page = await readFile(new URL("../app/dharm/dharm-chat.jsx", import.meta.url), "utf8");
+  assert.match(page, /\.dharm-shell \{ width:100%; max-width:100vw; overflow-x:hidden; \}/);
+  assert.match(page, /\.dharm-table-wrap \{[^}]*max-width:100%;[^}]*overflow-x:auto/s);
+  assert.match(page, /\.dharm-content,\.dharm-thread,\.dharm-message,\.dharm-message-body \{ min-width:0; max-width:100%; \}/);
+});
+
+
+test("DHARM Agent requires the provider it actually calls (Groq)", async () => {
+  const agent = await readFile(new URL("../app/api/agent/route.js", import.meta.url), "utf8");
+  assert.match(agent, /if\s*\(!process\.env\.GROQ_API_KEY\)/);
+  assert.doesNotMatch(agent, /!process\.env\.GROQ_API_KEY\s*&&\s*!process\.env\.GEMINI_API_KEY/);
+});
+
+test("DHARM broad live-news requests are scoped to current India news", async () => {
+  const agent = await readFile(new URL("../app/api/agent/route.js", import.meta.url), "utf8");
+  assert.match(agent, /India latest news today/);
+  assert.match(agent, /broadIndiaNewsRequest/);
+  assert.match(agent, /searchObjective/);
+});
+
+test("DHARM has a dedicated private cloud workspace and direct navigation", async () => {
+  const page = await readFile(new URL("../app/dharm/workspace/page.jsx", import.meta.url), "utf8");
+  const chat = await readFile(new URL("../app/dharm/dharm-chat.jsx", import.meta.url), "utf8");
+  assert.match(page, /DHARM AI Workspace/);
+  assert.match(page, /\/api\/workspace\/files/);
+  assert.match(page, /session-isolated storage/);
+  assert.match(page, /Back to DHARM AI/);
+  assert.match(chat, /window\.location\.href = "\/dharm\/workspace"/);
+  assert.doesNotMatch(page, /ORION AI/);
+});
+
+test("DHARM chat exposes real voice input and preserves manual scroll intent", async () => {
+  const chat = await readFile(new URL("../app/dharm/dharm-chat.jsx", import.meta.url), "utf8");
+  assert.match(chat, /SpeechRecognition \|\| window\.webkitSpeechRecognition/);
+  assert.match(chat, /recognition\.start\(\)/);
+  assert.match(chat, /recognition\.stop\(\)/);
+  assert.match(chat, /result\.isFinal/);
+  assert.match(chat, /shouldAutoScrollRef\.current/);
+  assert.match(chat, /aria-label=\{voiceListening \? "Stop voice input" : "Start voice input"\}/);
+});
+
+test("DHARM Agent progress SSE events are rendered as accessible status", async () => {
+  const chat = await readFile(new URL("../app/dharm/dharm-chat.jsx", import.meta.url), "utf8");
+  assert.match(chat, /parsed\?\.orion_status/);
+  assert.match(chat, /onStatus\(parsed\.orion_status\)/);
+  assert.match(chat, /className="dharm-agent-status"/);
+  assert.match(chat, /aria-live="polite">✦ \{agentStatus\}/);
 });
