@@ -149,9 +149,10 @@ test("DHARM chat layout constrains wide content and scrolls tables inside the vi
 });
 
 
-test("DHARM Agent accepts Gemini-only provider configuration", async () => {
+test("DHARM Agent requires the provider it actually calls (Groq)", async () => {
   const agent = await readFile(new URL("../app/api/agent/route.js", import.meta.url), "utf8");
-  assert.match(agent, /if \(!process\.env\.GROQ_API_KEY && !process\.env\.GEMINI_API_KEY\)/);
+  assert.match(agent, /if \\(!process\\.env\\.GROQ_API_KEY\\)/);
+  assert.doesNotMatch(agent, /!process\\.env\\.GROQ_API_KEY && !process\\.env\\.GEMINI_API_KEY/);
 });
 
 test("DHARM broad live-news requests are scoped to current India news", async () => {
