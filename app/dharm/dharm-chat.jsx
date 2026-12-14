@@ -212,7 +212,7 @@ export default function DharmChat() {
     recognition.interimResults = true;
     recognition.onresult = (event) => {
       const transcript = Array.from(event.results || [])
-        .slice(event.resultIndex || 0)
+        .filter((result) => result.isFinal)
         .map((result) => result[0]?.transcript || "")
         .join("");
       if (transcript) setInput((current) => {
