@@ -1,12 +1,11 @@
-import DharmChat from "./dharm-chat";
+import DharmExperience from "./experience/experience";
 
 export const metadata = {
-  title: "DHARM AI — Independent AI Platform",
-  description: "Chat directly with DHARM AI, an independent AI platform.",
+  title: "DHARM AI — Holographic Intelligence Interface",
+  description: "DHARM AI and ORION AI holographic intelligence workspace.",
   applicationName: "DHARM AI",
-  robots: { index: true, follow: true },
 };
 
 export default function DharmDirectPage() {
-  return <DharmChat />;
+  return <DharmExperience />;
 }
