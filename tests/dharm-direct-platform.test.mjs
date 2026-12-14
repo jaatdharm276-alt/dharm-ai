@@ -172,3 +172,13 @@ test("DHARM has a dedicated private cloud workspace and direct navigation", asyn
   assert.match(chat, /window\.location\.href = "\/dharm\/workspace"/);
   assert.doesNotMatch(page, /ORION AI/);
 });
+
+test("DHARM chat exposes real voice input and preserves manual scroll intent", async () => {
+  const chat = await readFile(new URL("../app/dharm/dharm-chat.jsx", import.meta.url), "utf8");
+  assert.match(chat, /SpeechRecognition \|\| window\.webkitSpeechRecognition/);
+  assert.match(chat, /recognition\.start\(\)/);
+  assert.match(chat, /recognition\.stop\(\)/);
+  assert.match(chat, /result\.isFinal/);
+  assert.match(chat, /shouldAutoScrollRef\.current/);
+  assert.match(chat, /aria-label=\{voiceListening \? "Stop voice input" : "Start voice input"\}/);
+});
