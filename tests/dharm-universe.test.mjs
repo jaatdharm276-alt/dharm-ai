@@ -14,6 +14,9 @@ test("DHARM experience exposes an interactive WebGL universe, not only CSS anima
   assert.match(world, /pointermove/);
   assert.match(world, /wheel/);
   assert.match(world, /WORLDS/);
+  assert.match(world, /function brainGeometry\(\)/);
+  assert.match(world, /brainMesh=createMesh\(brainGeometry\(\)/);
+  assert.match(world, /drawMesh\(brainMesh/);
   assert.match(world, /AGENT/);
   assert.match(world, /RESEARCH/);
   assert.match(world, /WORKSPACE/);
