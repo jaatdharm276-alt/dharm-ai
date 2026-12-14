@@ -55,8 +55,8 @@ test("explains a failed web search instead of returning an empty recovery messag
     failureStage: "tool",
   });
   assert.ok(answer.trim().length > 0);
-  assert.match(answer, /वेब खोज पूरी नहीं हो सकी/);
-  assert.match(answer, /Tavily HTTP 429/);
+  assert.match(answer, /लाइव वेब खोज अभी पूरी नहीं हो सकी/);
+  assert.doesNotMatch(answer, /Tavily HTTP 429/);
   assert.doesNotMatch(answer, /₹100 crore/);
 });
 
