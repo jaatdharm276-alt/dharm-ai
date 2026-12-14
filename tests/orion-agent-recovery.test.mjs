@@ -82,7 +82,7 @@ test("DHARM recovery uses DHARM branding and filters unrelated web results", () 
       name: "search_web",
       result: { results: [
         { title: "BTAO no terminal policy downtown Bacolod", url: "https://example.org/bacolod", content: "local transport policy" },
-        { title: "India latest news today: national update", url: "https://example.org/india-news", content: "India news national update today", publishedAt: "2026-12-12T08:00:00Z" },
+        { title: "India latest news today: national government update", url: "https://example.org/india-news", provider: "Google News RSS", content: "India news national government update: officials announced a major new policy for public infrastructure and transport across several states.", publishedAt: "2026-12-12T08:00:00Z" },
       ] },
     }],
   });
