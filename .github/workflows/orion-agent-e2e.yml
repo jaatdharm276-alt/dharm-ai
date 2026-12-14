@@ -50,6 +50,8 @@ jobs:
             branch_slug="${GITHUB_HEAD_REF//\//-}"
             if [[ "$GITHUB_HEAD_REF" == "feat/orion-browser-file-workspace-guardrails" ]]; then
               deployment_base="https://dharm-ai-git-feat-orion-browser-file-workspace-894bc1-dharm-ai.vercel.app"
+            elif [[ "$GITHUB_HEAD_REF" == "fix/dharm-mobile-layout-and-capability-answers" ]]; then
+              deployment_base="https://dharm-ai-git-fix-dharm-mobile-layout-and-capabi-010434-dharm-ai.vercel.app"
             else
               deployment_base="https://dharm-ai-git-${branch_slug}-dharm-ai.vercel.app"
             fi
