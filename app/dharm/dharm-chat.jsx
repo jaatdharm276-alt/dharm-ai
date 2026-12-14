@@ -138,7 +138,7 @@ const STARTER_PROMPTS = [
   "Research a topic and separate facts from assumptions",
 ];
 
-function readSseData(buffer, onText) {
+function readSseData(buffer, onText, onStatus = () => {}) {
   const frames = buffer.split("\n\n");
   const remainder = frames.pop() || "";
   for (const frame of frames) {
@@ -150,6 +150,7 @@ function readSseData(buffer, onText) {
       const parsed = JSON.parse(data);
       const delta = parsed?.choices?.[0]?.delta?.content;
       if (typeof delta === "string" && delta) onText(delta);
+      if (parsed?.orion_status && typeof parsed.orion_status.detail === "string") onStatus(parsed.orion_status);
     } catch {
       // Ignore malformed provider frames; the stream remains open.
     }
@@ -167,6 +168,7 @@ export default function DharmChat() {
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [voiceListening, setVoiceListening] = useState(false);
   const [voiceSupported, setVoiceSupported] = useState(false);
+  const [agentStatus, setAgentStatus] = useState("");
   const abortRef = useRef(null);
   const bottomRef = useRef(null);
   const recognitionRef = useRef(null);
@@ -262,6 +264,7 @@ export default function DharmChat() {
     setMessages((current) => [...current, { role: "user", content: message }, { role: "assistant", content: "" }]);
     setInput("");
     setError("");
+    setAgentStatus(agentMode ? "Agent शुरू हो रहा है…" : "");
     setBusy(true);
     const controller = new AbortController();
     abortRef.current = controller;
@@ -282,28 +285,23 @@ export default function DharmChat() {
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        buffer = readSseData(buffer, (delta) => {
-          setMessages((current) => {
-            const next = [...current];
-            const last = next[next.length - 1];
-            if (last?.role === "assistant") next[next.length - 1] = { ...last, content: last.content + delta };
-            return next;
-          });
-        });
-      }
-      buffer += decoder.decode();
-      readSseData(buffer + "\n\n", (delta) => {
+      const appendDelta = (delta) => {
         setMessages((current) => {
           const next = [...current];
           const last = next[next.length - 1];
           if (last?.role === "assistant") next[next.length - 1] = { ...last, content: last.content + delta };
           return next;
         });
-      });
+      };
+      const updateStatus = (status) => setAgentStatus(status.detail);
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        buffer = readSseData(buffer, appendDelta, updateStatus);
+      }
+      buffer += decoder.decode();
+      readSseData(buffer + "\n\n", appendDelta, updateStatus);
     } catch (cause) {
       if (cause?.name !== "AbortError") {
         setError(cause?.message || "Something went wrong. Please try again.");
@@ -315,6 +313,7 @@ export default function DharmChat() {
       }
     } finally {
       setBusy(false);
+      setAgentStatus("");
       abortRef.current = null;
       if (shouldAutoScrollRef.current) bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
     }
@@ -385,7 +384,7 @@ export default function DharmChat() {
                 <div className="dharm-avatar">{item.role === "user" ? "You" : "D"}</div>
                 <div className="dharm-message-body">
                   <strong>{item.role === "user" ? "You" : "DHARM AI"}</strong>
-                  <div className="dharm-markdown">{item.content ? renderMarkdown(item.content) : (busy ? <p>Thinking…</p> : null)}</div>
+                  <div className="dharm-markdown">{item.content ? renderMarkdown(item.content) : (busy ? <p>Thinking…</p> : null)}{item.role === "assistant" && busy && agentMode && agentStatus ? <p className="dharm-agent-status" role="status" aria-live="polite">✦ {agentStatus}</p> : null}</div>
                 </div>
               </article>
             ))}
@@ -454,6 +453,7 @@ export default function DharmChat() {
         .dharm-markdown { min-width:0; color:#34423b; line-height:1.75; font-size:15px; overflow-wrap:anywhere; }
         .dharm-markdown p { white-space:pre-wrap; margin:0 0 12px; }
         .dharm-markdown p:last-child { margin-bottom:0; }
+        .dharm-agent-status { color:#688276; font-size:12px; margin-top:10px !important; }
         .dharm-markdown strong { color:#1e3028; font-weight:700; }
         .dharm-markdown h1,.dharm-markdown h2,.dharm-markdown h3 { color:#1e3028; line-height:1.35; margin:18px 0 9px; }
         .dharm-markdown h1 { font-size:22px; } .dharm-markdown h2 { font-size:19px; } .dharm-markdown h3 { font-size:16px; }
