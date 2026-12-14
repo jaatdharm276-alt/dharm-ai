@@ -6,11 +6,24 @@ import { Pool } from "pg";
 // Keep the privileged migration credential separate from the least-privilege
 // application credential. DATABASE_URL is the explicit fallback for local
 // disposable environments; production should set ORION_MIGRATION_DATABASE_URL.
-const connectionString = (
-  process.env.ORION_MIGRATION_DATABASE_URL || process.env.DATABASE_URL
-)?.trim();
+const isProduction = process.env.NODE_ENV === "production";
+const migrationUrl = process.env.ORION_MIGRATION_DATABASE_URL?.trim();
+const runtimeUrl = process.env.DATABASE_URL?.trim();
+const connectionString = (migrationUrl || (!isProduction ? runtimeUrl : ""))?.trim();
 if (!connectionString) {
-  throw new Error("ORION_MIGRATION_DATABASE_URL (or DATABASE_URL for local CI) is required.");
+  throw new Error(isProduction
+    ? "ORION_MIGRATION_DATABASE_URL is required in production; DATABASE_URL is runtime-only."
+    : "ORION_MIGRATION_DATABASE_URL (or DATABASE_URL for local/disposable CI) is required.");
+}
+if (isProduction && runtimeUrl) {
+  try {
+    if (new URL(connectionString).username === new URL(runtimeUrl).username) {
+      throw new Error("Production migration and runtime database roles must be different.");
+    }
+  } catch (error) {
+    if (error?.message?.includes("roles must be different")) throw error;
+    throw new Error("Production database URLs must be valid PostgreSQL URLs.");
+  }
 }
 const sslMode = (process.env.ORION_MIGRATION_DATABASE_SSL || process.env.DATABASE_SSL || "").trim().toLowerCase();
 if (process.env.NODE_ENV === "production" && sslMode !== "require") {

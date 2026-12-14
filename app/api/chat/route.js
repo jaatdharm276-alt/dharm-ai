@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { selectRelevantMemories } from "../../../lib/orion-memory.mjs";
+import { resolveRequestMemories } from "../../../lib/orion-request-memory.mjs";
 import { createUpstashRateLimiter } from "../../../lib/orion-upstash-rate-limit.mjs";
 import { getClientIdentifier } from "../../../lib/orion-rate-limit.mjs";
 import { getCreatorAnswer } from "../../../lib/orion-identity.mjs";
@@ -826,6 +826,7 @@ function buildDharmSystemPrompt(taskMode, userMessage, memories = []) {
 async function handleChatRequest(
   body,
   requestSignal,
+  request,
   brand = "ORION AI"
 ) {
   const {
@@ -833,7 +834,7 @@ async function handleChatRequest(
     taskMode,
     history,
   } = getRequestData(body);
-  const memories = selectRelevantMemories(body.memories, message);
+  const memories = await resolveRequestMemories(request, body.memories, message);
 
   if (!message) {
     return createErrorResponse(
@@ -936,7 +937,7 @@ export async function POST(
       return createErrorResponse("Invalid request body.", 400);
     }
 
-    return await handleChatRequest(body, request.signal, brand);
+    return await handleChatRequest(body, request.signal, request, brand);
   } catch (error) {
     console.error(
       brand === "DHARM AI" ? "DHARM API ERROR:" : "ORION API ERROR:",
