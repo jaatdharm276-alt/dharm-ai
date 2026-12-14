@@ -414,7 +414,10 @@ export default function DharmChat() {
           />
           <div className="dharm-composer-bottom">
             <span>Enter to send · Shift + Enter for a new line · History saved on this device</span>
-            <button type="submit" disabled={busy || !input.trim()} aria-label="Send message">{busy ? "…" : "↑"}</button>
+            <div className="dharm-composer-actions">
+              <button type="button" className="dharm-mic-button" onClick={toggleVoiceInput} disabled={!voiceSupported || busy} aria-label={voiceListening ? "Stop voice input" : "Start voice input"} aria-pressed={voiceListening} title={voiceSupported ? (voiceListening ? "Stop voice input" : "Speak your message") : "Voice input is not supported in this browser"}>{voiceListening ? "■" : "🎙️"}</button>
+              <button type="submit" disabled={busy || !input.trim()} aria-label="Send message">{busy ? "…" : "↑"}</button>
+            </div>
           </div>
         </form>
         <p className="dharm-credit">Created by Dharmraj Jat</p>
