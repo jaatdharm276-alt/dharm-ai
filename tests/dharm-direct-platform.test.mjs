@@ -149,10 +149,12 @@ test("DHARM chat layout constrains wide content and scrolls tables inside the vi
 });
 
 
-test("DHARM Agent requires the provider it actually calls (Groq)", async () => {
+test("DHARM Agent requires Groq unless Gemini fallback is explicitly enabled", async () => {
   const agent = await readFile(new URL("../app/api/agent/route.js", import.meta.url), "utf8");
-  assert.match(agent, /if\s*\(!process\.env\.GROQ_API_KEY\)/);
-  assert.doesNotMatch(agent, /!process\.env\.GROQ_API_KEY\s*&&\s*!process\.env\.GEMINI_API_KEY/);
+  assert.match(agent, /GEMINI_FALLBACK_ENABLED === "true"/);
+  assert.match(agent, /if\s*\(!process\.env\.GROQ_API_KEY\s*&&\s*!\(/);
+  assert.match(agent, /geminiFallbackEnabled\s*&&\s*process\.env\.GEMINI_API_KEY/);
+  assert.match(agent, /geminiFallbackEnabled\s*&&\s*\[\s*"GROQ_RATE_LIMITED"/);
 });
 
 test("DHARM broad live-news requests are scoped to current India news", async () => {
@@ -189,4 +191,13 @@ test("DHARM Agent progress SSE events are rendered as accessible status", async 
   assert.match(chat, /onStatus\(parsed\.orion_status\)/);
   assert.match(chat, /className="dharm-agent-status"/);
   assert.match(chat, /aria-live="polite">✦ \{agentStatus\}/);
+});
+
+test("DHARM AI is the root entry and ORION AI remains available at /orion/", async () => {
+  const root = await readFile(new URL("../app/page.js", import.meta.url), "utf8");
+  const orion = await readFile(new URL("../app/orion/page.jsx", import.meta.url), "utf8");
+  const orionLayout = await readFile(new URL("../app/orion/layout.js", import.meta.url), "utf8");
+  assert.match(root, /redirect\("\/dharm\/"\)/);
+  assert.match(orion, /export default Home/);
+  assert.match(orionLayout, /title: "ORION AI"/);
 });
