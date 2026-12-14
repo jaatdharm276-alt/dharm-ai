@@ -91,7 +91,7 @@ try {
     }
   }
 
-  if (!/Samagra Shiksha/i.test(answer)) {
+  if (!/Samagra\s+Shiksha/i.test(answer)) {
     throw new Error(
       "Official DSEL page answer did not identify Samagra Shiksha. " +
       "Observed stages: " + [...new Set(stages)].join(" | ") +
