@@ -36,6 +36,12 @@ async function createSession() {
   return cookie;
 }
 
+const dharmWorkspacePage = await request("/dharm/workspace");
+assert.equal(dharmWorkspacePage.status, 200, "DHARM workspace page must return HTTP 200");
+const dharmWorkspaceHtml = await dharmWorkspacePage.text();
+assert.match(dharmWorkspaceHtml, /DHARM AI Workspace/, "workspace must use DHARM branding");
+assert.doesNotMatch(dharmWorkspaceHtml, /ORION AI/, "DHARM workspace must not leak ORION branding");
+
 const sessionA = await createSession();
 const sessionB = await createSession();
 const sample = JSON.stringify({ orionWorkspaceE2E: true, createdAt: new Date().toISOString() });
