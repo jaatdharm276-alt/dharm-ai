@@ -504,7 +504,7 @@ function streamResponse(stream) {
 }
 
 function validateEnvironment() {
-  if (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY) {
+  if (!process.env.GROQ_API_KEY && !(process.env.GEMINI_FALLBACK_ENABLED === "true" && process.env.GEMINI_API_KEY)) {
     return {
       ok: false,
       code: "AI_PROVIDER_KEY_MISSING",
@@ -555,10 +555,10 @@ async function callGroq({
     throw error;
   }
   const payload = buildGroqPayload({ systemPrompt, history, userMessage });
-  if (process.env.ORION_FORCE_GEMINI_FALLBACK === "true" && process.env.GEMINI_API_KEY) {
+  if (process.env.GEMINI_FALLBACK_ENABLED === "true" && process.env.ORION_FORCE_GEMINI_FALLBACK === "true" && process.env.GEMINI_API_KEY) {
     return callGeminiChat(payload, signal);
   }
-  if (!process.env.GROQ_API_KEY && process.env.GEMINI_API_KEY) {
+  if (!process.env.GROQ_API_KEY && process.env.GEMINI_FALLBACK_ENABLED === "true" && process.env.GEMINI_API_KEY) {
     return callGeminiChat(payload, signal);
   }
   try {
@@ -587,7 +587,7 @@ async function callGroq({
     throw error;
   } catch (error) {
     if (error?.name === "AbortError" || signal?.aborted) throw error;
-    if (["GROQ_RATE_LIMITED", "GROQ_PROVIDER_UNAVAILABLE"].includes(error?.code) && process.env.GEMINI_API_KEY) {
+    if (process.env.GEMINI_FALLBACK_ENABLED === "true" && ["GROQ_RATE_LIMITED", "GROQ_PROVIDER_UNAVAILABLE"].includes(error?.code) && process.env.GEMINI_API_KEY) {
       try {
         console.warn("ORION Groq unavailable; switching Chat to Gemini free-tier fallback.");
         return await callGeminiChat(payload, signal);
