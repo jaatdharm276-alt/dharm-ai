@@ -1,29 +1,27 @@
-name: DHARM Preview Workspace Live E2E
+name: DHARM Workspace and Mobile UI E2E
 
 on:
   pull_request:
     branches: [main]
     paths:
+      - "app/dharm/**"
       - "app/api/workspace/**"
       - "lib/orion-workspace-*.mjs"
       - "scripts/smoke-orion-workspace.mjs"
+      - "scripts/smoke-dharm-mobile-ui.mjs"
       - ".github/workflows/dharm-preview-workspace-e2e.yml"
 
 permissions:
   contents: read
 
 concurrency:
-  group: dharm-preview-workspace-e2e-${{ github.event.pull_request.number }}
+  group: dharm-workspace-mobile-e2e-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
-  preview-cloud-files-live-e2e:
+  production-build-workspace-mobile-e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
-    env:
-      ORION_WORKSPACE_URL: https://dharm-ai-git-fix-dharm-mobile-layout-and-capabi-010434-dharm-ai.vercel.app
-      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
-      EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+    timeout-minutes: 20
     steps:
       - name: Checkout exact PR revision
         uses: actions/checkout@v4
@@ -34,31 +32,70 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
-      - name: Wait for exact protected Preview deployment
-        shell: bash
+      - name: Install application dependencies
+        run: npm ci
+
+      - name: Install browser test runner
         run: |
-          if [ -z "$VERCEL_AUTOMATION_BYPASS_SECRET" ]; then
-            echo "::error::VERCEL_AUTOMATION_BYPASS_SECRET is not configured."
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+
+      - name: Build exact PR revision
+        env:
+          VERCEL_GIT_COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
+        run: npm run build
+
+      - name: Start local production server with isolated test credentials
+        env:
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+          UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
+          UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
+          VERCEL_GIT_COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
+          PORT: "3000"
+        run: |
+          if [ -z "$BLOB_READ_WRITE_TOKEN" ]; then
+            echo "::error::BLOB_READ_WRITE_TOKEN is required for private workspace CRUD E2E."
             exit 1
           fi
+          npm run start -- --hostname 127.0.0.1 > /tmp/dharm-next-start.log 2>&1 &
+          echo $! > /tmp/dharm-next.pid
           ready=false
-          for attempt in $(seq 1 36); do
-            actual_sha=$(curl --silent --show-error --head \
-              -H "x-vercel-protection-bypass: $VERCEL_AUTOMATION_BYPASS_SECRET" \
-              "$ORION_WORKSPACE_URL/api/health" 2>/dev/null | \
-              awk 'tolower($1) == "x-orion-deployment-sha:" {gsub("\\r", "", $2); print $2}' | tail -n 1)
-            if [ "$actual_sha" = "$EXPECTED_SHA" ]; then
+          for attempt in $(seq 1 60); do
+            if curl --silent --fail http://127.0.0.1:3000/api/health > /tmp/dharm-health.json; then
               ready=true
               break
             fi
-            sleep 10
+            sleep 2
           done
           if [ "$ready" != "true" ]; then
-            echo "::error::Preview did not serve exact PR commit $EXPECTED_SHA (observed: ${actual_sha:-missing})."
+            cat /tmp/dharm-next-start.log
+            echo "::error::Local production server did not become healthy."
             exit 1
           fi
-          echo "Preview serves exact PR commit $actual_sha"
+          cat /tmp/dharm-health.json
 
-      - name: Run real private Blob CRUD and session-isolation E2E
+      - name: Verify private Blob CRUD and cross-session isolation
+        env:
+          ORION_WORKSPACE_URL: http://127.0.0.1:3000
         run: node scripts/smoke-orion-workspace.mjs
+
+      - name: Verify DHARM chat and workspace at phone and tablet widths
+        env:
+          DHARM_UI_URL: http://127.0.0.1:3000
+        run: node scripts/smoke-dharm-mobile-ui.mjs
+
+      - name: Show server logs on failure
+        if: failure()
+        run: |
+          if [ -f /tmp/dharm-next-start.log ]; then
+            tail -n 200 /tmp/dharm-next-start.log
+          fi
+
+      - name: Stop local server
+        if: always()
+        run: |
+          if [ -f /tmp/dharm-next.pid ]; then
+            kill "$(cat /tmp/dharm-next.pid)" 2>/dev/null || true
+          fi
