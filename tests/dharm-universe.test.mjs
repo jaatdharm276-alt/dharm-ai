@@ -14,6 +14,9 @@ test("DHARM experience exposes an interactive WebGL universe, not only CSS anima
   assert.match(world, /pointermove/);
   assert.match(world, /wheel/);
   assert.match(world, /WORLDS/);
+  assert.match(world, /function brainGeometry\(\)/);
+  assert.match(world, /brainMesh=createMesh\(brainGeometry\(\)/);
+  assert.match(world, /drawMesh\(brainMesh/);
   assert.match(world, /AGENT/);
   assert.match(world, /RESEARCH/);
   assert.match(world, /WORKSPACE/);
@@ -28,4 +31,15 @@ test("DHARM galaxy experience mounts the 3D world and preserves chat and voice a
   assert.match(page, /SpeechRecognition/);
   assert.match(page, /speechSynthesis/);
   assert.match(page, /Command Center/);
+});
+
+test("DHARM universe uses the holographic intelligence-brain visual language", async () => {
+  const experienceCss = await readFile(new URL("../app/dharm/experience/experience.css", import.meta.url), "utf8");
+  const worldCss = await readFile(new URL("../app/dharm/experience/universe-world.css", import.meta.url), "utf8");
+  assert.match(experienceCss, /dx-brain-pulse/);
+  assert.match(experienceCss, /content:"🧠"/);
+  assert.match(experienceCss, /dx-neural-orbit/);
+  assert.match(worldCss, /uw-brain-pulse/);
+  assert.match(worldCss, /content:none/);
+  assert.match(worldCss, /backdrop-filter:blur/);
 });
