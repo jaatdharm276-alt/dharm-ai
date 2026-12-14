@@ -92,3 +92,20 @@ test("does not upgrade arbitrary HTTP URLs when no host is explicitly requested"
   const results = upgradeExplicitHostUrls([{ url: "http://india.gov.in/" }], "Find government services in India.");
   assert.equal(results[0].url, "http://india.gov.in/");
 });
+
+
+test("extracts an explicitly supplied official URL without requiring the word only", async () => {
+  const { extractExplicitHosts } = await import("../lib/orion-search.mjs");
+  assert.deepEqual(
+    extractExplicitHosts("According to the official page at https://guidelines.india.gov.in/about-the-challenge/, cite that exact page."),
+    ["guidelines.india.gov.in"],
+  );
+});
+
+test("extracts an explicitly named source domain and deduplicates URL host", async () => {
+  const { extractExplicitHosts } = await import("../lib/orion-search.mjs");
+  assert.deepEqual(
+    extractExplicitHosts("Use https://www.india.gov.in/services and india.gov.in as source."),
+    ["www.india.gov.in", "india.gov.in"],
+  );
+});
