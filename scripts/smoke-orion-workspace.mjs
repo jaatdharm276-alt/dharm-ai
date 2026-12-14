@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 const suppliedUrl = String(process.env.ORION_WORKSPACE_URL || "");
 if (!suppliedUrl) throw new Error("ORION_WORKSPACE_URL is required.");
 const parsedBase = new URL(suppliedUrl);
-if (parsedBase.protocol !== "https:") throw new Error("ORION_WORKSPACE_URL must use HTTPS.");
+if (parsedBase.protocol !== "https:" && !(parsedBase.protocol === "http:" && ["127.0.0.1", "localhost"].includes(parsedBase.hostname))) throw new Error("ORION_WORKSPACE_URL must use HTTPS or loopback HTTP for local CI only.");
 const base = parsedBase.origin;
 const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET || "";
 const origin = base;
