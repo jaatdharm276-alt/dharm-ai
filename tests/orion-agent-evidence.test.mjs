@@ -185,7 +185,7 @@ test("matches broad India news requests written in Hinglish without weakening fr
     const objective = "Aaj ki India ki latest news sources ke saath batao";
     const currentNews = {
       title: "India latest headlines: national news updates",
-      content: "Latest headlines and breaking news from India.",
+      content: "Latest headlines and breaking news from India, including national policy, courts, economy and state government updates.",
       publishedAt: "2026-12-14T01:30:00Z",
     };
     const unrelated = {
@@ -214,7 +214,7 @@ test("accepts fresh headlines returned by an India-scoped news index even when h
     const objective = "India latest news today";
     const indexedHeadline = {
       title: "Cabinet approves new infrastructure programme",
-      content: "The Union Cabinet approved a new programme.",
+      content: "The Union Cabinet approved a new programme to support infrastructure development and public transport projects across multiple Indian states.",
       url: "https://news.example.org/india-cabinet-update",
       provider: "Google News RSS",
       publishedAt: "2026-12-14T01:40:00Z",
