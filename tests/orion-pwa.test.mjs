@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 const manifest = JSON.parse(await readFile(new URL("../public/manifest.json", import.meta.url), "utf8"));
 const serviceWorker = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
 const layout = await readFile(new URL("../app/layout.js", import.meta.url), "utf8");
-const page = await readFile(new URL("../app/page.js", import.meta.url), "utf8");
+const page = await readFile(new URL("../app/orion/page.jsx", import.meta.url), "utf8");
 
 test("PWA manifest is standalone and has a scalable app icon", () => {
   assert.equal(manifest.name, "ORION AI");
