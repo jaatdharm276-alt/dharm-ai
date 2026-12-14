@@ -186,6 +186,8 @@ test("matches broad India news requests written in Hinglish without weakening fr
     const currentNews = {
       title: "India latest headlines: national news updates",
       content: "Latest headlines and breaking news from India, including national policy, courts, economy and state government updates.",
+      url: "https://news.example.in/india/latest-headlines",
+      provider: "Google News RSS",
       publishedAt: "2026-12-14T01:30:00Z",
     };
     const unrelated = {
