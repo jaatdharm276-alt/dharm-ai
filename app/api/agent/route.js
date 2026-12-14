@@ -458,7 +458,13 @@ async function searchWeb(query, signal, objective = "", sourceObjective = object
       host === "nic.in" || host.endsWith(".nic.in") ||
       host === "education.gov.in" || host.endsWith(".education.gov.in");
     if (isIndianOfficialHost) {
-      const explicitHtmlUrls = explicitUrls.filter((url) => !/\.pdf(?:$|[?#])/i.test(url)).slice(0, 2);
+      const officialHtmlFallbackUrls = host.endsWith("dsel-education.gov.in")
+        ? ["https://www.dsel-education.gov.in/department"]
+        : [];
+      const explicitHtmlUrls = [...new Set([
+        ...explicitUrls.filter((url) => !/\.pdf(?:$|[?#])/i.test(url)),
+        ...officialHtmlFallbackUrls,
+      ])].slice(0, 3);
       for (const pageUrl of explicitHtmlUrls) {
         try {
           const readerResponse = await fetchWithRetry("https://r.jina.ai/" + pageUrl, {
@@ -520,7 +526,7 @@ async function searchWeb(query, signal, objective = "", sourceObjective = object
     }
     const directCandidates = [
       ...explicitUrls.filter((url) => !/\.pdf(?:$|[?#])/i.test(url)),
-      ...["/services", "/", "/about-us"].flatMap((path) => [
+      ...["/department", "/services", "/", "/about-us"].flatMap((path) => [
         "https://www." + host + path,
         "https://" + host + path,
       ]),
