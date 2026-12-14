@@ -29,3 +29,14 @@ test("DHARM galaxy experience mounts the 3D world and preserves chat and voice a
   assert.match(page, /speechSynthesis/);
   assert.match(page, /Command Center/);
 });
+
+test("DHARM universe uses the holographic intelligence-brain visual language", async () => {
+  const experienceCss = await readFile(new URL("../app/dharm/experience/experience.css", import.meta.url), "utf8");
+  const worldCss = await readFile(new URL("../app/dharm/experience/universe-world.css", import.meta.url), "utf8");
+  assert.match(experienceCss, /dx-brain-pulse/);
+  assert.match(experienceCss, /content:"🧠"/);
+  assert.match(experienceCss, /dx-neural-orbit/);
+  assert.match(worldCss, /uw-brain-pulse/);
+  assert.match(worldCss, /content:"🧠"/);
+  assert.match(worldCss, /backdrop-filter:blur/);
+});
