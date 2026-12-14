@@ -40,6 +40,6 @@ test("DHARM universe uses the holographic intelligence-brain visual language", a
   assert.match(experienceCss, /content:"🧠"/);
   assert.match(experienceCss, /dx-neural-orbit/);
   assert.match(worldCss, /uw-brain-pulse/);
-  assert.match(worldCss, /content:"🧠"/);
+  assert.match(worldCss, /content:none/);
   assert.match(worldCss, /backdrop-filter:blur/);
 });
