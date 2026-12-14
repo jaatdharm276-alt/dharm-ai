@@ -225,6 +225,15 @@ const SPECIALIST_INSTRUCTIONS = {
   verifier: "You are the final verification specialist. Independently check the proposed result against the objective and supplied evidence. Return a structured verdict and a corrected user-facing answer; never invent facts or citations.",
 };
 
+function isSafePublicPageUrl(value) {
+  try {
+    const url = validatePublicUrl(value);
+    return url.protocol === "https:" && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
 function errorResponse(message, status) {
   return NextResponse.json({ error: message }, { status });
 }
