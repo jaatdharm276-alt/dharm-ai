@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  agent-chat-validation:
+  live-agent-search:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
