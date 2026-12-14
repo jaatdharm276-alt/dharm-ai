@@ -165,8 +165,12 @@ export default function DharmChat() {
   const [capabilities, setCapabilities] = useState(null);
   const [error, setError] = useState("");
   const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [voiceListening, setVoiceListening] = useState(false);
+  const [voiceSupported, setVoiceSupported] = useState(false);
   const abortRef = useRef(null);
   const bottomRef = useRef(null);
+  const recognitionRef = useRef(null);
+  const shouldAutoScrollRef = useRef(true);
 
   useEffect(() => {
     try {
@@ -197,6 +201,50 @@ export default function DharmChat() {
       // Storage quota/private browsing must not block chat.
     }
   }, [messages, historyLoaded]);
+
+  useEffect(() => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    setVoiceSupported(Boolean(SpeechRecognition));
+    if (!SpeechRecognition) return undefined;
+    const recognition = new SpeechRecognition();
+    recognition.lang = navigator.language || "hi-IN";
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.onresult = (event) => {
+      const transcript = Array.from(event.results || [])
+        .slice(event.resultIndex || 0)
+        .map((result) => result[0]?.transcript || "")
+        .join("");
+      if (transcript) setInput((current) => {
+        const prefix = current.trim();
+        return prefix ? prefix + " " + transcript : transcript;
+      });
+    };
+    recognition.onerror = (event) => {
+      setVoiceListening(false);
+      if (event.error !== "aborted" && event.error !== "no-speech") {
+        setError("Voice input failed: " + event.error + ". You can type your message instead.");
+      }
+    };
+    recognition.onend = () => setVoiceListening(false);
+    recognitionRef.current = recognition;
+    return () => {
+      recognition.onresult = null;
+      recognition.onerror = null;
+      recognition.onend = null;
+      recognition.abort();
+      recognitionRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const updateScrollIntent = () => {
+      const remaining = document.documentElement.scrollHeight - window.scrollY - window.innerHeight;
+      shouldAutoScrollRef.current = remaining < 180;
+    };
+    window.addEventListener("scroll", updateScrollIntent, { passive: true });
+    return () => window.removeEventListener("scroll", updateScrollIntent);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -268,7 +316,28 @@ export default function DharmChat() {
     } finally {
       setBusy(false);
       abortRef.current = null;
-      bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+      if (shouldAutoScrollRef.current) bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+  }
+
+  function toggleVoiceInput() {
+    const recognition = recognitionRef.current;
+    if (!recognition) {
+      setError("Voice input is not supported in this browser. Please type your message.");
+      return;
+    }
+    if (voiceListening) {
+      recognition.stop();
+      setVoiceListening(false);
+      return;
+    }
+    setError("");
+    try {
+      recognition.start();
+      setVoiceListening(true);
+    } catch (cause) {
+      setVoiceListening(false);
+      setError(cause?.message || "Could not start voice input. Check microphone permission.");
     }
   }
 
@@ -404,10 +473,15 @@ export default function DharmChat() {
         .dharm-composer-bottom { display:flex; align-items:center; justify-content:space-between; gap:12px; color:#9aa69f; font-size:11px; }
         .dharm-composer-bottom button { width:38px; height:38px; border:0; border-radius:13px; background:#176b54; color:white; font-size:24px; cursor:pointer; }
         .dharm-composer-bottom button:disabled { opacity:.4; cursor:not-allowed; }
+        .dharm-composer-actions { display:flex; align-items:center; gap:8px; flex:0 0 auto; }
+        .dharm-composer-actions .dharm-mic-button { width:38px; height:38px; border:1px solid #dce8e1; border-radius:13px; background:#f5faf7; color:#176b54; font-size:17px; cursor:pointer; }
+        .dharm-composer-actions .dharm-mic-button[aria-pressed="true"] { background:#fff0ef; color:#b42318; border-color:#f3c4bf; }
+        .dharm-composer-actions .dharm-mic-button:disabled { opacity:.45; cursor:not-allowed; }
+
         .dharm-disclaimer,.dharm-credit { text-align:center; color:#98a39d; font-size:10px; margin:9px 0 0; }
         .dharm-credit { letter-spacing:.5px; color:#718078; }
         .dharm-error { color:#b42318; font-size:12px; text-align:center; }
-        @media(max-width:560px) { .dharm-header { height:66px; } .dharm-brand small { display:none; } .dharm-nav { gap:10px; } .dharm-starters { grid-template-columns:1fr; } .dharm-content { padding-inline:16px; } .dharm-composer-wrap { padding-inline:14px; } .dharm-welcome { min-height:52vh; } }
+        @media(max-width:560px) { .dharm-header { min-height:66px; height:auto; padding-block:10px; gap:8px; flex-wrap:wrap; } .dharm-brand small { display:none; } .dharm-nav { gap:6px; flex-wrap:wrap; } .dharm-nav button { padding:8px 10px; font-size:11px; } .dharm-starters { grid-template-columns:1fr; } .dharm-content { padding-inline:16px; } .dharm-composer-wrap { padding-inline:14px; } .dharm-welcome { min-height:52vh; } }
       `}</style>
     </main>
   );
