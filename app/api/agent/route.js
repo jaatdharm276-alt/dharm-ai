@@ -6,7 +6,7 @@ import { convertUnits } from "../../../lib/orion-units.mjs";
 import { analyzeText } from "../../../lib/orion-text.mjs";
 import { getExternalSearchPolicy } from "../../../lib/orion-cost-policy.mjs";
 import { executeDharmCode, callDharmExternalConnector } from "../../../lib/dharm-capabilities.mjs";
-import { buildTavilySearchRequest, normalizeTavilySearchResults, normalizeBingRssResults, upgradeExplicitHostUrls } from "../../../lib/orion-search.mjs";
+import { buildTavilySearchRequest, normalizeTavilySearchResults, normalizeBingRssResults, upgradeExplicitHostUrls, extractExplicitHosts } from "../../../lib/orion-search.mjs";
 import { fetchWithRetry } from "../../../lib/orion-retry.mjs";
 import { callGeminiCompatibleModel, isSecondaryProviderFallbackEligible } from "../../../lib/orion-agent-provider.mjs";
 import { runSpecialistsInParallel } from "../../../lib/orion-agent-coordination.mjs";
@@ -307,18 +307,8 @@ async function enrichSearchResultsWithPageContent(results, signal) {
   }));
 }
 
-export function getExplicitlyRequestedHosts(objective = "") {
-  const objectiveText = String(objective || "");
-  // A domain or HTTPS URL explicitly supplied in the task is an evidence
-  // constraint even when the user does not literally say "only". Requiring
-  // the word "only" silently disabled the official-page fallback for normal
-  // requests such as "according to this page at https://example.gov/...".
-  const explicitUrls = [...objectiveText.matchAll(/https:\/\/([^/\s"'<>?#]+)/gi)]
-    .map((match) => match[1].toLowerCase().replace(/:\d+$/, "").replace(/\.$/, ""));
-  const namedDomains = [...objectiveText.matchAll(/\b((?:[a-z0-9-]+\.)+[a-z]{2,})\b/gi)]
-    .map((match) => match[1].toLowerCase());
-  return [...new Set([...explicitUrls, ...namedDomains])]
-    .filter((host) => !host.endsWith(".example") && host.includes("."));
+function getExplicitlyRequestedHosts(objective = "") {
+  return extractExplicitHosts(objective);
 }
 
 function filterExplicitlyRequestedHosts(results, objective = "") {
