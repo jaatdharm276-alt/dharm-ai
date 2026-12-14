@@ -9,7 +9,7 @@ try {
   // The public root must lead to DHARM AI, while the legacy ORION app stays reachable.
   const landing = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await landing.goto(base + "/", { waitUntil: "networkidle" });
-  await landing.waitForURL("**/dharm/");
+  await landing.waitForURL((url) => url.pathname === "/dharm" || url.pathname === "/dharm/");
   await landing.getByRole("heading", { name: "What can I help you with?" }).waitFor();
   assert.match(await landing.title(), /DHARM AI/i);
 
