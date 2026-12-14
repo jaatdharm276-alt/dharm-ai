@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import "./experience.css";
+import UniverseWorld from "./universe-world";
 
 const QUICK_ACTIONS = [
   { icon: "✦", title: "AI Chat", detail: "Talk with DHARM AI", href: "/dharm/" },
@@ -188,9 +189,7 @@ export default function DharmExperience() {
       </div>
     </section>
 
-    <section className="dx-world">
-      <div className="dx-world-card"><div className="dx-world-art"><div className="dx-world-ring" /><div className="dx-world-cube">✧</div><div className="dx-world-grid" /></div><div><span className="dx-kicker">SPATIAL INTERFACE</span><h2>Explore the Intelligence Space</h2><p>A responsive 3D-inspired galaxy environment surrounds the live AI console. The core, orbit layers and spatial panels are rendered in-browser.</p><a href="/dharm/">OPEN FULL CHAT ↗</a></div></div>
-    </section>
+    <UniverseWorld />
     <footer className="dx-footer">DHARM AI <span>·</span> POWERED BY DHARM AI <span>·</span> CREATED BY DHARMRAJ JAT</footer>
   </main>;
 }
