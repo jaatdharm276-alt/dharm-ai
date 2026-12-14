@@ -308,7 +308,7 @@ function filterExplicitlyRequestedHosts(results, objective = "") {
   });
 }
 
-async function searchWeb(query, signal, objective = "") {
+async function searchWeb(query, signal, objective = "", sourceObjective = objective) {
   const apiKey = process.env.TAVILY_API_KEY;
   if (!SEARCH_POLICY.allowed) {
     return { available: false, message: SEARCH_POLICY.reason };
@@ -359,7 +359,7 @@ async function searchWeb(query, signal, objective = "") {
 
   // Public RSS fallback keeps basic web lookup available when Tavily is unavailable.
   const fallbackFailures = [];
-  const requestedHosts = getExplicitlyRequestedHosts(objective);
+  const requestedHosts = getExplicitlyRequestedHosts(sourceObjective);
   const fallbackQuery = [String(query).trim().slice(0, 500), ...requestedHosts.map((host) => "site:" + host)].filter(Boolean).join(" ");
   const fallbackProviders = [
     {
@@ -436,7 +436,7 @@ async function searchWeb(query, signal, objective = "") {
     // government domain, try its canonical www/apex landing and services paths.
     // Redirects are constrained by enrichSearchResultsWithPageContent to the
     // same host family, and only pages with relevant extracted text are kept.
-    const explicitUrls = [...String(objective || "").matchAll(/https:\/\/[^\s"'<>]+/gi)]
+    const explicitUrls = [...String(sourceObjective || "").matchAll(/https:\/\/[^\s"'<>]+/gi)]
       .map((match) => match[0].replace(/[),.;!?]+$/, ""))
       .flatMap((value) => {
         try {
@@ -472,7 +472,7 @@ async function searchWeb(query, signal, objective = "") {
             continue;
           }
           const extracted = normalizeJinaReaderDocument(await readerResponse.text(), { url: pageUrl, limit: 8000 });
-          if (extracted && filterRelevantAgentSources([extracted], objective).length) {
+          if (extracted && filterRelevantAgentSources([extracted], sourceObjective).length) {
             return {
               results: [extracted],
               provider: "Jina Reader (explicit official HTML extraction)",
@@ -535,7 +535,7 @@ async function searchWeb(query, signal, objective = "") {
       const direct = await enrichSearchResultsWithPageContent(directCandidates, signal);
       const usable = direct.filter((source) =>
         source?.pageFetchStatus === "success" &&
-        filterRelevantAgentSources([source], objective).length > 0
+        filterRelevantAgentSources([source], sourceObjective).length > 0
       ).slice(0, 3);
       if (usable.length) {
         return {
@@ -781,7 +781,7 @@ async function executeTool(name, rawArgs, context) {
         : rajasthanNewsRequest
           ? "Rajasthan latest news today published in the last 24 hours Jaipur Rajasthan India"
           : buildObjectiveSearchQuery(context.objective, args.query);
-      const results = await searchWeb(objectiveQuery, context.signal, searchObjective);
+      const results = await searchWeb(objectiveQuery, context.signal, searchObjective, context.objective);
       if (Array.isArray(results?.results) && results.results.length > 0) {
         context.searchResults = { ...results, searchObjective };
         return results;
