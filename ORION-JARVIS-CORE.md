@@ -10,7 +10,7 @@ ORION JARVIS CORE is the bounded agentic execution layer for ORION AI. It is ins
 - **Tool loop:** The server can request tools, execute them, return tool results to the model, and repeat within a bounded budget.
 - **Specialist agents:** Planner, research analyst, coder, security reviewer and verifier. These are role-specialized model calls, not separate independently hosted models.
 - **Built-in tools:** India date/time, restricted arithmetic parser, read-only public web search through Tavily keyless mode (free, no account or API key; provider rate limits apply), optional account-based Tavily quota, and specialist delegation. Search is enabled by default and can be disabled with `ORION_ENABLE_EXTERNAL_SEARCH=false`. Each task is limited to one basic search and at most three results.
-- **Memory v2:** Users can pin important notes for cross-topic context; unpinned notes are selected by lightweight English/Hindi keyword overlap with the current request. This is relevance filtering, not semantic/vector search or automatic memory extraction. Memory remains local to the current browser profile.
+- **Memory v3 foundation:** Local memory remains available offline. Users may explicitly opt into account sync; PostgreSQL memory is scoped to the verified OAuth user and active tenant, and server-side Chat/Agent retrieval uses it only after consent. Turning sync off revokes consent and deletes the cloud copy. Up to 12 notes / 300 characters each; export/import remains supported. Cloud sync requires the 003 migration, live PostgreSQL, and OAuth configuration.
 - **Safety:** Request-size limits, server-side API keys, bounded tool/search/delegation counts, untrusted search-result handling, no arbitrary shell/code execution, and no side-effecting device/account tools.
 
 ## Environment setup
@@ -36,7 +36,7 @@ Never commit `.env.local` or real API keys. The repository ignores local environ
 
 ## Not yet integrated
 
-The current agentic foundation includes **user-managed local memory v1**: up to 12 short notes are stored in the current browser profile, can be reviewed/deleted by the user, and are sent as reference context with Chat and Agent requests. It does not sync across devices or browsers and does not automatically extract memories. Android system-level control, camera/hand-gesture/sensor input, smart-home control, file-system writes, account actions, and unattended background automation are not yet integrated. Those require dedicated storage, Android companion/native permissions, provider integrations, and explicit approval/audit flows. The current web app must not claim these actions are available.
+The account-memory implementation is **consent-gated and fail-closed**. Until the database migration and OAuth runtime are configured, memory remains local. Account sync is not automatic; the user must turn it on in the Memory panel. The current implementation does not automatically extract memories and does not claim semantic/vector retrieval. Android system-level control, camera/hand-gesture/sensor input, smart-home control, file-system writes, account actions, and unattended background automation are not yet integrated. Those require dedicated storage, Android companion/native permissions, provider integrations, and explicit approval/audit flows. The current web app must not claim these actions are available.
 
 ## Validation
 

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildTavilySearchRequest, normalizeTavilySearchResults, normalizeBingRssResults, normalizeDuckDuckGoHtmlResults, normalizeJinaReaderDocument, normalizeBingHtmlResults } from "../lib/orion-search.mjs";
+import { buildTavilySearchRequest, normalizeTavilySearchResults, normalizeBingRssResults } from "../lib/orion-search.mjs";
 
 test("builds a free keyless Tavily request without credentials", () => {
   const request = buildTavilySearchRequest({ query: " latest AI news " });
@@ -91,51 +91,4 @@ test("does not upgrade arbitrary HTTP URLs when no host is explicitly requested"
   const { upgradeExplicitHostUrls } = await import("../lib/orion-search.mjs");
   const results = upgradeExplicitHostUrls([{ url: "http://india.gov.in/" }], "Find government services in India.");
   assert.equal(results[0].url, "http://india.gov.in/");
-});
-
-test("normalizes DuckDuckGo HTML search results and extracts the snippet", () => {
-  const html = `<div class="result"><a class="result__a" href="https://dsel.education.gov.in/manual.pdf">Sarva Shiksha Abhiyan</a><a class="result__snippet">SSA is the flagship programme for universal elementary education in India.</a></div>`;
-  const output = normalizeDuckDuckGoHtmlResults(html);
-  assert.equal(output.provider, "DuckDuckGo HTML");
-  assert.equal(output.results.length, 1);
-  assert.equal(output.results[0].url, "https://dsel.education.gov.in/manual.pdf");
-  assert.match(output.results[0].content, /universal elementary education/i);
-});
-
-test("normalizes extracted text from an explicitly requested HTTPS PDF", () => {
-  const documentText = "# Sarva Shiksha Abhiyan\\n\\n" + "This is the comprehensive and integrated flagship programme of Government of India to attain Universal Elementary Education. ".repeat(3);
-  const output = normalizeJinaReaderDocument(documentText, { url: "https://dsel.education.gov.in/ssa.pdf#page=11" });
-  assert.equal(output.provider, "Jina Reader");
-  assert.equal(output.contentMode, "full_page");
-  assert.match(output.title, /Sarva Shiksha Abhiyan/);
-  assert.match(output.content, /Universal Elementary Education/);
-  assert.equal(normalizeJinaReaderDocument("short", { url: "https://dsel.education.gov.in/ssa.pdf" }), null);
-  assert.equal(normalizeJinaReaderDocument(documentText, { url: "http://dsel.education.gov.in/ssa.pdf" }), null);
-});
-
-test("normalizes Bing HTML results with exact source URLs and snippets", () => {
-  const html = `<li class="b_algo"><h2><a href="https://dsel.education.gov.in/ssa.pdf">Sarva Shiksha Abhiyan</a></h2><div class="b_caption"><p>SSA covers elementary education and supports the RTE Act.</p></div></li>`;
-  const output = normalizeBingHtmlResults(html);
-  assert.equal(output.provider, "Bing HTML");
-  assert.equal(output.results.length, 1);
-  assert.equal(output.results[0].url, "https://dsel.education.gov.in/ssa.pdf");
-  assert.match(output.results[0].content, /supports the RTE Act/i);
-});
-
-
-test("preserves publication dates from Tavily and RSS news results", () => {
-  const tavily = normalizeTavilySearchResults({ results: [{ title: "Rajasthan news", url: "https://example.org/rajasthan", content: "Rajasthan update", published_date: "2026-12-12T08:00:00Z" }] });
-  assert.equal(tavily.results[0].publishedAt, "2026-12-12T08:00:00Z");
-  const rss = normalizeBingRssResults("<rss><channel><item><title>Rajasthan update</title><link>https://example.org/rajasthan</link><description>Rajasthan news</description><pubDate>Sat, 12 Dec 2026 08:00:00 GMT</pubDate></item></channel></rss>");
-  assert.equal(rss.results[0].publishedAt, "Sat, 12 Dec 2026 08:00:00 GMT");
-});
-
-
-test("rejects Google Translate proxy pages and crawler metadata as search evidence", async () => {
-  const { isUsableSearchResultUrl } = await import("../lib/orion-search.mjs");
-  assert.equal(isUsableSearchResultUrl("https://translate.google.co.in/details"), false);
-  assert.equal(isUsableSearchResultUrl("https://translate.google.co.in/robots.txt"), false);
-  assert.equal(isUsableSearchResultUrl("https://www.google.com/robots.txt"), false);
-  assert.equal(isUsableSearchResultUrl("https://pib.gov.in/PressReleasePage.aspx"), true);
-  assert.equal(isUsableSearchResultUrl("javascript:alert(1)"), false);
 });

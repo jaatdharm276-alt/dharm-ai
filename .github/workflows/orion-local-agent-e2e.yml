@@ -1,4 +1,4 @@
-name: ORION Local API E2E (Vercel-independent)
+name: ORION Local Agent E2E (Vercel-independent)
 
 on:
   pull_request:
@@ -14,8 +14,8 @@ concurrency:
 
 jobs:
   local-agent-e2e:
-    # The live Agent research and Gemini fallback are tested by the Preview E2E.
-    # This local check covers the production Chat route without consuming model quota.
+    # Secrets are intentionally required: the real agent uses Groq, Tavily full-page
+    # evidence, and a shared Upstash limiter in production mode. No Vercel deployment is used.
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -34,18 +34,19 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Verify DHARM external API connectors against live Open-Meteo
-        run: node scripts/smoke-dharm-external-api.mjs
-
       - name: Build production application
         run: npm run build
 
       - name: Verify required secrets are configured
         env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
           UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
           UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
         run: |
           missing=()
+          [ -n "$GROQ_API_KEY" ] || missing+=("GROQ_API_KEY")
+          [ -n "$TAVILY_API_KEY" ] || missing+=("TAVILY_API_KEY")
           [ -n "$UPSTASH_REDIS_REST_URL" ] || missing+=("UPSTASH_REDIS_REST_URL")
           [ -n "$UPSTASH_REDIS_REST_TOKEN" ] || missing+=("UPSTASH_REDIS_REST_TOKEN")
           if [ "${#missing[@]}" -gt 0 ]; then
@@ -56,8 +57,11 @@ jobs:
 
       - name: Start local production server
         env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
           UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
           UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
+          ORION_ENABLE_EXTERNAL_SEARCH: "true"
           ORION_EXPECTED_DEPLOYMENT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           VERCEL_GIT_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           PORT: "3000"
@@ -86,10 +90,9 @@ jobs:
           fi
           echo "Local server is healthy on exact commit $actual_sha"
 
-      - name: Run local deterministic Chat API E2E
+      - name: Run real local Agent search and verification E2E
         env:
-          ORION_CHAT_URL: http://127.0.0.1:3000/api/chat
-          ORION_HEALTH_URL: http://127.0.0.1:3000/api/health
+          ORION_AGENT_URL: http://127.0.0.1:3000/api/agent
           ORION_EXPECTED_DEPLOYMENT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: node scripts/smoke-orion-agent-local.mjs
 

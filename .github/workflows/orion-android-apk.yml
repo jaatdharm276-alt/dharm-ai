@@ -1,9 +1,16 @@
 name: Build ORION Android APK
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "android/**"
+      - ".github/workflows/orion-android-apk.yml"
   push:
     branches:
       - feat/orion-remote-browser-cloud-workspace
+      - feat/unified-intelligence-platform-review
     paths:
       - "android/**"
       - ".github/workflows/orion-android-apk.yml"

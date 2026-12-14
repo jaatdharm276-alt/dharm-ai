@@ -5,30 +5,12 @@ import { readFile } from "node:fs/promises";
 const manifest = JSON.parse(await readFile(new URL("../public/manifest.json", import.meta.url), "utf8"));
 const serviceWorker = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
 const layout = await readFile(new URL("../app/layout.js", import.meta.url), "utf8");
-const home = await readFile(new URL("../app/page.js", import.meta.url), "utf8");
-const orionLayout = await readFile(new URL("../app/orion/layout.js", import.meta.url), "utf8");
-const orionManifest = JSON.parse(await readFile(new URL("../public/orion-manifest.webmanifest", import.meta.url), "utf8"));
-const orionPage = await readFile(new URL("../app/orion/page.jsx", import.meta.url), "utf8");
+const page = await readFile(new URL("../app/page.js", import.meta.url), "utf8");
 
-test("root PWA manifest identifies DHARM AI and uses its icon", () => {
-  assert.equal(manifest.name, "DHARM AI");
-  assert.equal(manifest.start_url, "/dharm/");
+test("PWA manifest is standalone and has a scalable app icon", () => {
+  assert.equal(manifest.name, "ORION AI");
   assert.equal(manifest.display, "standalone");
-  assert.ok(manifest.icons.some((icon) => icon.src === "/dharm-icon.svg" && icon.sizes === "any"));
-});
-
-test("ORION retains a separate install manifest and app route", () => {
-  assert.match(orionLayout, /manifest: "\/orion-manifest\.webmanifest"/);
-  assert.equal(orionManifest.name, "ORION AI");
-  assert.equal(orionManifest.start_url, "/orion/");
-  assert.match(orionPage, /extractSources\(message\.content\)/);
-  assert.match(orionPage, /Sources & references/);
-});
-
-test("default homepage routes users into the DHARM AI product", () => {
-  assert.match(home, /redirect\("\/dharm\/"\)/);
-  assert.match(layout, /title: "DHARM AI"/);
-  assert.match(layout, /applicationName: "DHARM AI"/);
+  assert.ok(manifest.icons.some((icon) => icon.src === "/orion-icon.svg" && icon.sizes === "any"));
 });
 
 test("PWA service worker never caches API responses", () => {
@@ -38,4 +20,6 @@ test("PWA service worker never caches API responses", () => {
 
 test("application registers the service worker", () => {
   assert.match(layout, /PwaRegister/);
+  assert.match(page, /extractSources\(message\.content\)/);
+  assert.match(page, /Sources & references/);
 });

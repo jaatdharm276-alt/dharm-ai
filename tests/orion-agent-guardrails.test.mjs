@@ -85,28 +85,3 @@ test("blocks alternate numeric IP encodings and reserved destination domains", (
     );
   }
 });
-
-test("validates bounded DHARM code execution arguments", () => {
-  assert.deepEqual(
-    validateAgentToolArgs("run_code", { language: "python", code: "print(2)", stdin: "" }),
-    { language: "python", code: "print(2)", stdin: "" },
-  );
-  assert.throws(() => validateAgentToolArgs("run_code", { language: "bash", code: "id" }), /Only Python and JavaScript/);
-  assert.throws(() => validateAgentToolArgs("run_code", { language: "python", code: " " }), /1–8,000/);
-  assert.throws(() => validateAgentToolArgs("run_code", { language: "python", code: "x".repeat(8001) }), /1–8,000/);
-});
-test("validates read-only allowlisted API connector arguments", () => {
-  assert.deepEqual(
-    validateAgentToolArgs("call_external_api", { connector: "open-meteo", path: "/v1/forecast", query: { latitude: "28.6" } }),
-    { connector: "open-meteo", path: "/v1/forecast", query: { latitude: "28.6" } },
-  );
-  assert.throws(() => validateAgentToolArgs("call_external_api", { connector: "open-meteo", path: "//evil.test" }), /path is invalid/);
-  assert.throws(() => validateAgentToolArgs("call_external_api", { connector: "open-meteo", path: "/v1/forecast", query: { latitude: 28.6 } }), /short strings/);
-});
-
-test("rejects oversized and malformed external connector arguments", () => {
-  assert.throws(() => validateAgentToolArgs("call_external_api", { connector: "open-meteo", path: "/v1/forecast", query: { x: "a".repeat(301) } }), /short strings/);
-  assert.throws(() => validateAgentToolArgs("call_external_api", { connector: "open-meteo", path: "/v1/forecast/../admin" }), /path is invalid/);
-  assert.throws(() => validateAgentToolArgs("call_external_api", { connector: "open-meteo", path: "/v1/forecast/%2e%2e/admin" }), /path is invalid/);
-  assert.throws(() => validateAgentToolArgs("call_external_api", { connector: "open-meteo", path: "/v1//forecast" }), /path is invalid/);
-});

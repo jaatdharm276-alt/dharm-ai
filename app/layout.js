@@ -2,18 +2,18 @@ import "./globals.css";
 import PwaRegister from "./pwa-register";
 
 export const metadata = {
-  title: "DHARM AI",
-  description: "Independent AI platform by Dharmraj Jat.",
-  applicationName: "DHARM AI",
+  title: "ORION AI",
+  description: "Your Intelligent Companion",
+  applicationName: "ORION AI",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "DHARM AI",
+    title: "ORION AI",
   },
   icons: {
-    icon: "/dharm-icon.svg",
-    apple: "/dharm-icon.svg",
+    icon: "/orion-icon.svg",
+    apple: "/orion-icon.svg",
   },
 };
 
