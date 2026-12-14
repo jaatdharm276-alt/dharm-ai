@@ -357,6 +357,7 @@ export default function DharmChat() {
         </a>
         <nav className="dharm-nav" aria-label="Main navigation">
           <button type="button" onClick={() => setAgentMode((value) => !value)} aria-pressed={agentMode}>{agentMode ? "Agent mode: On" : "Agent mode: Off"}</button>
+          <a href="/dharm/experience">Galaxy Center</a>
           <button type="button" onClick={() => { window.location.href = "/dharm/workspace"; }}>Workspace</button>
           <button type="button" onClick={startNewChat}>New chat</button>
         </nav>
