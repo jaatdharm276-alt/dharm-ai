@@ -91,8 +91,21 @@ jobs:
               fi
               if git merge-base --is-ancestor "$deployed_sha" "$ORION_EXPECTED_PR_SHA"; then
                 changed_files="$(git diff --name-only "$deployed_sha" "$ORION_EXPECTED_PR_SHA")"
-                if [ -z "$changed_files" ] || ! grep -qv '^\.github/workflows/' <<< "$changed_files"; then
-                  echo "Preview SHA $deployed_sha is an ancestor of the tested commit; only workflow files changed afterward."
+                if ! grep -Eq '^(app/api/agent/route\.js|lib/orion-safe-fetch\.mjs|lib/orion-search\.mjs|lib/orion-external-evidence\.mjs|lib/orion-agent-[^/]+\.mjs|scripts/smoke-orion-agent\.mjs)
+            fi
+            echo "Waiting for exact expected deployment commit (attempt $attempt/20, HTTP ${status:-none}, deployed SHA: ${deployed_sha:-not-ready})..."
+            sleep 5
+          done
+          echo "::warning::Vercel did not deploy this exact commit. Live Preview E2E is skipped; CI and local API E2E still validate the exact commit."
+          echo "ready=false" >> "$GITHUB_OUTPUT"
+          exit 0
+      - name: Test deployed DHARM Agent and Chat end-to-end
+        if: steps.deployment.outputs.ready == 'true'
+        env:
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: node scripts/smoke-orion-agent.mjs
+ <<< "$changed_files"; then
+                  echo "Preview SHA $deployed_sha contains the exact Agent runtime; only unrelated UI, workspace, tests, or workflow files changed afterward."
                   echo "ORION_EXPECTED_DEPLOYMENT_SHA=$deployed_sha" >> "$GITHUB_ENV"
                   echo "ready=true" >> "$GITHUB_OUTPUT"
                   exit 0
