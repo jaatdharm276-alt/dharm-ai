@@ -1,0 +1,64 @@
+name: DHARM Preview Workspace Live E2E
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/api/workspace/**"
+      - "lib/orion-workspace-*.mjs"
+      - "scripts/smoke-orion-workspace.mjs"
+      - ".github/workflows/dharm-preview-workspace-e2e.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dharm-preview-workspace-e2e-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview-cloud-files-live-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      ORION_WORKSPACE_URL: https://dharm-ai-git-fix-dharm-mobile-layout-and-capabi-010434-dharm-ai.vercel.app
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Checkout exact PR revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Wait for exact protected Preview deployment
+        shell: bash
+        run: |
+          if [ -z "$VERCEL_AUTOMATION_BYPASS_SECRET" ]; then
+            echo "::error::VERCEL_AUTOMATION_BYPASS_SECRET is not configured."
+            exit 1
+          fi
+          ready=false
+          for attempt in $(seq 1 36); do
+            actual_sha=$(curl --silent --show-error --head \
+              -H "x-vercel-protection-bypass: $VERCEL_AUTOMATION_BYPASS_SECRET" \
+              "$ORION_WORKSPACE_URL/api/health" 2>/dev/null | \
+              awk 'tolower($1) == "x-orion-deployment-sha:" {gsub("\\r", "", $2); print $2}' | tail -n 1)
+            if [ "$actual_sha" = "$EXPECTED_SHA" ]; then
+              ready=true
+              break
+            fi
+            sleep 10
+          done
+          if [ "$ready" != "true" ]; then
+            echo "::error::Preview did not serve exact PR commit $EXPECTED_SHA (observed: ${actual_sha:-missing})."
+            exit 1
+          fi
+          echo "Preview serves exact PR commit $actual_sha"
+
+      - name: Run real private Blob CRUD and session-isolation E2E
+        run: node scripts/smoke-orion-workspace.mjs
