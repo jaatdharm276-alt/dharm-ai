@@ -324,7 +324,7 @@ async function searchWeb(query, signal, objective = "", sourceObjective = object
     host === "education.gov.in" || host.endsWith(".education.gov.in")
   );
   if (isIndianOfficialHost) {
-    const explicitUrls = [...String(sourceObjective || "").matchAll(/https:\/\/[^\\s"'<>]+/gi)]
+    const explicitUrls = [...String(sourceObjective || "").matchAll(/https:\/\/[^\s"'<>]+/gi)]
       .map((match) => match[0].replace(/[),.;!?]+$/, ""))
       .filter((value) => {
         try {
