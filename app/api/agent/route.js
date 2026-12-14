@@ -6,7 +6,7 @@ import { calculateSafely } from "../../../lib/orion-tools.mjs";
 import { convertUnits } from "../../../lib/orion-units.mjs";
 import { analyzeText } from "../../../lib/orion-text.mjs";
 import { getExternalSearchPolicy } from "../../../lib/orion-cost-policy.mjs";
-import { buildTavilySearchRequest, normalizeTavilySearchResults, normalizeBingRssResults, normalizeBingHtmlResults, normalizeDuckDuckGoHtmlResults, normalizeJinaReaderDocument, upgradeExplicitHostUrls } from "../../../lib/orion-search.mjs";
+import { buildTavilySearchRequest, normalizeTavilySearchResults, normalizeBingRssResults, normalizeBingHtmlResults, normalizeDuckDuckGoHtmlResults, normalizeJinaReaderDocument, upgradeExplicitHostUrls, isUsableSearchResultUrl } from "../../../lib/orion-search.mjs";
 import { fetchWithRetry } from "../../../lib/orion-retry.mjs";
 import { runSpecialistsInParallel } from "../../../lib/orion-agent-coordination.mjs";
 import { buildPartialRecoveryAnswer } from "../../../lib/orion-agent-recovery.mjs";
@@ -338,7 +338,7 @@ async function searchWeb(query, signal, objective = "") {
         limit: SEARCH_POLICY.maxResults,
         accessMode: SEARCH_POLICY.authMode,
       });
-      const eligibleResults = filterExplicitlyRequestedHosts(upgradeExplicitHostUrls(normalized.results, objective), objective);
+      const eligibleResults = filterExplicitlyRequestedHosts(upgradeExplicitHostUrls(normalized.results, objective).filter((source) => isUsableSearchResultUrl(source?.url)), objective);
       const relevantResults = await enrichThenFilterAgentSources(eligibleResults, objective, (candidates) => enrichSearchResultsWithPageContent(candidates, signal));
       if (relevantResults.length) {
         return { ...normalized, results: relevantResults };
@@ -413,7 +413,7 @@ async function searchWeb(query, signal, objective = "") {
             limit: SEARCH_POLICY.maxResults,
             provider: provider.name,
           });
-      const eligibleResults = filterExplicitlyRequestedHosts(upgradeExplicitHostUrls(fallback.results, objective), objective);
+      const eligibleResults = filterExplicitlyRequestedHosts(upgradeExplicitHostUrls(fallback.results, objective).filter((source) => isUsableSearchResultUrl(source?.url)), objective);
       const relevantResults = await enrichThenFilterAgentSources(eligibleResults, objective, (candidates) => enrichSearchResultsWithPageContent(candidates, signal));
       if (relevantResults.length) {
         return { ...fallback, results: relevantResults, fallbackReason: tavilyFailure };
