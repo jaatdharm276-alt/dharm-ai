@@ -684,11 +684,12 @@ async function callGeminiModel(messages, options = {}, signal) {
 
 async function callModel(messages, options = {}, signal) {
   const apiKey = process.env.GROQ_API_KEY;
-  if (process.env.ORION_FORCE_GEMINI_FALLBACK === "true" && process.env.GEMINI_API_KEY) {
+  const geminiFallbackEnabled = process.env.GEMINI_FALLBACK_ENABLED === "true";
+  if (geminiFallbackEnabled && process.env.ORION_FORCE_GEMINI_FALLBACK === "true" && process.env.GEMINI_API_KEY) {
     return callGeminiModel(messages, options, signal);
   }
   if (!apiKey) {
-    if (process.env.GEMINI_API_KEY) return callGeminiModel(messages, options, signal);
+    if (geminiFallbackEnabled && process.env.GEMINI_API_KEY) return callGeminiModel(messages, options, signal);
     const error = new Error("No AI provider key is configured.");
     error.code = "AI_PROVIDER_KEY_MISSING";
     throw error;
@@ -748,7 +749,7 @@ async function callModel(messages, options = {}, signal) {
     if (timeoutSignal.aborted && !signal?.aborted) {
       error.code = error.code || "GROQ_REQUEST_TIMEOUT";
     }
-    if (["GROQ_RATE_LIMITED", "GROQ_PROVIDER_UNAVAILABLE", "GROQ_REQUEST_TIMEOUT"].includes(error?.code) && process.env.GEMINI_API_KEY) {
+    if (geminiFallbackEnabled && ["GROQ_RATE_LIMITED", "GROQ_PROVIDER_UNAVAILABLE", "GROQ_REQUEST_TIMEOUT"].includes(error?.code) && process.env.GEMINI_API_KEY) {
       try {
         console.warn("ORION Groq unavailable; switching to Gemini free-tier fallback.");
         return await callGeminiModel(messages, options, signal);
@@ -958,7 +959,7 @@ function runAgent(body, signal, cookieHeader = "", brand = "ORION AI") {
     });
   }
 
-  if (!process.env.GROQ_API_KEY) {
+  if (!process.env.GROQ_API_KEY && !(process.env.GEMINI_FALLBACK_ENABLED === "true" && process.env.GEMINI_API_KEY)) {
     return errorResponse(
       brand === "DHARM AI"
         ? "DHARM AI Agent सेवा फिलहाल उपलब्ध नहीं है। कृपया कुछ देर बाद दोबारा प्रयास करें."
