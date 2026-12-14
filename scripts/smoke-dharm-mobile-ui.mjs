@@ -21,7 +21,7 @@ try {
   await landing.getByRole("heading", { name: /Welcome to ORION AI/ }).waitFor();
   assert.equal(await landing.title(), "ORION AI");
 
-  const orionManifestResponse = await landing.request.get(base + "/orion/manifest.webmanifest");
+  const orionManifestResponse = await landing.request.get(base + "/orion-manifest.webmanifest");
   assert.equal(orionManifestResponse.status(), 200);
   assert.equal((await orionManifestResponse.json()).name, "ORION AI");
   results.push({ routes: "PASS", rootBrand: "DHARM AI", preservedOrion: "PASS", separatePwaManifests: "PASS" });

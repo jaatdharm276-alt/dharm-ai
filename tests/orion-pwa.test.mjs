@@ -7,7 +7,7 @@ const serviceWorker = await readFile(new URL("../public/sw.js", import.meta.url)
 const layout = await readFile(new URL("../app/layout.js", import.meta.url), "utf8");
 const home = await readFile(new URL("../app/page.js", import.meta.url), "utf8");
 const orionLayout = await readFile(new URL("../app/orion/layout.js", import.meta.url), "utf8");
-const orionManifest = await readFile(new URL("../app/orion/manifest.js", import.meta.url), "utf8");
+const orionManifest = JSON.parse(await readFile(new URL("../public/orion-manifest.webmanifest", import.meta.url), "utf8"));
 const orionPage = await readFile(new URL("../app/orion/page.jsx", import.meta.url), "utf8");
 
 test("root PWA manifest identifies DHARM AI and uses its icon", () => {
@@ -19,7 +19,7 @@ test("root PWA manifest identifies DHARM AI and uses its icon", () => {
 
 test("ORION retains a separate install manifest and app route", () => {
   assert.match(orionLayout, /manifest: "\/orion\/manifest\.webmanifest"/);
-  assert.match(orionManifest, /name: "ORION AI"/);
+  assert.equal(orionManifest.name, "ORION AI");
   assert.match(orionManifest, /start_url: "\/orion\/"/);
   assert.match(orionPage, /extractSources\(message\.content\)/);
   assert.match(orionPage, /Sources & references/);
