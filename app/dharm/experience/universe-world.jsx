@@ -70,6 +70,31 @@ function sphere(radius, latitudes = 24, longitudes = 32) {
   }
   return { vertices: new Float32Array(vertices), indices: new Uint16Array(indices) };
 }
+function brainGeometry() {
+  const vertices = [], indices = [];
+  const latitudes = 36, longitudes = 64;
+  for (let y = 0; y <= latitudes; y++) {
+    const theta = y * Math.PI / latitudes;
+    for (let x = 0; x <= longitudes; x++) {
+      const phi = x * Math.PI * 2 / longitudes;
+      const nx = Math.sin(theta) * Math.cos(phi);
+      const ny = Math.cos(theta);
+      const nz = Math.sin(theta) * Math.sin(phi);
+      const foldA = Math.sin(phi * 9 + theta * 3) * Math.sin(theta * 7);
+      const foldB = Math.sin(phi * 15 - theta * 5) * Math.sin(theta * 11);
+      const seam = Math.exp(-Math.pow(nx / 0.075, 2));
+      const radius = 1 + foldA * 0.045 + foldB * 0.018 - seam * 0.055;
+      const lobe = nx < 0 ? -1 : 1;
+      vertices.push(nx * 0.68 * radius + lobe * 0.018, ny * 0.48 * radius, nz * 0.31 * radius);
+    }
+  }
+  for (let y = 0; y < latitudes; y++) for (let x = 0; x < longitudes; x++) {
+    const a = y * (longitudes + 1) + x, b = a + longitudes + 1;
+    indices.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+  return { vertices: new Float32Array(vertices), indices: new Uint16Array(indices) };
+}
+
 function perspective(fov, aspect, near, far) {
   const f = 1 / Math.tan(fov / 2), nf = 1 / (near - far);
   return new Float32Array([f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0]);
@@ -105,6 +130,7 @@ export default function UniverseWorld() {
       const aPosition=gl.getAttribLocation(program,"aPosition"), uMvp=gl.getUniformLocation(program,"uMvp"), uColor=gl.getUniformLocation(program,"uColor"), uGlow=gl.getUniformLocation(program,"uGlow"), uPointSize=gl.getUniformLocation(program,"uPointSize"), uIsPoint=gl.getUniformLocation(program,"uIsPoint");
       const createMesh=(data,mode)=>{const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,data.vertices,gl.STATIC_DRAW);buffers.push(vb);let ib=null;if(data.indices){ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,data.indices,gl.STATIC_DRAW);buffers.push(ib);}return {vb,ib,count:data.indices?.length||data.vertices.length/3,mode};};
       const unit=sphere(1,28,36);
+      const brainMesh=createMesh(brainGeometry(),gl.TRIANGLES);
       objects=WORLDS.map(item=>({...item,mesh:createMesh(unit,gl.TRIANGLES)}));
       const starData=new Float32Array(1600*3);
       for(let i=0;i<1600;i++){const r=18+Math.random()*42, a=Math.random()*Math.PI*2, z=(Math.random()-.5)*34;starData[i*3]=Math.cos(a)*r;starData[i*3+1]=Math.sin(a)*r;starData[i*3+2]=z;}
@@ -125,6 +151,8 @@ export default function UniverseWorld() {
           const model=multiply(translation(x,0,z),multiply(rotationY(elapsed*.22),scale(item.radius,item.radius,item.radius)));
           drawMesh(item.mesh,multiply(vp,model),item.color,item.glow);
         }
+        const brainModel=multiply(translation(0,0,1.08),multiply(rotationY(elapsed*.12),scale(1,1,1)));
+        drawMesh(brainMesh,multiply(vp,brainModel),[1.0,.43,.55],.72);
         raf=requestAnimationFrame(render);
       };
       raf=requestAnimationFrame(render);
