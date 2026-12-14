@@ -1053,8 +1053,13 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
         message,
         signal,
         {
-          reasoning_effort: "low",
-          response_format: { type: "json_object" },
+          // Keep verifier requests on the same broadly supported Groq chat
+          // contract as the primary agent. The prompt requests JSON, while
+          // parseVerifierOutput also accepts the legacy line-based format.
+          // Avoid optional reasoning/JSON-mode fields that can trigger HTTP
+          // 400 on provider/model combinations.
+          temperature: 0.2,
+          max_tokens: 700,
         },
         brand
       ), {
