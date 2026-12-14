@@ -213,8 +213,8 @@ export default function DharmExperience() {
   return <main className="dharm-experience poster-app">
     <div className="poster-stars" aria-hidden="true" />
     <header className="poster-topbar">
-      <a className="poster-brand" href="/dharm/" aria-label="DHARM AI home"><span className="poster-brand-mark">D</span><span>DHARM AI</span></a>
-      <div className="poster-orion-brand"><span>✦</span> ORION AI</div>
+      <a className="poster-brand" href="/dharm/" aria-label="DHARM AI home"><span className="poster-brand-mark">D</span><span className="poster-brand-copy">DHARM AI<small>The Next-Gen AGI Platform</small></span></a>
+      <div className="poster-orion-brand"><span>✦</span><div>ORION AI<small>Your Intelligent Companion</small></div></div>
       <div className="poster-system-status"><i />{status}</div>
     </header>
 
@@ -226,6 +226,7 @@ export default function DharmExperience() {
     </div>
 
     <div className="poster-layout">
+      <div className="poster-ai-avatar" aria-hidden="true"><span>✦</span></div>
       <aside className="poster-rail poster-left" aria-label="DHARM AI capabilities">
         {LEFT_FEATURES.map((item) => <FeatureCard key={item.id} item={item} onAction={runFeature} />)}
       </aside>
