@@ -182,3 +182,11 @@ test("DHARM chat exposes real voice input and preserves manual scroll intent", a
   assert.match(chat, /shouldAutoScrollRef\.current/);
   assert.match(chat, /aria-label=\{voiceListening \? "Stop voice input" : "Start voice input"\}/);
 });
+
+test("DHARM Agent progress SSE events are rendered as accessible status", async () => {
+  const chat = await readFile(new URL("../app/dharm/dharm-chat.jsx", import.meta.url), "utf8");
+  assert.match(chat, /parsed\?\.orion_status/);
+  assert.match(chat, /onStatus\(parsed\.orion_status\)/);
+  assert.match(chat, /className="dharm-agent-status"/);
+  assert.match(chat, /aria-live="polite">✦ \{agentStatus\}/);
+});
