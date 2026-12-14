@@ -18,9 +18,9 @@ test("root PWA manifest identifies DHARM AI and uses its icon", () => {
 });
 
 test("ORION retains a separate install manifest and app route", () => {
-  assert.match(orionLayout, /manifest: "\/orion\/manifest\.webmanifest"/);
+  assert.match(orionLayout, /manifest: "\/orion-manifest\.webmanifest"/);
   assert.equal(orionManifest.name, "ORION AI");
-  assert.match(orionManifest, /start_url: "\/orion\/"/);
+  assert.equal(orionManifest.start_url, "/orion/");
   assert.match(orionPage, /extractSources\(message\.content\)/);
   assert.match(orionPage, /Sources & references/);
 });
