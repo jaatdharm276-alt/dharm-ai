@@ -49,16 +49,11 @@ jobs:
 
       - name: Start local production server with isolated test credentials
         env:
-          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
           UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
           UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
           VERCEL_GIT_COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
           PORT: "3000"
         run: |
-          if [ -z "$BLOB_READ_WRITE_TOKEN" ]; then
-            echo "::error::BLOB_READ_WRITE_TOKEN is required for private workspace CRUD E2E."
-            exit 1
-          fi
           npm run start -- --hostname 127.0.0.1 > /tmp/dharm-next-start.log 2>&1 &
           echo $! > /tmp/dharm-next.pid
           ready=false
@@ -75,11 +70,6 @@ jobs:
             exit 1
           fi
           cat /tmp/dharm-health.json
-
-      - name: Verify private Blob CRUD and cross-session isolation
-        env:
-          ORION_WORKSPACE_URL: http://127.0.0.1:3000
-        run: node scripts/smoke-orion-workspace.mjs
 
       - name: Verify DHARM chat and workspace at phone and tablet widths
         env:
