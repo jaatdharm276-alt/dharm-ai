@@ -6,6 +6,27 @@ const browser = await chromium.launch({ headless: true });
 const results = [];
 
 try {
+  // The public root must lead to DHARM AI, while the legacy ORION app stays reachable.
+  const landing = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await landing.goto(base + "/", { waitUntil: "networkidle" });
+  await landing.waitForURL("**/dharm/");
+  await landing.getByRole("heading", { name: "What can I help you with?" }).waitFor();
+  assert.match(await landing.title(), /DHARM AI/i);
+
+  const dharmManifestResponse = await landing.request.get(base + "/manifest.json");
+  assert.equal(dharmManifestResponse.status(), 200);
+  assert.equal((await dharmManifestResponse.json()).name, "DHARM AI");
+
+  await landing.goto(base + "/orion/", { waitUntil: "networkidle" });
+  await landing.getByRole("heading", { name: /Welcome to ORION AI/ }).waitFor();
+  assert.equal(await landing.title(), "ORION AI");
+
+  const orionManifestResponse = await landing.request.get(base + "/orion/manifest.webmanifest");
+  assert.equal(orionManifestResponse.status(), 200);
+  assert.equal((await orionManifestResponse.json()).name, "ORION AI");
+  results.push({ routes: "PASS", rootBrand: "DHARM AI", preservedOrion: "PASS", separatePwaManifests: "PASS" });
+  await landing.close();
+
   for (const viewport of [{ width: 360, height: 800 }, { width: 390, height: 844 }, { width: 768, height: 1024 }]) {
     const page = await browser.newPage({ viewport });
     await page.route("**/api/workspace/files", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ files: [], quota: { maxFiles: 100, maxTotalBytes: 52428800, maxFileBytes: 10485760 } }) }));
