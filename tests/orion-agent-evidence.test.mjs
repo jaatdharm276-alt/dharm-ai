@@ -175,3 +175,32 @@ test("rejects stale and undated results for current-news requests", async () => 
     assert.deepEqual(filtered.map((item) => item.title), [current.title]);
   } finally { Date.now = originalNow; }
 });
+
+
+test("matches broad India news requests written in Hinglish without weakening freshness checks", () => {
+  const now = Date.parse("2026-12-14T02:00:00Z");
+  const originalNow = Date.now;
+  Date.now = () => now;
+  try {
+    const objective = "Aaj ki India ki latest news sources ke saath batao";
+    const currentNews = {
+      title: "India latest headlines: national news updates",
+      content: "Latest headlines and breaking news from India.",
+      publishedAt: "2026-12-14T01:30:00Z",
+    };
+    const unrelated = {
+      title: "India travel guide",
+      content: "Tourism destinations and travel advice in India.",
+      publishedAt: "2026-12-14T01:30:00Z",
+    };
+    const stale = {
+      title: "India latest news headlines",
+      content: "Breaking news from India.",
+      publishedAt: "2026-12-01T01:30:00Z",
+    };
+    assert.equal(isRelevantAgentSource(currentNews, objective), true);
+    assert.deepEqual(filterRelevantAgentSources([currentNews, unrelated, stale], objective), [currentNews]);
+  } finally {
+    Date.now = originalNow;
+  }
+});
