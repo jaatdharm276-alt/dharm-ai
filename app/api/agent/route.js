@@ -307,12 +307,18 @@ async function enrichSearchResultsWithPageContent(results, signal) {
   }));
 }
 
-function getExplicitlyRequestedHosts(objective = "") {
+export function getExplicitlyRequestedHosts(objective = "") {
   const objectiveText = String(objective || "");
-  if (!/(?:\bonly\b|केवल)/i.test(objectiveText)) return [];
-  return [...new Set([...objectiveText.matchAll(/\b((?:[a-z0-9-]+\.)+[a-z]{2,})\b/gi)]
-    .map((match) => match[1].toLowerCase())
-    .filter((host) => !host.endsWith(".example")))];
+  // A domain or HTTPS URL explicitly supplied in the task is an evidence
+  // constraint even when the user does not literally say "only". Requiring
+  // the word "only" silently disabled the official-page fallback for normal
+  // requests such as "according to this page at https://example.gov/...".
+  const explicitUrls = [...objectiveText.matchAll(/https:\/\/([^/\s"'<>?#]+)/gi)]
+    .map((match) => match[1].toLowerCase().replace(/:\d+$/, "").replace(/\.$/, ""));
+  const namedDomains = [...objectiveText.matchAll(/\b((?:[a-z0-9-]+\.)+[a-z]{2,})\b/gi)]
+    .map((match) => match[1].toLowerCase());
+  return [...new Set([...explicitUrls, ...namedDomains])]
+    .filter((host) => !host.endsWith(".example") && host.includes("."));
 }
 
 function filterExplicitlyRequestedHosts(results, objective = "") {
