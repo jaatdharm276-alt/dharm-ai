@@ -892,7 +892,7 @@ function runAgent(body, signal, cookieHeader = "", brand = "ORION AI") {
     });
   }
 
-  if (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY) {
+  if (!process.env.GROQ_API_KEY) {
     return errorResponse(
       brand === "DHARM AI"
         ? "DHARM AI Agent सेवा फिलहाल उपलब्ध नहीं है। कृपया कुछ देर बाद दोबारा प्रयास करें."
