@@ -1,18 +1,17 @@
-name: DHARM Agent and Chat Validation
+name: DHARM Agent and Chat E2E
 
 on:
   pull_request:
-    branches: [main]
   push:
     branches:
-      - fix/dharm-mobile-layout-and-capability-answers
+      - fix/dharm-zero-cost-provider-guard-2026-12-14
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: dharm-agent-validation-${{ github.event.pull_request.number || github.ref }}
+  group: dharm-agent-e2e-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
