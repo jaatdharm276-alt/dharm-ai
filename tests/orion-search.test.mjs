@@ -129,3 +129,13 @@ test("preserves publication dates from Tavily and RSS news results", () => {
   const rss = normalizeBingRssResults("<rss><channel><item><title>Rajasthan update</title><link>https://example.org/rajasthan</link><description>Rajasthan news</description><pubDate>Sat, 12 Dec 2026 08:00:00 GMT</pubDate></item></channel></rss>");
   assert.equal(rss.results[0].publishedAt, "Sat, 12 Dec 2026 08:00:00 GMT");
 });
+
+
+test("rejects Google Translate proxy pages and crawler metadata as search evidence", async () => {
+  const { isUsableSearchResultUrl } = await import("../lib/orion-search.mjs");
+  assert.equal(isUsableSearchResultUrl("https://translate.google.co.in/details"), false);
+  assert.equal(isUsableSearchResultUrl("https://translate.google.co.in/robots.txt"), false);
+  assert.equal(isUsableSearchResultUrl("https://www.google.com/robots.txt"), false);
+  assert.equal(isUsableSearchResultUrl("https://pib.gov.in/PressReleasePage.aspx"), true);
+  assert.equal(isUsableSearchResultUrl("javascript:alert(1)"), false);
+});
