@@ -45,6 +45,11 @@ export async function handleEgressRequest(request, env, fetchImpl = fetch) {
   if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
   if (!env.ORION_EGRESS_TOKEN || request.headers.get("authorization") !== "Bearer " + env.ORION_EGRESS_TOKEN)
     return json({ error: "Unauthorized." }, 401);
+  // Cloudflare fetch() does not expose/pin the resolved socket IP. Keep all outbound
+  // traffic disabled until an independently enforced provider-side egress policy
+  // and live negative tests have been verified by the operator.
+  if (env.ORION_EGRESS_PROVIDER_EGRESS_POLICY_VERIFIED !== "true")
+    return json({ error: "Provider-side egress isolation is not verified; outbound requests are disabled." }, 503);
   const allowedHosts = new Set(String(env.ORION_EGRESS_ALLOWED_HOSTS || "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean));
   if (allowedHosts.size === 0) return json({ error: "Egress allowlist is empty; request denied." }, 503);
   let payload;
