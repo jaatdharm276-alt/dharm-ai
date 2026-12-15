@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { handleEgressRequest } from "../src/index.js";
 
-const env = { ORION_EGRESS_TOKEN: "test-secret", ORION_EGRESS_ALLOWED_HOSTS: "example.com,docs.example.org" };
+const env = { ORION_EGRESS_TOKEN: "test-secret", ORION_EGRESS_ALLOWED_HOSTS: "example.com,docs.example.org", ORION_EGRESS_PROVIDER_EGRESS_POLICY_VERIFIED: "true" };
 const req = (url, token = "test-secret") => new Request("https://worker.test/fetch", {
   method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify({ url }),
 });
@@ -46,4 +46,15 @@ test("bounds upstream response size", async () => {
   const response = await handleEgressRequest(req("https://example.com"), env, async () =>
     new Response("x".repeat(70 * 1024), { status: 200 }));
   assert.equal(response.status, 502);
+});
+
+test("keeps outbound fetch disabled until provider-side egress isolation is explicitly verified", async () => {
+  let calls = 0;
+  const response = await handleEgressRequest(req("https://example.com"), {
+    ORION_EGRESS_TOKEN: "test-secret",
+    ORION_EGRESS_ALLOWED_HOSTS: "example.com",
+  }, async () => { calls++; throw new Error("must remain disabled"); });
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /not verified/i);
+  assert.equal(calls, 0);
 });
