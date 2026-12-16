@@ -29,6 +29,7 @@ export default function DharmExperience() {
   const [mode, setMode] = useState("chat");
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState([]);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
   const [voiceAvailable, setVoiceAvailable] = useState(false);
@@ -38,6 +39,7 @@ export default function DharmExperience() {
   const [error, setError] = useState("");
   const recognitionRef = useRef(null);
   const chatEndRef = useRef(null);
+  const messagesRef = useRef(null);
   const abortRef = useRef(null);
   const shouldAutoScroll = useRef(true);
 
@@ -58,12 +60,17 @@ export default function DharmExperience() {
     try {
       const saved = JSON.parse(window.localStorage.getItem("dharm-ai:chat-history:v1") || "[]");
       if (Array.isArray(saved)) setMessages(saved.filter((m) => m && ["user", "assistant"].includes(m.role) && typeof m.content === "string").slice(-40));
-    } catch {}
+    } catch {
+      // Invalid or unavailable browser storage must not prevent the chat from loading.
+    } finally {
+      setHistoryLoaded(true);
+    }
   }, []);
 
   useEffect(() => {
+    if (!historyLoaded) return;
     try { window.localStorage.setItem("dharm-ai:chat-history:v1", JSON.stringify(messages.slice(-40))); } catch {}
-  }, [messages]);
+  }, [messages, historyLoaded]);
 
   useEffect(() => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -87,12 +94,14 @@ export default function DharmExperience() {
   }, []);
 
   useEffect(() => {
+    const container = messagesRef.current;
+    if (!container) return undefined;
     const onScroll = () => {
-      const remaining = document.documentElement.scrollHeight - window.scrollY - window.innerHeight;
-      shouldAutoScroll.current = remaining < 180;
+      const remaining = container.scrollHeight - container.scrollTop - container.clientHeight;
+      shouldAutoScroll.current = remaining < 48;
     };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    container.addEventListener("scroll", onScroll, { passive: true });
+    return () => container.removeEventListener("scroll", onScroll);
   }, []);
 
   useEffect(() => {
@@ -266,7 +275,7 @@ export default function DharmExperience() {
           <div className="poster-chat-heading"><span>✦</span><div><strong>Talk to DHARM AI</strong><small>{mode === "agent" ? "AGENT MODE ACTIVE" : "CHAT MODE"}</small></div>
             <div className="poster-chat-switch"><button type="button" className={mode === "chat" ? "selected" : ""} onClick={() => setMode("chat")}>CHAT</button><button type="button" className={mode === "agent" ? "selected" : ""} onClick={() => setMode("agent")}>AGENT</button></div>
           </div>
-          <div className="poster-messages">
+          <div className="poster-messages" ref={messagesRef}>
             {messages.length === 0 && <div className="poster-empty">Ask anything in Hindi / Hinglish…<small>Research · Create · Analyze · Learn</small></div>}
             {messages.map((message, index) => <article className={"poster-message " + message.role} key={index}><b>{message.role === "user" ? "YOU" : "DHARM AI"}</b><p>{message.content || (busy && index === messages.length - 1 ? "Thinking…" : "")}</p></article>)}
             <div ref={chatEndRef} />
