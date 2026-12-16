@@ -29,12 +29,23 @@ const RIGHT = [
 ];
 
 function SpiralGalaxy() {
-  return <div className="gh-galaxy" aria-label="Animated holographic spiral galaxy">
-    <div className="gh-galaxy-core" />
-    <div className="gh-galaxy-ring ring-one" />
-    <div className="gh-galaxy-ring ring-two" />
-    <div className="gh-galaxy-ring ring-three" />
-    <div className="gh-galaxy-particles" />
+  return <div className="gh-galaxy" role="img" aria-label="Animated holographic spiral galaxy">
+    <svg className="gh-galaxy-art" viewBox="0 0 720 300" aria-hidden="true">
+      <defs>
+        <radialGradient id="gh-g-core"><stop stopColor="#fff"/><stop offset=".18" stopColor="#f2d7ff"/><stop offset=".42" stopColor="#9b7cff"/><stop offset="1" stopColor="#172b8a" stopOpacity="0"/></radialGradient>
+        <linearGradient id="gh-g-arm" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#70f6ff" stopOpacity="0"/><stop offset=".38" stopColor="#63dfff"/><stop offset=".68" stopColor="#a68cff"/><stop offset="1" stopColor="#70eaff" stopOpacity="0"/></linearGradient>
+        <filter id="gh-g-glow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+      <g fill="none" stroke="url(#gh-g-arm)" strokeWidth="5" filter="url(#gh-g-glow)" strokeLinecap="round">
+        <path d="M360 150 C445 92 548 100 590 143 C633 188 554 229 473 207 C387 184 319 107 238 104 C145 101 107 173 174 216 C246 263 342 214 381 164 C424 110 391 61 333 57 C265 52 207 97 181 139"/>
+        <path d="M360 150 C275 208 172 200 130 157 C87 112 166 71 247 93 C333 116 401 193 482 196 C575 199 613 127 546 84 C474 37 378 86 339 136 C296 190 329 239 387 243 C455 248 513 203 539 161"/>
+        <path d="M360 150 C430 130 496 144 514 171 C532 198 481 211 433 188 C379 162 341 110 289 109 C231 108 205 153 239 184 C276 218 344 198 370 164"/>
+      </g>
+      <g fill="#b7f8ff" opacity=".9"><circle cx="155" cy="122" r="2"/><circle cx="550" cy="209" r="2.5"/><circle cx="472" cy="66" r="2"/><circle cx="252" cy="237" r="2"/></g>
+      <circle cx="360" cy="150" r="49" fill="url(#gh-g-core)" filter="url(#gh-g-glow)"/>
+      <circle cx="360" cy="150" r="8" fill="#fff"/>
+    </svg>
+    <span className="gh-galaxy-caption">DHARM GALACTIC CORE</span>
   </div>;
 }
 
@@ -204,7 +215,25 @@ export default function DharmGalaxyHome() {
     </div>
 
     <section className="gh-stage">
-      <div className="gh-ai-head" aria-label="Holographic AI avatar"><div className="gh-head-halo" /><div className="gh-head-orbit orbit-a" /><div className="gh-head-orbit orbit-b" /><div className="gh-head-silhouette"><i/><b/><span/></div><div className="gh-forehead-star">✧</div></div>
+      <div className="gh-ai-head" role="img" aria-label="Holographic humanoid AI avatar">
+        <div className="gh-head-halo" />
+        <div className="gh-head-orbit orbit-a" /><div className="gh-head-orbit orbit-b" /><div className="gh-head-orbit orbit-c" />
+        <svg className="gh-human-avatar" viewBox="0 0 240 280" aria-hidden="true">
+          <defs>
+            <linearGradient id="gh-face" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#e9ffff"/><stop offset=".25" stopColor="#7bdfff"/><stop offset=".62" stopColor="#246bb4"/><stop offset="1" stopColor="#071b48"/></linearGradient>
+            <linearGradient id="gh-body" x1="0" y1="0" x2="1" y2="0"><stop stopColor="#0c2c62"/><stop offset=".5" stopColor="#8ceeff"/><stop offset="1" stopColor="#10275b"/></linearGradient>
+            <filter id="gh-human-glow"><feGaussianBlur stdDeviation="4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          </defs>
+          <path d="M42 276 Q47 215 91 194 L91 177 Q66 154 66 111 L66 79 Q66 25 120 18 Q174 25 174 79 L174 111 Q174 154 149 177 L149 194 Q193 215 198 276Z" fill="url(#gh-body)" stroke="#a9f5ff" strokeWidth="2" filter="url(#gh-human-glow)"/>
+          <path d="M77 104 Q72 40 120 34 Q168 40 163 104 L157 143 Q150 169 120 181 Q90 169 83 143Z" fill="url(#gh-face)" stroke="#c8fbff" strokeWidth="2"/>
+          <path d="M82 105 Q99 93 111 103 M129 103 Q143 93 158 105" fill="none" stroke="#d9ffff" strokeWidth="4" strokeLinecap="round"/>
+          <path d="M89 116 Q101 110 111 116 M129 116 Q140 110 151 116" fill="none" stroke="#073d83" strokeWidth="3" strokeLinecap="round"/>
+          <path d="M120 112 L116 137 L123 140 M104 155 Q120 163 136 155" fill="none" stroke="#d9ffff" strokeWidth="2.5" strokeLinecap="round"/>
+          <path d="M101 189 L120 218 L139 189" fill="none" stroke="#c5fbff" strokeWidth="2" opacity=".8"/>
+          <path d="M120 5 L126 20 L142 26 L126 32 L120 48 L114 32 L98 26 L114 20Z" fill="#fff" filter="url(#gh-human-glow)"/>
+        </svg>
+        <span className="gh-avatar-label">DHARM AI · NEURAL CORE</span>
+      </div>
 
       <aside className="gh-side gh-left">{LEFT.map((item,i)=><CapabilityCard key={item[1]} item={item} side={"left-card card-"+i}/>)}</aside>
       <aside className="gh-side gh-right">{RIGHT.map((item,i)=><CapabilityCard key={item[1]} item={item} side={"right-card card-"+i}/>)}</aside>
@@ -214,7 +243,9 @@ export default function DharmGalaxyHome() {
           <div className="gh-app-identity"><span className="gh-d-mark">D</span><span><b>DHARM AI</b><small>INTELLIGENCE CORE</small></span></div>
           <div className="gh-app-controls"><span className="gh-online"><i/> {status}</span><button onClick={startNewChat} aria-label="New chat">＋</button><a href="/dharm/workspace" aria-label="Workspace">▱</a></div>
         </header>
-        <nav className="gh-app-pills"><button className={agentMode?"active":""} onClick={()=>setAgentMode(v=>!v)}>✦ Agent mode: {agentMode?"On":"Off"}</button><a href="/dharm/experience">🪐 Galaxy Center</a><a href="/dharm/workspace">▱ Workspace</a><button onClick={startNewChat}>New chat</button></nav>
+        <nav className="gh-desktop-sidebar" aria-label="Main navigation">
+          <a href="/dharm/">⌂<small>Home</small></a><a href="#gh-chat" className="active">▤<small>Chat</small></a><a href="/dharm/experience">🪐<small>Galaxy</small></a><a href="/dharm/workspace">▱<small>Workspace</small></a><a href="#gh-capabilities">▦<small>Tools</small></a><a href="#gh-capabilities">▤<small>Memory</small></a><a href="#gh-capabilities">⚙<small>Settings</small></a>
+        </nav>\n        <nav className="gh-app-pills"><button className={agentMode?"active":""} onClick={()=>setAgentMode(v=>!v)}>✦ Agent mode: {agentMode?"On":"Off"}</button><a href="/dharm/experience">🪐 Galaxy Center</a><a href="/dharm/workspace">▱ Workspace</a><button onClick={startNewChat}>New chat</button></nav>
         <div className="gh-welcome"><h1>✨ Welcome to DHARM AI ✨</h1><p>ORION AI Galaxy Interface</p></div>
         <SpiralGalaxy />
         <div className="gh-system-tags"><span>🔵 DHARM AI CORE</span><span>🔹 AGENT</span><span>🩵 RESEARCH</span><span>🟣 WORKSPACE</span><span>🟢 VOICE</span></div>
