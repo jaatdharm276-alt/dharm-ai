@@ -149,3 +149,23 @@
  .gh-side{display:none}
 }
 @media(prefers-reduced-motion:reduce){.gh-galaxy-art g{animation:none}}
+
+
+/* Shared safe Markdown presentation for the primary Galaxy chat */
+.gh-message .dx-markdown{min-width:0;color:#dce9fb;font-size:13px;line-height:1.68;overflow-wrap:anywhere}
+.gh-message .dx-markdown p{white-space:pre-wrap;font-size:inherit;line-height:inherit;margin:8px 0}
+.gh-message .dx-markdown h3,.gh-message .dx-markdown h4,.gh-message .dx-markdown h5{color:#f4f9ff;line-height:1.35;margin:14px 0 7px}
+.gh-message .dx-markdown h3{font-size:17px}.gh-message .dx-markdown h4{font-size:15px}.gh-message .dx-markdown h5{font-size:13px}
+.gh-message .dx-markdown ul,.gh-message .dx-markdown ol{padding-left:22px;margin:8px 0}
+.gh-message .dx-markdown li{margin:4px 0}
+.gh-message .dx-markdown strong{color:#fff}
+.gh-message .dx-markdown a{color:#8fe7ff;text-decoration:underline;overflow-wrap:anywhere}
+.gh-message .dx-markdown blockquote{margin:10px 0;padding:8px 12px;border-left:3px solid #73dfff;background:#102846;border-radius:0 9px 9px 0}
+.gh-message .dx-inline-code,.gh-message .dx-code-block{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.gh-message .dx-inline-code{padding:2px 5px;border-radius:5px;background:#071326;color:#a9edff;font-size:.9em}
+.gh-message .dx-code-block{max-width:100%;overflow:auto;padding:11px;border:1px solid #78cfff35;border-radius:9px;background:#050d1d;color:#c8eaff;font-size:11px;white-space:pre}
+.gh-message .dx-table-wrap{max-width:100%;overflow-x:auto;margin:10px 0;border:1px solid #79cfff3d;border-radius:9px}
+.gh-message .dx-markdown-table{width:100%;border-collapse:collapse;font-size:11px;line-height:1.5}
+.gh-message .dx-markdown-table th,.gh-message .dx-markdown-table td{padding:7px 9px;border-bottom:1px solid #78cfff30;text-align:left;vertical-align:top;min-width:84px}
+.gh-message .dx-markdown-table th{background:#153457;color:#e8f8ff}
+.gh-message .dx-markdown-table tr:last-child td{border-bottom:0}
