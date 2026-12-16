@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import UniverseWorld from "./experience/universe-world";
+import MarkdownMessage from "./experience/markdown-message";
 import "./galaxy-home.css";
 
 const HISTORY_KEY = "dharm-ai:chat-history:v1";
@@ -254,7 +255,7 @@ export default function DharmGalaxyHome() {
         <section className="gh-chat" id="gh-chat">
           <header className="gh-chat-heading"><span className="gh-chat-spark">✦</span><span><b>Talk to DHARM AI</b><small>{agentMode?"AGENT MODE ACTIVE":"CHAT MODE"}</small></span><div className="gh-chat-modes"><button className={!agentMode?"selected":""} onClick={()=>setAgentMode(false)}>CHAT</button><button className={agentMode?"selected":""} onClick={()=>setAgentMode(true)}>AGENT</button></div></header>
           <div className="gh-messages" ref={messagePaneRef} aria-live="polite">
-            {messages.length===0 ? <div className="gh-empty"><span>Ask anything in Hindi / Hinglish...</span><small>Research · Create · Analyze · Learn</small></div> : messages.map((m,i)=><article key={i} className={"gh-message "+m.role}><b>{m.role==="user"?"YOU":"DHARM AI"}</b><p>{m.content || (busy && i===messages.length-1?"Thinking…":"")}</p></article>)}
+            {messages.length===0 ? <div className="gh-empty"><span>Ask anything in Hindi / Hinglish...</span><small>Research · Create · Analyze · Learn</small></div> : messages.map((m,i)=><article key={i} className={"gh-message "+m.role}><b>{m.role==="user"?"YOU":"DHARM AI"}</b>{m.content ? <MarkdownMessage content={m.content}/> : <p>{busy && i===messages.length-1?"Thinking…":""}</p>}</article>)}
           </div>
           {error && <p className="gh-error" role="alert">{error}</p>}
           <form className="gh-composer" onSubmit={e=>{e.preventDefault();sendMessage();}}>
