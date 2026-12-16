@@ -1,12 +1,12 @@
-import DharmChat from "./dharm-chat";
+import DharmGalaxyHome from "./galaxy-home";
 
 export const metadata = {
-  title: "DHARM AI — Independent AI Platform",
-  description: "Chat directly with DHARM AI, an independent AI platform.",
+  title: "DHARM AI — ORION AI Galaxy Interface",
+  description: "DHARM AI holographic galaxy dashboard with chat, agent, research, workspace and India node.",
   applicationName: "DHARM AI",
   robots: { index: true, follow: true },
 };
 
 export default function DharmDirectPage() {
-  return <DharmChat />;
+  return <DharmGalaxyHome />;
 }
