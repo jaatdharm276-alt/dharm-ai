@@ -10,7 +10,7 @@ try {
   const landing = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await landing.goto(base + "/", { waitUntil: "networkidle" });
   await landing.waitForURL((url) => url.pathname === "/dharm" || url.pathname === "/dharm/");
-  await landing.getByRole("heading", { name: "What can I help you with?" }).waitFor();
+  await landing.getByRole("heading", { name: /Welcome to DHARM AI/ }).waitFor();
   assert.match(await landing.title(), /DHARM AI/i);
 
   const dharmManifestResponse = await landing.request.get(base + "/manifest.json");
@@ -31,7 +31,7 @@ try {
     const page = await browser.newPage({ viewport });
     await page.route("**/api/workspace/files", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ files: [], quota: { maxFiles: 100, maxTotalBytes: 52428800, maxFileBytes: 10485760 } }) }));
     await page.goto(base + "/dharm/", { waitUntil: "networkidle" });
-    await page.getByRole("heading", { name: "What can I help you with?" }).waitFor();
+    await page.getByRole("heading", { name: /Welcome to DHARM AI/ }).waitFor();
     const chatMetrics = await page.evaluate(() => ({
       width: document.documentElement.clientWidth,
       scrollWidth: document.documentElement.scrollWidth,
@@ -39,8 +39,8 @@ try {
     }));
     assert.ok(chatMetrics.scrollWidth <= chatMetrics.width + 1, "DHARM chat must not overflow horizontally at " + viewport.width + "px: " + JSON.stringify(chatMetrics));
     assert.ok(chatMetrics.bodyScrollWidth <= chatMetrics.width + 1, "DHARM chat body must not overflow horizontally");
-    await page.getByRole("button", { name: /Start voice input|Voice input is not supported/ }).waitFor();
-    await page.getByRole("button", { name: "Workspace" }).click();
+    await page.getByRole("button", { name: "Voice input" }).waitFor();
+    await page.getByRole("link", { name: "Workspace", exact: true }).click();
     await page.waitForURL("**/dharm/workspace");
     await page.getByRole("heading", { name: "My private files" }).waitFor();
     const workspaceMetrics = await page.evaluate(() => ({
