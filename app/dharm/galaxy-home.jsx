@@ -246,7 +246,8 @@ export default function DharmGalaxyHome() {
         </header>
         <nav className="gh-desktop-sidebar" aria-label="Main navigation">
           <a href="/dharm/">⌂<small>Home</small></a><a href="#gh-chat" className="active">▤<small>Chat</small></a><a href="/dharm/experience">🪐<small>Galaxy</small></a><a href="/dharm/workspace">▱<small>Workspace</small></a><a href="#gh-capabilities">▦<small>Tools</small></a><a href="#gh-capabilities">▤<small>Memory</small></a><a href="#gh-capabilities">⚙<small>Settings</small></a>
-        </nav>\n        <nav className="gh-app-pills"><button className={agentMode?"active":""} onClick={()=>setAgentMode(v=>!v)}>✦ Agent mode: {agentMode?"On":"Off"}</button><a href="/dharm/experience">🪐 Galaxy Center</a><a href="/dharm/workspace">▱ Workspace</a><button onClick={startNewChat}>New chat</button></nav>
+        </nav>
+        <nav className="gh-app-pills"><button className={agentMode?"active":""} onClick={()=>setAgentMode(v=>!v)}>✦ Agent mode: {agentMode?"On":"Off"}</button><a href="/dharm/experience">🪐 Galaxy Center</a><a href="/dharm/workspace">▱ Workspace</a><button onClick={startNewChat}>New chat</button></nav>
         <div className="gh-welcome"><h1>✨ Welcome to DHARM AI ✨</h1><p>ORION AI Galaxy Interface</p></div>
         <SpiralGalaxy />
         <div className="gh-system-tags"><span>🔵 DHARM AI CORE</span><span>🔹 AGENT</span><span>🩵 RESEARCH</span><span>🟣 WORKSPACE</span><span>🟢 VOICE</span></div>
