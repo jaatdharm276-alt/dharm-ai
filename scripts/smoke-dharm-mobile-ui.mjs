@@ -31,7 +31,7 @@ try {
     const page = await browser.newPage({ viewport });
     await page.route("**/api/workspace/files", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ files: [], quota: { maxFiles: 100, maxTotalBytes: 52428800, maxFileBytes: 10485760 } }) }));
     await page.goto(base + "/dharm/", { waitUntil: "networkidle" });
-    await page.getByRole("heading", { name: "What can I help you with?" }).waitFor();
+    await page.getByRole("heading", { name: /Welcome to DHARM AI/ }).waitFor();
     const chatMetrics = await page.evaluate(() => ({
       width: document.documentElement.clientWidth,
       scrollWidth: document.documentElement.scrollWidth,
