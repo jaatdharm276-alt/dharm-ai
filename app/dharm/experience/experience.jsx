@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import "./experience.css";
+import MarkdownMessage from "./markdown-message";
 import UniverseWorld from "./universe-world";
 
 const QUICK_ACTIONS = [
@@ -68,7 +69,8 @@ export default function DharmExperience() {
   const [status, setStatus] = useState("SYSTEM ONLINE");
   const [error, setError] = useState("");
   const recognitionRef = useRef(null);
-  const chatEndRef = useRef(null);
+  const messagesRef = useRef(null);
+  const stickToBottomRef = useRef(true);
 
   useEffect(() => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -87,7 +89,20 @@ export default function DharmExperience() {
     return () => { recognition.onresult = null; recognition.onerror = null; recognition.onend = null; recognition.abort(); };
   }, []);
 
-  useEffect(() => { chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages]);
+  useEffect(() => {
+    const pane = messagesRef.current;
+    if (!pane) return;
+    const onScroll = () => {
+      stickToBottomRef.current = pane.scrollHeight - pane.scrollTop - pane.clientHeight < 72;
+    };
+    pane.addEventListener("scroll", onScroll, { passive: true });
+    return () => pane.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    const pane = messagesRef.current;
+    if (pane && stickToBottomRef.current) pane.scrollTop = pane.scrollHeight;
+  }, [messages]);
 
   const send = useCallback(async (text = input, requestedMode = mode) => {
     const prompt = String(text || "").trim();
@@ -174,10 +189,9 @@ export default function DharmExperience() {
         <div className="dx-chat-head"><div className="dx-avatar">✦</div><div><b>DHARM AI</b><small>Independent AI · {mode === "agent" ? "Agent mode" : "Chat mode"}</small></div>
           <div className="dx-mode"><button className={mode === "chat" ? "selected" : ""} onClick={() => setMode("chat")}>CHAT</button><button className={mode === "agent" ? "selected" : ""} onClick={() => setMode("agent")}>AGENT</button></div>
         </div>
-        <div className="dx-messages">
+        <div className="dx-messages" ref={messagesRef} aria-live="polite">
           {messages.length === 0 && <div className="dx-welcome"><span>✦</span><b>What shall we explore?</b><p>Ask a question, start research, or give DHARM AI a task.</p><div className="dx-suggestions"><button onClick={() => send("Explain how an AI agent works", "chat")}>Explain AI agents</button><button onClick={() => { setMode("agent"); send("Research the latest developments in open-source AI agents with sources", "agent"); }}>Start research</button></div></div>}
-          {messages.map((m,i) => <div className={"dx-message " + m.role} key={i}><span>{m.role === "user" ? "YOU" : "DHARM AI"}</span><p>{m.content || (busy && i === messages.length - 1 ? "Thinking…" : "")}</p></div>)}
-          <div ref={chatEndRef} />
+          {messages.map((m,i) => <article className={"dx-message " + m.role} key={i}><span>{m.role === "user" ? "YOU" : "DHARM AI"}</span>{m.content ? <MarkdownMessage content={m.content}/> : <p>{busy && i === messages.length - 1 ? "Thinking…" : ""}</p>}</article>)}
         </div>
         {error && <div className="dx-error" role="alert">{error}</div>}
         <form className="dx-composer" onSubmit={e => { e.preventDefault(); send(); }}>
