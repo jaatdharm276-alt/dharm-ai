@@ -90,3 +90,62 @@
  .dharm-galaxy-home .universe-world{padding:12px;margin-top:22px}.dharm-galaxy-home .uw-head{display:block}.dharm-galaxy-home .uw-head>b{display:block;margin-top:8px}
 }
 @media(prefers-reduced-motion:reduce){.dharm-galaxy-home *{animation:none!important;scroll-behavior:auto!important}}
+
+
+/* === Visual correction: distinct desktop command center + compact mobile app === */
+.gh-ai-head{height:285px;top:-46px;z-index:4;overflow:visible}
+.gh-head-orbit.orbit-a{width:118%;height:39%;top:23%}
+.gh-head-orbit.orbit-b{width:94%;height:64%;top:14%}
+.gh-head-orbit.orbit-c{position:absolute;width:78%;height:83%;top:5%;border:1px solid #83eaff70;border-radius:50%;transform:rotateX(68deg) rotateZ(-48deg);box-shadow:0 0 15px #72cfff55}
+.gh-human-avatar{position:relative;z-index:2;width:190px;height:225px;margin-top:38px;filter:drop-shadow(0 0 13px #56dfff) drop-shadow(0 0 27px #378fff80)}
+.gh-avatar-label{position:absolute;bottom:1px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#a9eaff;font-size:8px;letter-spacing:.2em;text-shadow:0 0 12px #48cfff}
+.gh-head-silhouette,.gh-forehead-star{display:none!important}
+.gh-galaxy{height:230px;max-width:680px;overflow:visible}
+.gh-galaxy-art{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 10px #58dfff80)}
+.gh-galaxy-art g{transform-origin:360px 150px;animation:gh-galaxy-spin 42s linear infinite}
+.gh-galaxy-caption{position:absolute;bottom:0;left:50%;transform:translateX(-50%);font-size:8px;letter-spacing:.24em;color:#83eaff;opacity:.75;white-space:nowrap}
+@keyframes gh-galaxy-spin{to{transform:rotate(360deg)}}
+.gh-app-window{padding-left:94px}
+.gh-desktop-sidebar{position:absolute;z-index:5;left:15px;top:88px;bottom:18px;width:68px;display:flex;flex-direction:column;align-items:stretch;gap:7px;padding:8px 5px;border-right:1px solid #76dfff45}
+.gh-desktop-sidebar a{min-height:55px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;border:1px solid transparent;border-radius:12px;color:#d9f1ff;text-decoration:none;font-size:21px}
+.gh-desktop-sidebar a.active,.gh-desktop-sidebar a:hover{background:linear-gradient(135deg,#1263a8aa,#4a35a877);border-color:#5ce7ff;box-shadow:0 0 16px #49cfff55}
+.gh-desktop-sidebar small{font-size:9px;color:#c5d8ee}
+.gh-app-pills,.gh-welcome,.gh-galaxy,.gh-system-tags,.gh-quick-actions,.gh-chat{margin-left:0}
+.gh-app-pills{justify-content:flex-start}
+.gh-composer{min-height:62px}
+.gh-composer textarea{height:42px;min-height:42px;max-height:96px;resize:none;overflow-y:auto;align-self:center;line-height:1.45}
+.gh-composer textarea:focus{outline:none}
+.gh-capability{backdrop-filter:blur(8px)}
+@media(min-width:1100px){
+ .gh-stage{grid-template-columns:minmax(145px,.78fr) minmax(580px,3.5fr) minmax(145px,.78fr);gap:16px;min-height:900px}
+ .gh-side{padding-top:190px}
+ .gh-app-window{margin-top:150px;padding-left:96px}
+ .gh-app-header{min-height:68px}
+ .gh-desktop-sidebar{top:100px;width:72px}
+ .gh-galaxy{height:245px}
+ .gh-quick-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(min-width:651px) and (max-width:1099px){
+ .gh-stage{grid-template-columns:112px minmax(0,1fr) 112px;gap:7px}
+ .gh-app-window{padding-left:78px;margin-top:140px}
+ .gh-desktop-sidebar{left:9px;width:60px;top:88px}
+ .gh-desktop-sidebar a{min-height:48px;font-size:18px}
+ .gh-side{padding-top:160px}
+}
+@media(max-width:650px){
+ .gh-ai-head{width:250px;height:172px;top:auto;margin:0 auto -8px;overflow:visible}
+ .gh-human-avatar{width:144px;height:170px;margin-top:24px}
+ .gh-avatar-label{font-size:7px;bottom:0}
+ .gh-head-orbit.orbit-a{width:118%;height:39%;top:23%}
+ .gh-head-orbit.orbit-b{width:94%;height:64%;top:14%}
+ .gh-head-orbit.orbit-c{width:78%;height:83%;top:5%}
+ .gh-desktop-sidebar{display:none}
+ .gh-app-window{padding:12px 10px 10px;margin:0}
+ .gh-galaxy{height:160px;max-width:100%;margin:0 auto}
+ .gh-galaxy-caption{font-size:7px}
+ .gh-composer{min-height:54px;align-items:center}
+ .gh-composer textarea{height:38px;min-height:38px;max-height:76px;resize:none;white-space:pre-wrap;overflow-y:auto;font-size:12px}
+ .gh-composer textarea::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .gh-side{display:none}
+}
+@media(prefers-reduced-motion:reduce){.gh-galaxy-art g{animation:none}}
