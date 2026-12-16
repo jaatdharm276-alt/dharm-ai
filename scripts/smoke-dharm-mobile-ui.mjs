@@ -40,7 +40,7 @@ try {
     assert.ok(chatMetrics.scrollWidth <= chatMetrics.width + 1, "DHARM chat must not overflow horizontally at " + viewport.width + "px: " + JSON.stringify(chatMetrics));
     assert.ok(chatMetrics.bodyScrollWidth <= chatMetrics.width + 1, "DHARM chat body must not overflow horizontally");
     await page.getByRole("button", { name: "Voice input" }).waitFor();
-    await page.getByRole("link", { name: "Workspace" }).click();
+    await page.getByRole("link", { name: "Workspace", exact: true }).click();
     await page.waitForURL("**/dharm/workspace");
     await page.getByRole("heading", { name: "My private files" }).waitFor();
     const workspaceMetrics = await page.evaluate(() => ({
