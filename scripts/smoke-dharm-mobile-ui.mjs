@@ -10,7 +10,7 @@ try {
   const landing = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await landing.goto(base + "/", { waitUntil: "networkidle" });
   await landing.waitForURL((url) => url.pathname === "/dharm" || url.pathname === "/dharm/");
-  await landing.getByRole("heading", { name: "What can I help you with?" }).waitFor();
+  await landing.getByRole("heading", { name: "Welcome to DHARM AI" }).waitFor();
   assert.match(await landing.title(), /DHARM AI/i);
 
   const dharmManifestResponse = await landing.request.get(base + "/manifest.json");
