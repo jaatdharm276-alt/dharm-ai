@@ -44,12 +44,26 @@ try {
       contentType: "application/json",
       body: JSON.stringify({ files: [], quota: { maxFiles: 100, maxTotalBytes: 52428800, maxFileBytes: 10485760 } }),
     }));
+    await page.route("**/api/dharm/chat", (route) => route.fulfill({
+      status: 200,
+      contentType: "text/event-stream; charset=utf-8",
+      body: 'data: {"choices":[{"delta":{"content":"DHARM smoke reply"}}]}\n\ndata: [DONE]\n\n',
+    }));
     await page.goto(base + "/dharm/", { waitUntil: "networkidle" });
     await page.getByRole("heading", { name: "Welcome to DHARM AI" }).waitFor();
     for (const label of ["AGI Agent", "Real-time News", "Project Builder", "Workspace", "Memory", "Galaxy Center", "Holographic UI", "Web Research", "Cloud Browser", "Multi-Tool Agent"]) {
       await page.getByText(label, { exact: true }).first().waitFor();
     }
     await page.locator(".poster-mic").waitFor();
+    await page.getByRole("textbox", { name: "Message DHARM AI" }).fill("Run the mobile chat smoke test");
+    await page.getByRole("button", { name: "Send message" }).click();
+    await page.getByText("DHARM smoke reply", { exact: true }).waitFor();
+    await page.waitForFunction(() => {
+      const history = JSON.parse(localStorage.getItem("dharm-ai:chat-history:v1") || "[]");
+      return history.some((message) => message.content === "DHARM smoke reply");
+    });
+    await page.reload({ waitUntil: "networkidle" });
+    await page.getByText("DHARM smoke reply", { exact: true }).waitFor();
     const chatMetrics = await page.evaluate(() => ({
       width: document.documentElement.clientWidth,
       scrollWidth: document.documentElement.scrollWidth,
