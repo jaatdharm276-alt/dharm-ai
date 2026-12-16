@@ -31,6 +31,20 @@ test("poster chat remains connected to the real DHARM chat and agent streaming e
   assert.match(page, /localStorage/);
 });
 
+test("chat history loads before persistence can overwrite saved conversations", async () => {
+  const page = await readFile(new URL("../app/dharm/experience/experience.jsx", import.meta.url), "utf8");
+  assert.match(page, /const \[historyLoaded, setHistoryLoaded\] = useState\(false\)/);
+  assert.match(page, /finally \{\s*setHistoryLoaded\(true\)/);
+  assert.match(page, /if \(!historyLoaded\) return/);
+});
+
+test("chat auto-scroll follows the message pane, not unrelated page scrolling", async () => {
+  const page = await readFile(new URL("../app/dharm/experience/experience.jsx", import.meta.url), "utf8");
+  assert.match(page, /const messagesRef = useRef\(null\)/);
+  assert.match(page, /container\.scrollHeight - container\.scrollTop - container\.clientHeight/);
+  assert.match(page, /className="poster-messages" ref=\{messagesRef\}/);
+});
+
 test("cloud browser is not falsely presented as enabled before security isolation is ready", async () => {
   const page = await readFile(new URL("../app/dharm/experience/experience.jsx", import.meta.url), "utf8");
   assert.match(page, /interactive_browser\?\.status === "enabled"/);
