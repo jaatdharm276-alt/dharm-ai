@@ -282,3 +282,56 @@ test("rejects unrelated medical and IMDb profiles from broad India news searches
     Date.now = originalNow;
   }
 });
+
+
+test("rejects YouTube live landing pages from Hinglish current-news requests without an India qualifier", () => {
+  const now = Date.parse("2026-12-16T05:00:00Z");
+  const originalNow = Date.now;
+  Date.now = () => now;
+  try {
+    const objective = "Live web search karke batao aaj ki taaja news";
+    const provider = "Google News RSS";
+    const publishedAt = "2026-12-16T04:30:00Z";
+    const youtube = {
+      title: "Live - YouTube",
+      content: "Watch and share live videos on YouTube with friends and the world.",
+      url: "https://www.youtube.com/LIVE",
+      provider,
+      publishedAt,
+    };
+    const article = {
+      title: "Live news: Cabinet announces new national infrastructure plan",
+      content: "Live news update: the government announced a new infrastructure plan today. Officials said the programme will support public transport and regional connectivity.",
+      url: "https://news.example.in/live/cabinet-infrastructure-plan",
+      provider,
+      publishedAt,
+    };
+    assert.equal(isRelevantAgentSource(youtube, objective), false);
+    assert.equal(isRelevantAgentSource(article, objective), true);
+    assert.deepEqual(filterRelevantAgentSources([youtube, article], objective), [article]);
+  } finally {
+    Date.now = originalNow;
+  }
+});
+
+test("partial recovery never surfaces a YouTube landing URL as a news source", async () => {
+  const { buildPartialRecoveryAnswer } = await import("../lib/orion-agent-recovery.mjs");
+  const now = Date.parse("2026-12-16T05:00:00Z");
+  const originalNow = Date.now;
+  Date.now = () => now;
+  try {
+    const answer = buildPartialRecoveryAnswer({
+      draft: "Unverified breaking news.",
+      failureStage: "verification",
+      objective: "Live web search karke batao aaj ki taaja news",
+      toolResults: [{ name: "search_web", result: { results: [
+        { title: "Live - YouTube", content: "Watch and share videos on YouTube with friends and the world.", url: "https://www.youtube.com/LIVE", provider: "Google News RSS", publishedAt: "2026-12-16T04:30:00Z" },
+      ] } }],
+    });
+    assert.doesNotMatch(answer, /youtube\\.com/i);
+    assert.doesNotMatch(answer, /Unverified breaking news/);
+    assert.match(answer, /कोई उपयोगी स्रोत नहीं मिला|वेब खोज पूरी नहीं हो सकी|verification चरण पूरा नहीं कर पाया/i);
+  } finally {
+    Date.now = originalNow;
+  }
+});
