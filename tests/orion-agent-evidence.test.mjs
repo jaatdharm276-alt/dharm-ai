@@ -165,7 +165,7 @@ test("does not append unrelated lexical matches when verifier already cited a re
 test("rejects stale and undated results for current-news requests", async () => {
   const { filterRelevantAgentSources } = await import("../lib/orion-agent-evidence.mjs");
   const now = Date.parse("2026-12-13T12:00:00Z");
-  const current = { title: "Rajasthan latest news 12 December 2026", content: "Rajasthan latest news Jaipur state government update", publishedAt: "2026-12-12T08:00:00Z" };
+  const current = { title: "Rajasthan latest news 12 December 2026", content: "Rajasthan latest news: Jaipur state government announced a new public transport programme and released implementation details.", url: "https://news.example.in/rajasthan/jaipur-transport-programme", publishedAt: "2026-12-12T08:00:00Z" };
   const stale = { title: "Rajasthan ki Aaj ki badi khabar 13 November 2025", content: "Rajasthan news state update", publishedAt: "2025-11-13T08:00:00Z" };
   const undated = { title: "Rajasthan news latest", content: "Rajasthan news Jaipur state update" };
   const originalNow = Date.now;
