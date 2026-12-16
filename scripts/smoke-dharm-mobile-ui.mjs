@@ -11,6 +11,7 @@ try {
   await landing.goto(base + "/", { waitUntil: "networkidle" });
   await landing.waitForURL((url) => url.pathname === "/dharm" || url.pathname === "/dharm/");
   await landing.getByRole("heading", { name: "Welcome to DHARM AI" }).waitFor();
+  await landing.locator(".poster-app").waitFor();
   assert.match(await landing.title(), /DHARM AI/i);
 
   const dharmManifestResponse = await landing.request.get(base + "/manifest.json");
