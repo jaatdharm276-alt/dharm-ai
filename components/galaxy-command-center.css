@@ -1,0 +1,681 @@
+* {
+  box-sizing: border-box;
+}
+
+.galaxy-app {
+  min-height: 100vh;
+  padding: 20px;
+  overflow: hidden;
+  color: #effaff;
+  font-family: Arial, sans-serif;
+  background:
+    radial-gradient(ellipse at 50% 0%, #173b91 0%, transparent 42%),
+    radial-gradient(ellipse at 10% 60%, #29136d 0%, transparent 40%),
+    radial-gradient(ellipse at 90% 70%, #102f83 0%, transparent 40%),
+    #020817;
+  position: relative;
+}
+
+.galaxy-stars {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .5;
+  background-image:
+    radial-gradient(2px 2px at 20% 30%, white, transparent),
+    radial-gradient(2px 2px at 70% 20%, #68eaff, transparent),
+    radial-gradient(2px 2px at 80% 70%, white, transparent),
+    radial-gradient(2px 2px at 40% 80%, #a58aff, transparent);
+  background-size: 170px 170px;
+}
+
+.galaxy-header,
+.command-layout,
+.galaxy-footer,
+.creator-credit {
+  position: relative;
+  z-index: 1;
+}
+
+.galaxy-header {
+  min-height: 175px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.brand h1 {
+  margin: 0;
+  font-size: clamp(24px, 3vw, 42px);
+  text-shadow: 0 0 20px #3c9cff;
+}
+
+.brand p,
+.brand small {
+  display: block;
+  margin: 5px 0;
+}
+
+.brand small {
+  color: #ffd979;
+}
+
+.infinity,
+.orion-star {
+  font-size: 64px;
+  color: #65eaff;
+  text-shadow: 0 0 24px #398fff;
+}
+
+.orion-brand {
+  text-align: right;
+}
+
+.om-symbol {
+  font-size: 80px;
+  color: #ffda55;
+  text-shadow: 0 0 35px #ff9d00;
+  animation: om-glow 3s ease-in-out infinite alternate;
+}
+
+.india-clock {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 10px 16px;
+  border: 1px solid #6bdfff;
+  border-radius: 30px;
+  background: #061c3bdc;
+  font-size: 13px;
+}
+
+.command-layout {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr) 275px;
+  gap: 15px;
+  align-items: stretch;
+}
+
+.left-nav,
+.main-console,
+.glass-card,
+.universe-card,
+.footer-card {
+  border: 1px solid #54cfff;
+  background: linear-gradient(145deg, #08254bdc, #080f2beF);
+  box-shadow:
+    0 0 15px #008dff66,
+    inset 0 0 20px #378dff20;
+  backdrop-filter: blur(14px);
+}
+
+.left-nav {
+  padding: 14px;
+  border-radius: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.left-nav button {
+  min-height: 48px;
+  text-align: left;
+  padding: 10px;
+  color: #e5f5ff;
+  border: 1px solid #2676bd55;
+  border-radius: 13px;
+  background: #061c3dcc;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.left-nav button span {
+  margin-right: 12px;
+  font-size: 19px;
+}
+
+.left-nav button.nav-active {
+  border-color: #67eaff;
+  background: linear-gradient(100deg, #1456a9, #31217b);
+  box-shadow: 0 0 17px #28baff88;
+}
+
+.left-nav .upgrade {
+  margin-top: auto;
+  color: #ffe17a;
+  border-color: #f6b83c;
+}
+
+.main-console {
+  min-width: 0;
+  padding: 24px;
+  border-radius: 28px;
+  box-shadow:
+    0 0 35px #168eff99,
+    inset 0 0 35px #258bff20;
+}
+
+.console-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  text-align: center;
+  position: relative;
+  min-height: 100px;
+}
+
+.console-heading h2 {
+  margin: 0;
+  font-size: clamp(20px, 2.5vw, 34px);
+  text-shadow: 0 0 20px #168eff;
+}
+
+.console-heading p {
+  color: #c7e8ff;
+}
+
+.meditation-avatar {
+  width: 65px;
+  height: 65px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 35px;
+  background: radial-gradient(circle, #ffcf5b, #3b2d9b 65%, #06152f);
+  box-shadow: 0 0 25px #46bfff;
+}
+
+.console-controls {
+  position: absolute;
+  right: 0;
+  top: 5px;
+  display: flex;
+  gap: 8px;
+}
+
+.console-controls button {
+  width: 42px;
+  height: 42px;
+  border: 1px solid #5edfff;
+  border-radius: 50%;
+  background: #102d61;
+  color: white;
+  font-size: 21px;
+}
+
+.welcome-message {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  margin: 25px 0 60px;
+  padding: 20px;
+  border: 1px solid #7ccfff;
+  border-radius: 22px;
+  background: linear-gradient(100deg, #164b91, #091c46);
+  box-shadow: inset 0 0 25px #4eabff22;
+}
+
+.welcome-message > span {
+  color: #7deaff;
+  font-size: 42px;
+  text-shadow: 0 0 20px #44bfff;
+}
+
+.welcome-message strong {
+  font-size: 20px;
+}
+
+.welcome-message p {
+  margin-bottom: 0;
+  color: #d6ebff;
+}
+
+.quick-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.quick-grid button,
+.glass-card button {
+  padding: 13px 8px;
+  border: 1px solid #6dcfff;
+  border-radius: 28px;
+  color: white;
+  background: linear-gradient(110deg, #103b78, #17194e);
+  font-weight: bold;
+  cursor: pointer;
+  box-shadow: inset 0 0 12px #63cfff22;
+}
+
+.quick-grid button span {
+  margin-right: 7px;
+  font-size: 18px;
+}
+
+.quick-grid button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.chat-history {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 220px;
+  overflow-y: auto;
+  margin-top: 20px;
+}
+
+.user-message {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 12px 16px;
+  border: 1px solid #53cfff;
+  border-radius: 15px;
+  background: #103a70;
+}
+
+.user-message span {
+  color: #80eaff;
+  font-size: 10px;
+}
+
+.user-message p {
+  margin-bottom: 0;
+  overflow-wrap: anywhere;
+}
+
+.message-composer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 35px;
+  padding: 10px 14px;
+  border: 2px solid #70eaff;
+  border-radius: 45px;
+  background: #03132e;
+  box-shadow: 0 0 24px #20aaff88;
+}
+
+.message-composer > span {
+  color: #ffda65;
+  font-size: 24px;
+}
+
+.message-composer input {
+  flex: 1;
+  min-width: 0;
+  padding: 13px 4px;
+  outline: none;
+  border: 0;
+  color: white;
+  background: transparent;
+  font-size: 16px;
+}
+
+.message-composer input::placeholder {
+  color: #a8c9e8;
+}
+
+.mic-button,
+.send-button {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border: 1px solid #6ceaff;
+  border-radius: 50%;
+  background: #251a80;
+  color: white;
+  font-size: 21px;
+}
+
+.send-button {
+  background: #087cdb;
+  box-shadow: 0 0 18px #20aaff;
+}
+
+.powered {
+  margin-top: 18px;
+  text-align: center;
+  font-weight: bold;
+  font-size: 17px;
+  text-shadow: 0 0 14px #60dfff;
+}
+
+.right-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.glass-card,
+.universe-card {
+  padding: 16px;
+  border-radius: 20px;
+}
+
+.glass-card h3,
+.universe-card h3,
+.footer-card h3 {
+  margin-top: 0;
+}
+
+.glass-card p {
+  padding: 9px;
+  margin: 8px 0;
+  border-radius: 12px;
+  background: #123563;
+  font-size: 13px;
+}
+
+.glass-card button {
+  width: 100%;
+  margin: 5px 0;
+  padding: 10px;
+}
+
+.universe-card {
+  text-align: center;
+  background:
+    radial-gradient(ellipse at center, #36218c, #07152e);
+}
+
+.universe-card h3 {
+  color: #ffdb70;
+}
+
+.mini-galaxy {
+  margin: 20px;
+  font-size: 35px;
+  animation: galaxy-spin 12s linear infinite;
+}
+
+.universe-card button {
+  padding: 10px 20px;
+  border: 1px solid #71dcff;
+  border-radius: 30px;
+  color: white;
+  background: #122d61;
+}
+
+.galaxy-footer {
+  display: grid;
+  grid-template-columns: 1.2fr .9fr 1.6fr 1.2fr 1fr;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.footer-card {
+  padding: 16px;
+  border-radius: 18px;
+  font-size: 12px;
+}
+
+.footer-card p {
+  margin: 8px 0;
+}
+
+.vision-card,
+.sanskrit-card {
+  text-align: center;
+}
+
+.vision-card div,
+.sanskrit-card div {
+  font-size: 35px;
+  color: #ffdc78;
+}
+
+.footer-center {
+  align-self: center;
+  text-align: center;
+  color: #ffda70;
+}
+
+.footer-center h2 {
+  font-size: 20px;
+}
+
+.footer-center p {
+  color: white;
+}
+
+.creator-credit {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+  padding: 14px;
+  color: #d8efff;
+  text-align: center;
+}
+
+.creator-credit strong {
+  color: #ffdb73;
+}
+
+.creator-credit span {
+  margin-left: 25px;
+}
+
+@keyframes galaxy-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes om-glow {
+  from { text-shadow: 0 0 15px #ff9d00; }
+  to { text-shadow: 0 0 45px #ffe16b, 0 0 70px #ff8800; }
+}
+
+@media (max-width: 1050px) {
+  .command-layout {
+    grid-template-columns: 150px minmax(0, 1fr);
+  }
+
+  .right-panel {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .galaxy-footer {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 650px) {
+  .galaxy-app {
+    padding: 12px;
+  }
+
+  .galaxy-header {
+    min-height: 150px;
+    gap: 10px;
+  }
+
+  .brand {
+    gap: 6px;
+  }
+
+  .brand h1 {
+    font-size: 19px;
+  }
+
+  .brand p {
+    font-size: 10px;
+  }
+
+  .brand small {
+    font-size: 9px;
+  }
+
+  .infinity,
+  .orion-star {
+    font-size: 35px;
+  }
+
+  .om-symbol {
+    font-size: 40px;
+  }
+
+  .india-clock {
+    top: auto;
+    bottom: 0;
+    font-size: 10px;
+  }
+
+  .command-layout {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .left-nav {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 8px;
+  }
+
+  .left-nav button {
+    min-height: 43px;
+    padding: 6px;
+    font-size: 10px;
+    text-align: center;
+  }
+
+  .left-nav button span {
+    display: block;
+    margin: 0 0 3px;
+    font-size: 17px;
+  }
+
+  .left-nav .upgrade {
+    margin-top: 0;
+  }
+
+  .main-console {
+    padding: 14px 10px;
+    border-radius: 20px;
+  }
+
+  .console-heading {
+    padding-top: 45px;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .console-heading h2 {
+    font-size: 20px;
+  }
+
+  .console-heading p {
+    font-size: 12px;
+  }
+
+  .console-controls {
+    top: 0;
+    right: 0;
+  }
+
+  .console-controls button {
+    width: 32px;
+    height: 32px;
+    font-size: 16px;
+  }
+
+  .welcome-message {
+    margin: 18px 0 25px;
+    padding: 13px;
+    gap: 10px;
+  }
+
+  .welcome-message strong {
+    font-size: 14px;
+  }
+
+  .welcome-message p {
+    font-size: 11px;
+  }
+
+  .welcome-message > span {
+    font-size: 28px;
+  }
+
+  .quick-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .quick-grid button {
+    font-size: 11px;
+    padding: 12px 5px;
+  }
+
+  .message-composer {
+    margin-top: 20px;
+    gap: 5px;
+    padding: 6px;
+  }
+
+  .message-composer input {
+    font-size: 12px;
+  }
+
+  .mic-button,
+  .send-button {
+    width: 37px;
+    height: 37px;
+    font-size: 16px;
+  }
+
+  .right-panel {
+    display: flex;
+  }
+
+  .galaxy-footer {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .footer-center {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .footer-card {
+    padding: 12px;
+    font-size: 10px;
+  }
+
+  .footer-card h3 {
+    font-size: 12px;
+  }
+
+  .creator-credit {
+    font-size: 12px;
+  }
+
+  .creator-credit span {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .galaxy-app *,
+  .galaxy-app *::before,
+  .galaxy-app *::after {
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
