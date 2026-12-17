@@ -75,17 +75,6 @@
   text-shadow: 0 0 24px #398fff;
 }
 
-.orion-brand {
-  text-align: right;
-}
-
-.om-symbol {
-  font-size: 80px;
-  color: #ffda55;
-  text-shadow: 0 0 35px #ff9d00;
-  animation: om-glow 3s ease-in-out infinite alternate;
-}
-
 .india-clock {
   position: absolute;
   top: 0;
@@ -410,7 +399,7 @@
 
 .galaxy-footer {
   display: grid;
-  grid-template-columns: 1.2fr .9fr 1.6fr 1.2fr 1fr;
+  grid-template-columns: 1fr 1.4fr 1fr;
   gap: 12px;
   margin-top: 24px;
 }
@@ -423,17 +412,6 @@
 
 .footer-card p {
   margin: 8px 0;
-}
-
-.vision-card,
-.sanskrit-card {
-  text-align: center;
-}
-
-.vision-card div,
-.sanskrit-card div {
-  font-size: 35px;
-  color: #ffdc78;
 }
 
 .footer-center {
@@ -472,11 +450,6 @@
 
 @keyframes galaxy-spin {
   to { transform: rotate(360deg); }
-}
-
-@keyframes om-glow {
-  from { text-shadow: 0 0 15px #ff9d00; }
-  to { text-shadow: 0 0 45px #ffe16b, 0 0 70px #ff8800; }
 }
 
 @media (max-width: 1050px) {
@@ -524,10 +497,6 @@
   .infinity,
   .orion-star {
     font-size: 35px;
-  }
-
-  .om-symbol {
-    font-size: 40px;
   }
 
   .india-clock {
