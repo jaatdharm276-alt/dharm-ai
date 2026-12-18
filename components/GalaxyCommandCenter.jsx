@@ -100,19 +100,8 @@ export default function GalaxyCommandCenter() {
           <span className="infinity">∞</span>
           <div>
             <h1>DHARM AI</h1>
-            <p>The Next-Gen AGI Platform</p>
+            <p>Your Intelligent AI Assistant</p>
             <small>ज्ञान · विज्ञान · धर्म · मानवता</small>
-          </div>
-        </div>
-
-        <div className="om-symbol">ॐ</div>
-
-        <div className="brand orion-brand">
-          <span className="orion-star">✦</span>
-          <div>
-            <h1>ORION AI</h1>
-            <p>Your Intelligent Companion</p>
-            <small>Powered by Dharm AI</small>
           </div>
         </div>
 
@@ -234,34 +223,20 @@ export default function GalaxyCommandCenter() {
       </div>
 
       <footer className="galaxy-footer">
-        <section className="footer-card">
-          <h3>Our Intelligence Stack</h3>
-          <p>✅ LLM + JEPA</p>
-          <p>✅ Multi-Modal AI</p>
-          <p>✅ RAG & Vector Search</p>
-          <p>✅ Agentic AI</p>
-        </section>
-
-        <section className="footer-card vision-card">
-          <h3>Our Vision</h3>
-          <div>◉</div>
-          <strong>AGI for a Better Tomorrow</strong>
+        <section className="footer-card dharm-about">
+          <h3>DHARM AI</h3>
+          <p>एक स्वतंत्र AI प्लेटफ़ॉर्म</p>
+          <p>ज्ञान · विज्ञान · मानवता</p>
         </section>
 
         <section className="footer-center">
-          <h2>Dharm AI · Orion AI · Orion OS</h2>
-          <p>Build · Explore · Innovate</p>
+          <h2>DHARM AI</h2>
+          <p>Your Intelligent AI Assistant</p>
         </section>
 
-        <section className="footer-card social-card">
-          <h3>Stay Connected</h3>
-          <p>GitHub · Discord · YouTube · Telegram</p>
-        </section>
-
-        <section className="footer-card sanskrit-card">
-          <h3>सर्वे भवन्तु सुखिनः</h3>
-          <p>सर्वे सन्तु निरामयाः ॥</p>
-          <div>🪷</div>
+        <section className="footer-card dharm-values">
+          <h3>हमारा उद्देश्य</h3>
+          <p>AI को उपयोगी, सरल और सभी के लिए सुलभ बनाना।</p>
         </section>
       </footer>
 
