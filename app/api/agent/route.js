@@ -902,7 +902,9 @@ function streamResponse(text) {
   });
 }
 
-function runAgent(body, signal, cookieHeader = "", brand = "ORION AI") {
+async function runAgent(body, request, brand = "ORION AI") {
+  const signal = request.signal;
+  const cookieHeader = request.headers.get("cookie") || "";
   const message = typeof body.message === "string" ? body.message.trim() : "";
   if (!message) return errorResponse("Message is required.", 400);
   if (message.length > MAX_MESSAGE_CHARS) return errorResponse("Message is too long.", 413);
@@ -1389,7 +1391,7 @@ export async function POST(request) {
       return errorResponse("Invalid request body.", 400);
     }
 
-    const response = await runAgent(body, request.signal, request.headers.get("cookie") || "", brand);
+    const response = await runAgent(body, request, brand);
     // Apply deployment identity at the HTTP boundary so every successful
     // streaming branch (including early deterministic/search returns) exposes it.
     const headers = new Headers(response.headers);
