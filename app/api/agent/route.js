@@ -6,7 +6,7 @@ import { calculateSafely } from "../../../lib/orion-tools.mjs";
 import { convertUnits } from "../../../lib/orion-units.mjs";
 import { analyzeText } from "../../../lib/orion-text.mjs";
 import { getExternalSearchPolicy } from "../../../lib/orion-cost-policy.mjs";
-import { buildTavilySearchRequest, normalizeTavilySearchResults, normalizeBingRssResults, normalizeBingHtmlResults, normalizeDuckDuckGoHtmlResults, normalizeJinaReaderDocument, upgradeExplicitHostUrls, isUsableSearchResultUrl } from "../../../lib/orion-search.mjs";
+import { buildTavilySearchRequest, normalizeTavilySearchResults, normalizeBingRssResults, normalizeBingHtmlResults, normalizeDuckDuckGoHtmlResults, normalizeJinaReaderDocument, upgradeExplicitHostUrls, isUsableSearchResultUrl, extractExplicitHosts } from "../../../lib/orion-search.mjs";
 import { fetchWithRetry } from "../../../lib/orion-retry.mjs";
 import { runSpecialistsInParallel } from "../../../lib/orion-agent-coordination.mjs";
 import { buildPartialRecoveryAnswer } from "../../../lib/orion-agent-recovery.mjs";
@@ -293,15 +293,7 @@ async function enrichSearchResultsWithPageContent(results, signal) {
 }
 
 function getExplicitlyRequestedHosts(objective = "") {
-  const objectiveText = String(objective || "");
-  const explicitUrlHosts = [...objectiveText.matchAll(/https:\/\/([^\s"'<>/?#]+)/gi)]
-    .map((match) => match[1].toLowerCase().replace(/:\d+$/, ""))
-    .filter((host) => !host.endsWith(".example"));
-  if (explicitUrlHosts.length) return [...new Set(explicitUrlHosts)];
-  if (!/(?:\bonly\b|केवल)/i.test(objectiveText)) return [];
-  return [...new Set([...objectiveText.matchAll(/\b((?:[a-z0-9-]+\.)+[a-z]{2,})\b/gi)]
-    .map((match) => match[1].toLowerCase())
-    .filter((host) => !host.endsWith(".example")))];
+  return extractExplicitHosts(objective);
 }
 
 function filterExplicitlyRequestedHosts(results, objective = "") {

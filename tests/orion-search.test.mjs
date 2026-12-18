@@ -139,3 +139,28 @@ test("rejects Google Translate proxy pages and crawler metadata as search eviden
   assert.equal(isUsableSearchResultUrl("https://pib.gov.in/PressReleasePage.aspx"), true);
   assert.equal(isUsableSearchResultUrl("javascript:alert(1)"), false);
 });
+
+
+test("extracts explicit source hosts from URLs and named domains without parsing URL paths", async () => {
+  const { extractExplicitHosts } = await import("../lib/orion-search.mjs");
+  assert.deepEqual(
+    extractExplicitHosts("Use https://guidelines.india.gov.in:443/files/policy.pdf, then compare india.gov.in."),
+    ["guidelines.india.gov.in", "india.gov.in"],
+  );
+});
+
+test("normalizes URL host casing and trailing punctuation while ignoring invalid URL tokens", async () => {
+  const { extractExplicitHosts } = await import("../lib/orion-search.mjs");
+  assert.deepEqual(
+    extractExplicitHosts("Official page: HTTPS://WWW.INDIA.GOV.IN/services/. Also use example.org."),
+    ["www.india.gov.in", "example.org"],
+  );
+});
+
+test("does not interpret a URL filename extension as an explicitly requested host", async () => {
+  const { extractExplicitHosts } = await import("../lib/orion-search.mjs");
+  assert.deepEqual(
+    extractExplicitHosts("Read https://example.org/reports/annual-report.pdf"),
+    ["example.org"],
+  );
+});
