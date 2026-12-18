@@ -903,7 +903,7 @@ function streamResponse(text) {
 }
 
 async function runAgent(body, request, brand = "ORION AI") {
-  const signal = request.signal;
+  let signal = request.signal;
   const cookieHeader = request.headers.get("cookie") || "";
   const message = typeof body.message === "string" ? body.message.trim() : "";
   if (!message) return errorResponse("Message is required.", 400);
