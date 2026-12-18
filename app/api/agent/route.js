@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { safeFetch, isSameHostFamily, validatePublicUrl } from "../../../lib/orion-safe-fetch.mjs";
 import { needsExternalEvidenceForMessage } from "../../../lib/orion-external-evidence.mjs";
 import { resolveRequestMemories } from "../../../lib/orion-request-memory.mjs";
+import { normalizeProviderToolCalls } from "../../../lib/orion-agent-tool-calls.mjs";
 import { extractPageHeadingText } from "../../../lib/orion-page-content.mjs";
 import { calculateSafely } from "../../../lib/orion-tools.mjs";
 import { convertUnits } from "../../../lib/orion-units.mjs";
@@ -1222,7 +1223,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
         return;
       }
 
-      const calls = Array.isArray(assistant.tool_calls) ? assistant.tool_calls : [];
+      const calls = normalizeProviderToolCalls(assistant.tool_calls);
       if (!calls.length) {
         const answer = String(assistant.content || "").trim();
         lastDraft = answer;
