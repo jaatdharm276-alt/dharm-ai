@@ -513,6 +513,7 @@ function Home() {
     return () => { active = false; };
   }, [memories, memoryCloudSyncEnabled, memoryCloudSyncReady, memoryCloudSyncBusy]);
 
+
   useEffect(() => {
     try { window.localStorage.setItem("orion-ai-pinned-sessions-v1", JSON.stringify(pinnedSessionIds)); } catch {}
   }, [pinnedSessionIds]);
