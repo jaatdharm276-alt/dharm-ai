@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { safeFetch, isSameHostFamily, validatePublicUrl } from "../../../lib/orion-safe-fetch.mjs";
 import { needsExternalEvidenceForMessage } from "../../../lib/orion-external-evidence.mjs";
 import { resolveRequestMemories } from "../../../lib/orion-request-memory.mjs";
+import { extractPageHeadingText } from "../../../lib/orion-page-content.mjs";
 import { calculateSafely } from "../../../lib/orion-tools.mjs";
 import { convertUnits } from "../../../lib/orion-units.mjs";
 import { analyzeText } from "../../../lib/orion-text.mjs";
@@ -275,14 +276,16 @@ async function enrichSearchResultsWithPageContent(results, signal) {
         redirectPolicy: (origin, next) => isSameHostFamily(origin.hostname, next.hostname),
       });
       if (!response.ok || !/text\/html|application\/xhtml\+xml/i.test(response.headers.get("content-type") || "")) return source;
-      const html = await response.text();
-      const text = decodePageEntities(html
+      const html = (await response.text()).slice(0, 350_000);
+      const pageHeadings = extractPageHeadingText(html);
+      const pageBody = decodePageEntities(html
         .replace(new RegExp("<!--[\\s\\S]*?-->","g"), " ")
         .replace(new RegExp("<(script|style|noscript|svg|nav|footer|header)\\b[^>]*>[\\s\\S]*?</(script|style|noscript|svg|nav|footer|header)>","gi"), " ")
         .replace(new RegExp("</(p|div|li|h[1-6]|article|section|tr)>","gi"), "\n")
         .replace(new RegExp("<[^>]+>","g"), " ")
         .replace(new RegExp("\\s+","g"), " ")
-      ).trim().slice(0, 5_000);
+      ).trim();
+      const text = [pageHeadings, pageBody].filter(Boolean).join("\n").slice(0, 5_000);
       if (text.length < 160) return source;
       return { ...source, url: response.url, resolvedFrom: source.url, content: text, contentMode: "full_page", pageFetchStatus: "success" };
     } catch (error) {
