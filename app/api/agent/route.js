@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { safeFetch, isSameHostFamily, validatePublicUrl } from "../../../lib/orion-safe-fetch.mjs";
 import { needsExternalEvidenceForMessage } from "../../../lib/orion-external-evidence.mjs";
-import { selectRelevantMemories } from "../../../lib/orion-memory.mjs";
+import { resolveRequestMemories } from "../../../lib/orion-request-memory.mjs";
 import { calculateSafely } from "../../../lib/orion-tools.mjs";
 import { convertUnits } from "../../../lib/orion-units.mjs";
 import { analyzeText } from "../../../lib/orion-text.mjs";
@@ -960,7 +960,7 @@ function runAgent(body, signal, cookieHeader = "", brand = "ORION AI") {
     );
   }
 
-  const memories = selectRelevantMemories(body.memories, message);
+  const memories = await resolveRequestMemories(request, body.memories, message);
   const history = Array.isArray(body.messages)
     ? body.messages
         .filter((item) => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string")
