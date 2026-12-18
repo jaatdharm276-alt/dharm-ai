@@ -223,6 +223,7 @@ function Home() {
   const [memoryReady, setMemoryReady] = useState(false);
   const [memoryCloudSyncEnabled, setMemoryCloudSyncEnabled] = useState(false);
   const [memoryCloudSyncReady, setMemoryCloudSyncReady] = useState(false);
+  const [memoryCloudSyncAvailable, setMemoryCloudSyncAvailable] = useState(false);
   const [memoryCloudSyncBusy, setMemoryCloudSyncBusy] = useState(false);
   const [memoryCloudSyncStatus, setMemoryCloudSyncStatus] = useState("Local device only");
   const [input, setInput] = useState("");
@@ -475,6 +476,7 @@ function Home() {
       }
       const data = await response.json();
       if (!active || !data.authenticated) return;
+      setMemoryCloudSyncAvailable(true);
       if (data.syncEnabled === true) {
         const merged = normalizeMemories([...(data.memories || []), ...normalizeMemories(memories)]);
         setMemories(merged);
@@ -1251,7 +1253,7 @@ function Home() {
         </button>
         <div className="top-actions">
           {hasMessages && taskMode !== "agent" && <span className="mode-pill">{activeTask.label}</span>}
-          <OrionMemoryPanel memories={memories} onChange={setMemories} cloudSyncEnabled={memoryCloudSyncEnabled} cloudSyncStatus={memoryCloudSyncStatus} cloudSyncBusy={memoryCloudSyncBusy || !memoryCloudSyncReady} onCloudSyncChange={handleMemoryCloudSyncChange} />
+          <OrionMemoryPanel memories={memories} onChange={setMemories} cloudSyncEnabled={memoryCloudSyncEnabled} cloudSyncStatus={memoryCloudSyncStatus} cloudSyncBusy={memoryCloudSyncBusy || !memoryCloudSyncReady || !memoryCloudSyncAvailable} onCloudSyncChange={handleMemoryCloudSyncChange} />
           {hasMessages && (
             <button className="top-button" onClick={downloadChat} type="button" aria-label="Download chat" title="Download chat">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3" /></svg>
