@@ -196,3 +196,5 @@
   .dc-dialog { padding:15px; }
 }
 @media (prefers-reduced-motion:reduce) { .dc-drawer { transition:none; } }
+
+.dc-chat-menu button:disabled { opacity:.48; cursor:not-allowed; }
