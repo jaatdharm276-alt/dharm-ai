@@ -19,13 +19,11 @@ export default function DharmGalaxyHome() {
   const [activeId, setActiveId] = useState(null);
   const [projects, setProjects] = useState([]);
   const [input, setInput] = useState("");
-  const [agentMode, setAgentMode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("Ready");
   const [error, setError] = useState("");
   const [voiceSupported, setVoiceSupported] = useState(false);
   const [listening, setListening] = useState(false);
-  const [speakReplies, setSpeakReplies] = useState(false);
   const [ready, setReady] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [chatMenuOpen, setChatMenuOpen] = useState(false);
@@ -123,7 +121,7 @@ export default function DharmGalaxyHome() {
     setError(""); setBusy(false); stickToBottom.current = true;
   }
 
-  const sendMessage = useCallback(async (raw = input, forcedAgent = agentMode) => {
+  const sendMessage = useCallback(async (raw = input) => {
     const message = String(raw || "").trim();
     if (!message || busy) return;
     let chatId = activeId;
@@ -143,12 +141,12 @@ export default function DharmGalaxyHome() {
       return next;
     });
     setInput(""); setError(""); setNotice(""); setBusy(true);
-    setStatus(forcedAgent ? "Agent is working" : "Thinking");
+    setStatus("Thinking");
     stickToBottom.current = true;
     try {
-      const response = await fetch(forcedAgent ? "/api/dharm/agent" : "/api/dharm/chat", {
+      const response = await fetch("/api/dharm/chat", {
         method: "POST", headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-        body: JSON.stringify({ message, messages: prior, taskMode: forcedAgent ? "agent" : "chat" }), cache: "no-store",
+        body: JSON.stringify({ message, messages: prior, taskMode: "chat" }), cache: "no-store",
       });
       if (!response.ok) throw new Error("अभी जवाब प्राप्त नहीं हो पाया। कृपया थोड़ी देर बाद दोबारा प्रयास करें।");
       if (!response.body) throw new Error("Streaming response उपलब्ध नहीं है।");
@@ -172,19 +170,13 @@ export default function DharmGalaxyHome() {
       while (true) { const { value, done } = await reader.read(); if (done) break; parseFrames(decoder.decode(value, { stream: true })); }
       parseFrames(decoder.decode() + "\n\n");
       if (!full.trim()) append("इस बार उपयोगी जवाब प्राप्त नहीं हुआ। कृपया दोबारा प्रयास करें।");
-      if (speakReplies && full && "speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(full.slice(0, 3500));
-        utterance.lang = navigator.language || "hi-IN";
-        window.speechSynthesis.speak(utterance);
-      }
       setStatus("Ready");
     } catch (cause) {
       setError(cause?.message || "Request पूरा नहीं हो पाया। कृपया दोबारा प्रयास करें।");
       setChats(old => old.map(c => c.id === chatId ? { ...c, messages: c.messages.map((m, i) => i === c.messages.length - 1 && !m.content ? { ...m, content: "माफ़ कीजिए, अभी जवाब प्राप्त नहीं हो पाया। कृपया थोड़ी देर बाद दोबारा प्रयास करें।" } : m) } : c));
       setStatus("Connection issue");
     } finally { setBusy(false); readerRef.current = null; textareaRef.current?.focus(); }
-  }, [input, agentMode, busy, activeId, chats, speakReplies]);
+  }, [input, busy, activeId, chats]);
 
   function toggleMic() {
     if (!recognitionRef.current) { setError("इस browser में voice input उपलब्ध नहीं है। आप typing कर सकते हैं।"); return; }
@@ -314,14 +306,10 @@ export default function DharmGalaxyHome() {
           {error && <p className="dc-error" role="alert">{error}</p>}
           <form className="dc-composer" onSubmit={e => { e.preventDefault(); sendMessage(); }}>
             <textarea ref={textareaRef} value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }} placeholder="DHARM AI से कुछ भी पूछें" aria-label="Message DHARM AI" rows={1} maxLength={12000} disabled={busy} />
-            <button type="button" className={"dc-icon-button dc-mic " + (listening ? "listening" : "")} onClick={toggleMic} aria-label="Voice input" disabled={!voiceSupported || busy}>🎙</button>
+            <button type="button" className={"dc-icon-button dc-mic " + (listening ? "listening" : "")} onClick={toggleMic} aria-label={listening ? "Stop voice input" : "Start voice input"} disabled={!voiceSupported || busy}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg></button>
             <button type="submit" className="dc-send" disabled={busy || !input.trim()} aria-label="Send message">{busy ? "…" : "↑"}</button>
           </form>
-          <div className="dc-composer-footer">
-            <div className="dc-mode-switch" role="group" aria-label="Response mode"><button type="button" className={!agentMode ? "active" : ""} onClick={() => setAgentMode(false)}>Chat</button><button type="button" className={agentMode ? "active" : ""} onClick={() => setAgentMode(true)}>Agent</button></div>
-            <label className="dc-read-aloud"><input type="checkbox" checked={speakReplies} onChange={e => setSpeakReplies(e.target.checked)} /> Read replies aloud</label>
-            <span className="dc-hint">Enter to send · Shift + Enter for new line</span>
-          </div>
+
         </div>
       </section>
       <footer className="dc-footer">Powered by Dharm AI</footer>
@@ -330,7 +318,7 @@ export default function DharmGalaxyHome() {
         <div className="dc-dialog-head"><h2>{dialog === "find" ? "Find in chat" : dialog === "projects" ? "Projects" : dialog === "explore" ? "Explore DHARM AI" : dialog === "customize" ? "Customize" : dialog === "remote" ? "Remote" : "Images"}</h2><button type="button" onClick={() => setDialog("")} aria-label="Close">×</button></div>
         {dialog === "find" && <><input className="dc-dialog-input" autoFocus value={dialogQuery} onChange={e => setDialogQuery(e.target.value)} placeholder="इस बातचीत में खोजें…" />{dialogQuery && <div className="dc-find-results">{foundMessages.map(m => <button key={m.index} onClick={() => { setDialog(""); messagePaneRef.current?.querySelectorAll(".dc-message")[m.index]?.scrollIntoView({ behavior: "smooth", block: "center" }); }}><b>{m.role === "user" ? "You" : "DHARM AI"}</b><span>{m.content.slice(0, 220)}</span></button>)}{!foundMessages.length && <p>कोई matching message नहीं मिला।</p>}</div>}</>}
         {dialog === "projects" && <><p>अपनी बातचीत को projects में व्यवस्थित करें।</p><button className="dc-primary-button" onClick={createProject}>＋ Create project</button><div className="dc-project-list">{projects.map(p => <div key={p.id}><b>▱ {p.name}</b><span>{chats.filter(c => c.projectId === p.id).length} chats</span></div>)}</div></>}
-        {dialog === "customize" && <><p>DHARM AI की response preferences.</p><label className="dc-setting-row"><span>Read replies aloud</span><input type="checkbox" checked={speakReplies} onChange={e => setSpeakReplies(e.target.checked)} /></label><label className="dc-setting-row"><span>Default mode</span><select value={agentMode ? "agent" : "chat"} onChange={e => setAgentMode(e.target.value === "agent")}><option value="chat">Chat</option><option value="agent">Agent</option></select></label><p className="dc-dialog-note">Appearance: clean light theme. Chat history इस browser में local रूप से save होती है।</p></>}
+        {dialog === "customize" && <><p>DHARM AI का clean light interface सक्रिय है।</p><p className="dc-dialog-note">Chat history इस browser में local रूप से save होती है।</p></>}
         {dialog === "explore" && <>{!capabilities ? <p>Capabilities लोड हो रही हैं…</p> : capabilities.error ? <p>{capabilities.error}</p> : <><p>Server से मिली वास्तविक capability registry.</p><div className="dc-capability-list">{Object.entries(capabilities.capabilities || {}).map(([key, value]) => <div key={key}><b>{key.replaceAll("_", " ")}</b><span className={value.status === "enabled" ? "enabled" : "disabled"}>{value.status || "unknown"}</span><small>{value.description || value.reason || ""}</small></div>)}</div>{(capabilities.limitations || []).map((item, i) => <p className="dc-dialog-note" key={i}>• {item}</p>)}</>}</>}
         {dialog === "remote" && <><p>Remote computer control अभी server-side security isolation और owner configuration के कारण enabled नहीं है।</p><span className="dc-status-pill">Not enabled</span></>}
         {dialog === "images" && <><p>Image generation interface अभी इस clean chat release में enabled नहीं है। इसे quota और provider verification के बाद जोड़ा जाएगा।</p><span className="dc-status-pill">Coming soon</span></>}
