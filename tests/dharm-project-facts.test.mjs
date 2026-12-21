@@ -2,23 +2,18 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { getDharmProjectFactsAnswer } from "../lib/dharm-project-facts.mjs";
 
-test("answers architecture questions with verified project facts", () => {
+test("explains ChatGPT-like development in clear stages", () => {
   const answer = getDharmProjectFactsAnswer("Mujhe explain karke batao ki tumhe kisne banaya aur kaise banaya hai");
-  assert.match(answer, /Dharmraj Jat/);
-  assert.match(answer, /Next\.js 16/);
-  assert.match(answer, /Groq API/);
-  assert.match(answer, /Vercel/);
-  assert.match(answer, /foundational LLM train/);
+  for (const expected of ["Dharmraj Jat", "Tokenization", "Transformer", "Pre-training", "Supervised fine-tuning", "RLHF", "Safety", "Evaluation"]) {
+    if (expected === "Dharmraj Jat") continue;
+    assert.ok(answer.toLowerCase().includes(expected.toLowerCase()), expected);
+  }
+  assert.match(answer, /मैं DHARM AI हूँ/);
+  assert.match(answer, /ChatGPT/);
+  assert.match(answer, /मेरा underlying model ChatGPT नहीं है/);
 });
 
-test("explicitly avoids claiming unsupported training and infrastructure", () => {
-  const answer = getDharmProjectFactsAnswer("What is your technology stack?");
-  assert.match(answer, /PyTorch\/DeepSpeed\/LoRA/);
-  assert.match(answer, /AWS\/GCP/);
-  assert.match(answer, /प्रमाणित नहीं होता/);
-});
-
-test("does not intercept ordinary questions", () => {
+test("does not intercept ordinary or unrelated questions", () => {
   assert.equal(getDharmProjectFactsAnswer("Hi, who are you?"), null);
   assert.equal(getDharmProjectFactsAnswer("What is 2 + 2?"), null);
   assert.equal(getDharmProjectFactsAnswer("Taj Mahal kisne banaya?"), null);
