@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import UniverseWorld from "./experience/universe-world";
 import MarkdownMessage from "./experience/markdown-message";
+import { getDharmAssistantDelta } from "../../lib/dharm-stream-events.mjs";
 import "./galaxy-home.css";
 
 const HISTORY_KEY = "dharm-ai:chat-history:v1";
@@ -154,9 +155,9 @@ export default function DharmGalaxyHome() {
           const data = line.slice(5).trim(); if (!data || data === "[DONE]") continue;
           try {
             const event = JSON.parse(data);
-            const delta = event?.choices?.[0]?.delta?.content;
-            if (typeof delta === "string") append(delta);
-            if (event?.orion_status?.detail) setStatus(String(event.orion_status.detail).toUpperCase());
+            const delta = getDharmAssistantDelta(event);
+            if (delta) append(delta);
+            // Internal agent lifecycle events are intentionally not rendered in the user-facing UI.
           } catch {}
         }
       };
