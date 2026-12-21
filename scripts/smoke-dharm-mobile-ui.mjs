@@ -35,7 +35,12 @@ try {
       localStorage.setItem("dharm-ai:chat-history:v1", JSON.stringify(messages));
     });
     await page.goto(base + "/dharm/", { waitUntil: "domcontentloaded" });
-    await page.getByRole("button", { name: "Voice input" }).waitFor();
+    await page.getByRole("button", { name: "Start voice input" }).waitFor();
+    await page.locator(".dc-composer-footer").waitFor({ state: "hidden" });
+    const composerStyle = await page.locator(".dc-composer textarea").evaluate(el => getComputedStyle(el).resize);
+    assert.equal(composerStyle, "none", "Composer textarea resize handle must be hidden");
+    assert.equal(await page.getByRole("group", { name: "Response mode" }).count(), 0, "Chat/Agent mode selector must be removed");
+    assert.equal(await page.getText("Read replies aloud").count().catch(() => 0), 0, "Read-aloud control must be removed");
     await page.getByRole("button", { name: "New chat" }).waitFor();
     await page.getByRole("button", { name: "Open sidebar" }).click();
     await page.locator(".dc-drawer.open").waitFor();
