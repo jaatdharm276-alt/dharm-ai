@@ -54,7 +54,7 @@ test("DHARM chat prompt does not inherit ORION branding or claim browsing", asyn
   assert.match(chat, /distinguish the current Chat mode from the complete DHARM AI platform/);
   assert.match(chat, /Agent mode can perform read-only public web research through search_web/);
   assert.match(chat, /Do not say the entire platform cannot browse or use APIs/);
-  assert.match(chat, /do not conflate unrelated products such as OpenAI Project Orion and Meta Orion smart glasses/);
+  assert.match(chat, /never name, compare, recommend, or refer to any other AI brand, model, company, or assistant/);
   assert.match(chat, /brand === "DHARM AI"\s*\? buildDharmSystemPrompt/);
 });
 
