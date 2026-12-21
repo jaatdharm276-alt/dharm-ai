@@ -21,4 +21,5 @@ test("explicitly avoids claiming unsupported training and infrastructure", () =>
 test("does not intercept ordinary questions", () => {
   assert.equal(getDharmProjectFactsAnswer("Hi, who are you?"), null);
   assert.equal(getDharmProjectFactsAnswer("What is 2 + 2?"), null);
+  assert.equal(getDharmProjectFactsAnswer("Taj Mahal kisne banaya?"), null);
 });
