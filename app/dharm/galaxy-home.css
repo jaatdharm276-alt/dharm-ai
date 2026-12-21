@@ -198,3 +198,24 @@
 @media (prefers-reduced-motion:reduce) { .dc-drawer { transition:none; } }
 
 .dc-chat-menu button:disabled { opacity:.48; cursor:not-allowed; }
+
+
+/* Final composer polish: single ChatGPT-style message bar */
+.dc-composer textarea { resize: none; overflow-y: auto; }
+.dc-composer .dc-mic {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  color: #202123;
+  background: transparent;
+}
+.dc-composer .dc-mic svg { display:block; width:23px; height:23px; }
+.dc-composer .dc-mic:hover { background:#f1f1f1; }
+.dc-composer .dc-mic.listening { background:#fce8e8; color:#b42318; }
+.dc-composer .dc-send { border-radius:50%; }
+.dc-composer-footer,.dc-mode-switch,.dc-read-aloud { display:none !important; }
+@media (max-width:600px) {
+  .dc-composer .dc-mic { flex-basis:38px; width:38px; height:38px; }
+  .dc-composer .dc-mic svg { width:22px; height:22px; }
+}
