@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import MarkdownMessage from "./experience/markdown-message";
 import { getDharmAssistantDelta } from "../../lib/dharm-stream-events.mjs";
+import { selectDharmTaskMode } from "../../lib/dharm-task-mode.mjs";
 import "./galaxy-home.css";
 
 const STORAGE_KEY = "dharm-ai:conversations:v2";
@@ -141,12 +142,13 @@ export default function DharmGalaxyHome() {
       return next;
     });
     setInput(""); setError(""); setNotice(""); setBusy(true);
-    setStatus("Thinking");
+    const selectedMode = selectDharmTaskMode(message);
+    setStatus(selectedMode === "agent" ? "Agent is working" : "Thinking");
     stickToBottom.current = true;
     try {
-      const response = await fetch("/api/dharm/chat", {
+      const response = await fetch(selectedMode === "agent" ? "/api/dharm/agent" : "/api/dharm/chat", {
         method: "POST", headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-        body: JSON.stringify({ message, messages: prior, taskMode: "chat" }), cache: "no-store",
+        body: JSON.stringify({ message, messages: prior, taskMode: selectedMode }), cache: "no-store",
       });
       if (!response.ok) throw new Error("अभी जवाब प्राप्त नहीं हो पाया। कृपया थोड़ी देर बाद दोबारा प्रयास करें।");
       if (!response.body) throw new Error("Streaming response उपलब्ध नहीं है।");
