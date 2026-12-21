@@ -485,7 +485,7 @@ async function searchWeb(query, signal, objective = "", sourceObjective = object
   // News-specific editorial RSS fallback. Search indexes can be rate-limit or
   // block serverless traffic; these publisher feeds provide dated, attributable
   // headlines without inventing a search result or bypassing evidence checks.
-  const isNewsQuery = /\\b(news|latest|live|today|breaking|headlines?|current affairs|samachar|khabar|खबर|समाचार|आज की|ताज़ा)\\b/i.test(String(query) + " " + String(sourceObjective));
+  const isNewsQuery = /(news|latest|live|today|breaking|headlines?|current affairs|samachar|khabar|खबर|समाचार|आज की|ताज़ा)/i.test(String(query) + " " + String(sourceObjective));
   if (isNewsQuery) {
     const editorialFeeds = [
       { name: "The Hindu — National", url: "https://www.thehindu.com/news/national/feeder/default.rss" },
