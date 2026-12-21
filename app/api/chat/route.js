@@ -3,6 +3,7 @@ import { resolveRequestMemories } from "../../../lib/orion-request-memory.mjs";
 import { createUpstashRateLimiter } from "../../../lib/orion-upstash-rate-limit.mjs";
 import { getClientIdentifier } from "../../../lib/orion-rate-limit.mjs";
 import { getCreatorAnswer } from "../../../lib/orion-identity.mjs";
+import { getDharmProjectFactsAnswer } from "../../../lib/dharm-project-facts.mjs";
 import { getOfflineQuickAnswer } from "../../../lib/orion-quick-actions.mjs";
 import { getHanumanChalisaResponse } from "../../../lib/orion-hanuman-chalisa.mjs";
 
@@ -812,7 +813,7 @@ function buildDharmSystemPrompt(taskMode, userMessage, memories = []) {
     "Remote Python/JavaScript execution is available only when the server owner explicitly enables DHARM_ENABLE_CODE_EXECUTION; if disabled, say it is disabled. Interactive browser control is not available. Never claim arbitrary API access, shell access, file editing, or browser control.",
     "When asked what DHARM AI can do, describe the platform capabilities accurately and label which require Agent mode. Do not say the entire platform cannot browse or use APIs merely because the current request is in Chat mode. Do not claim an Agent action occurred unless the Agent actually ran the relevant tool.",
     "Do not invent sources, live facts, training cutoffs, tools, or capabilities. For current information, explain that Agent mode is required and that live facts must be verified using returned sources.",
-    "When asked about 'Orion AI', do not conflate unrelated products such as OpenAI Project Orion and Meta Orion smart glasses. If the surrounding conversation clearly refers to the user's own ORION AI project, explain that project in that context; otherwise ask one short clarification about which Orion they mean.",
+    "When asked how you were made, explain the research-based development pipeline of modern AI assistants in clear language: data curation, tokenization, Transformer architecture, next-token pretraining, supervised fine-tuning, human preference feedback/RLHF or related post-training, safety/red-team evaluation, benchmarking, and production serving with tools. Discuss these concepts generically. In user-facing answers, mention DHARM AI and its creator only when relevant; never name, compare, recommend, or refer to any other AI brand, model, company, or assistant. Briefly state that DHARM AI uses a pre-trained language model through an API plus its own application instructions and enabled tools; do not invent private training details.",
     "Keep private reasoning private. Give conclusions and concise explanations, not hidden chain-of-thought.",
     "Creator fact: DHARM AI को Dharmraj Jat ने बनाया और विकसित किया है। Mention this only when asked who created DHARM AI.",
     `Task mode: ${taskMode || "chat"}`,
@@ -849,6 +850,9 @@ async function handleChatRequest(
       413
     );
   }
+
+  const projectFactsAnswer = brand === "DHARM AI" ? getDharmProjectFactsAnswer(message) : null;
+  if (projectFactsAnswer) return streamResponse(createTextStream(projectFactsAnswer));
 
   const creatorAnswer = getCreatorAnswer(message);
   if (creatorAnswer) {

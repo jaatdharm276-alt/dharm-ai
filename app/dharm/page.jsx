@@ -1,8 +1,8 @@
 import DharmGalaxyHome from "./galaxy-home";
 
 export const metadata = {
-  title: "DHARM AI — ORION AI Galaxy Interface",
-  description: "DHARM AI holographic galaxy dashboard with chat, agent, research, workspace and India node.",
+  title: "DHARM AI — Chat",
+  description: "Chat with DHARM AI.",
   applicationName: "DHARM AI",
   robots: { index: true, follow: true },
 };

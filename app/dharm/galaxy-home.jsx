@@ -1,78 +1,39 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import UniverseWorld from "./experience/universe-world";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import MarkdownMessage from "./experience/markdown-message";
 import { getDharmAssistantDelta } from "../../lib/dharm-stream-events.mjs";
+import { selectDharmTaskMode } from "../../lib/dharm-task-mode.mjs";
 import "./galaxy-home.css";
 
-const HISTORY_KEY = "dharm-ai:chat-history:v1";
-const ACTIONS = [
-  ["📰", "Live News (India)", "आज की भारतीय खबरें विश्वसनीय स्रोतों के साथ"],
-  ["🔎", "Web Research", "Sources और publication time के साथ research"],
-  ["▣", "Create Project", "नया software या project plan करें"],
-  ["📖", "Bhagavad Gita", "गीता के श्लोक और उनका अर्थ"],
-  ["▥", "Analyze Data", "Data, reports और files का विश्लेषण"],
-  ["🪐", "Galaxy Explore", "DHARM AI universe explore करें"],
-];
-const LEFT = [
-  ["🧠", "AGI Agent", "Plan · Reason · Act"],
-  ["🌐", "Real-time News", "India & Global"],
-  ["</>", "Project Builder", "Code · App · AI"],
-  ["▱", "Workspace", "Files · Docs · Run"],
-  ["▤", "Memory (Long-term)", "Remember · Learn"],
-];
-const RIGHT = [
-  ["🪐", "Galaxy Center", "Explore · Simulate · Learn"],
-  ["▧", "Holographic UI", "3D · Immersive · Future"],
-  ["⌕", "Web Research", "Real Sources · Verified"],
-  ["▣", "Cloud Browser", "Disabled · Security pending"],
-  ["⬡", "Multi-Tool Agent", "Use · Combine · Automate"],
-];
+const STORAGE_KEY = "dharm-ai:conversations:v2";
+const LEGACY_KEY = "dharm-ai:chat-history:v1";
+const PROJECTS_KEY = "dharm-ai:projects:v1";
+const makeId = () => (globalThis.crypto?.randomUUID?.() || "chat-" + Date.now() + "-" + Math.random().toString(36).slice(2));
 
-function SpiralGalaxy() {
-  return <div className="gh-galaxy" role="img" aria-label="Animated holographic spiral galaxy">
-    <svg className="gh-galaxy-art" viewBox="0 0 720 300" aria-hidden="true">
-      <defs>
-        <radialGradient id="gh-g-core"><stop stopColor="#fff"/><stop offset=".18" stopColor="#f2d7ff"/><stop offset=".42" stopColor="#9b7cff"/><stop offset="1" stopColor="#172b8a" stopOpacity="0"/></radialGradient>
-        <linearGradient id="gh-g-arm" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#70f6ff" stopOpacity="0"/><stop offset=".38" stopColor="#63dfff"/><stop offset=".68" stopColor="#a68cff"/><stop offset="1" stopColor="#70eaff" stopOpacity="0"/></linearGradient>
-        <filter id="gh-g-glow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-      </defs>
-      <g fill="none" stroke="url(#gh-g-arm)" strokeWidth="5" filter="url(#gh-g-glow)" strokeLinecap="round">
-        <path d="M360 150 C445 92 548 100 590 143 C633 188 554 229 473 207 C387 184 319 107 238 104 C145 101 107 173 174 216 C246 263 342 214 381 164 C424 110 391 61 333 57 C265 52 207 97 181 139"/>
-        <path d="M360 150 C275 208 172 200 130 157 C87 112 166 71 247 93 C333 116 401 193 482 196 C575 199 613 127 546 84 C474 37 378 86 339 136 C296 190 329 239 387 243 C455 248 513 203 539 161"/>
-        <path d="M360 150 C430 130 496 144 514 171 C532 198 481 211 433 188 C379 162 341 110 289 109 C231 108 205 153 239 184 C276 218 344 198 370 164"/>
-      </g>
-      <g fill="#b7f8ff" opacity=".9"><circle cx="155" cy="122" r="2"/><circle cx="550" cy="209" r="2.5"/><circle cx="472" cy="66" r="2"/><circle cx="252" cy="237" r="2"/></g>
-      <circle cx="360" cy="150" r="49" fill="url(#gh-g-core)" filter="url(#gh-g-glow)"/>
-      <circle cx="360" cy="150" r="8" fill="#fff"/>
-    </svg>
-    <span className="gh-galaxy-caption">DHARM GALACTIC CORE</span>
-  </div>;
-}
-
-function CapabilityCard({ item, side }) {
-  const [icon, title, detail] = item;
-  const disabled = title === "Cloud Browser";
-  return <article className={"gh-capability " + (side || "") + (disabled ? " is-disabled" : "")}>
-    <span className="gh-cap-icon">{icon}</span>
-    <strong>{title}</strong>
-    <small>{detail}</small>
-    <span className="gh-cap-state">{disabled ? "NOT ENABLED" : "OPEN ↗"}</span>
-  </article>;
+function readStored(key, fallback) {
+  try { const value = JSON.parse(localStorage.getItem(key) || "null"); return value ?? fallback; } catch { return fallback; }
 }
 
 export default function DharmGalaxyHome() {
-  const [messages, setMessages] = useState([]);
+  const [chats, setChats] = useState([]);
+  const [activeId, setActiveId] = useState(null);
+  const [projects, setProjects] = useState([]);
   const [input, setInput] = useState("");
-  const [agentMode, setAgentMode] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState("ONLINE UI");
+  const [status, setStatus] = useState("Ready");
   const [error, setError] = useState("");
   const [voiceSupported, setVoiceSupported] = useState(false);
   const [listening, setListening] = useState(false);
-  const [speakReplies, setSpeakReplies] = useState(false);
-  const [historyReady, setHistoryReady] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [chatMenuOpen, setChatMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [dialog, setDialog] = useState("");
+  const [dialogQuery, setDialogQuery] = useState("");
+  const [notice, setNotice] = useState("");
+  const [capabilities, setCapabilities] = useState(null);
   const recognitionRef = useRef(null);
   const readerRef = useRef(null);
   const messagePaneRef = useRef(null);
@@ -80,17 +41,36 @@ export default function DharmGalaxyHome() {
   const textareaRef = useRef(null);
 
   useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
-      if (Array.isArray(saved)) setMessages(saved.filter(m => m && ["user","assistant"].includes(m.role) && typeof m.content === "string").slice(-60));
-    } catch {}
-    setHistoryReady(true);
+    let saved = readStored(STORAGE_KEY, null);
+    if (!Array.isArray(saved)) {
+      const legacy = readStored(LEGACY_KEY, []);
+      saved = Array.isArray(legacy) && legacy.length ? [{ id: makeId(), title: "पुरानी बातचीत", messages: legacy, updatedAt: Date.now(), pinned: false, archived: false, projectId: null }] : [];
+    }
+    const validChats = saved.filter(c => c && typeof c.id === "string" && Array.isArray(c.messages)).slice(0, 100);
+    setChats(validChats);
+    setActiveId(validChats.find(c => !c.archived)?.id || null);
+    setProjects(readStored(PROJECTS_KEY, []));
+    setReady(true);
   }, []);
 
   useEffect(() => {
-    if (!historyReady) return;
-    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(messages.slice(-60))); } catch {}
-  }, [messages, historyReady]);
+    if (!ready) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(chats.slice(0, 100)));
+      localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects));
+      const active = chats.find(c => c.id === activeId);
+      localStorage.setItem(LEGACY_KEY, JSON.stringify(active?.messages || []));
+    } catch { setNotice("इस browser में chat history save नहीं हो पाई। Storage space जाँचें।"); }
+  }, [chats, projects, activeId, ready]);
+
+  const activeChat = chats.find(c => c.id === activeId) || null;
+  const messages = activeChat?.messages || [];
+
+  const updateActiveChat = useCallback((updater) => {
+    setChats(old => old.map(chat => chat.id === activeId
+      ? { ...chat, ...updater(chat), updatedAt: Date.now() }
+      : chat));
+  }, [activeId]);
 
   useEffect(() => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -104,7 +84,10 @@ export default function DharmGalaxyHome() {
       const transcript = Array.from(event.results || []).filter(x => x.isFinal).map(x => x[0]?.transcript || "").join("");
       if (transcript) setInput(v => v ? v + " " + transcript : transcript);
     };
-    recognition.onerror = event => { setListening(false); if (!["aborted","no-speech"].includes(event.error)) setError("Microphone: " + event.error); };
+    recognition.onerror = event => {
+      setListening(false);
+      if (!["aborted", "no-speech"].includes(event.error)) setError("Voice input अभी उपलब्ध नहीं है। आप typing जारी रख सकते हैं।");
+    };
     recognition.onend = () => setListening(false);
     recognitionRef.current = recognition;
     return () => { recognition.onresult = null; recognition.onerror = null; recognition.onend = null; recognition.abort(); };
@@ -123,28 +106,57 @@ export default function DharmGalaxyHome() {
     if (pane && stickToBottom.current) pane.scrollTop = pane.scrollHeight;
   }, [messages]);
 
-  const sendMessage = useCallback(async (raw = input, forcedAgent = agentMode) => {
+  function createNewChat() {
+    if (busy) readerRef.current?.cancel?.().catch?.(() => {});
+    const id = makeId();
+    setChats(old => [{ id, title: "नई बातचीत", messages: [], updatedAt: Date.now(), pinned: false, archived: false, projectId: null }, ...old]);
+    setActiveId(id);
+    setInput(""); setError(""); setNotice(""); setBusy(false); setStatus("Ready");
+    setDrawerOpen(false); setChatMenuOpen(false); setSearchOpen(false);
+    stickToBottom.current = true;
+  }
+
+  function selectChat(id) {
+    if (busy) readerRef.current?.cancel?.().catch?.(() => {});
+    setActiveId(id); setDrawerOpen(false); setChatMenuOpen(false); setSearchOpen(false);
+    setError(""); setBusy(false); stickToBottom.current = true;
+  }
+
+  const sendMessage = useCallback(async (raw = input) => {
     const message = String(raw || "").trim();
     if (!message || busy) return;
-    const prior = messages.slice(-20).map(({role,content}) => ({role,content}));
-    setInput(""); setError(""); setBusy(true);
-    setStatus(forcedAgent ? "AGENT EXECUTING" : "THINKING");
-    setMessages(old => [...old, {role:"user",content:message}, {role:"assistant",content:""}]);
+    let chatId = activeId;
+    if (!chatId) {
+      chatId = makeId();
+      setActiveId(chatId);
+      setChats(old => [{ id: chatId, title: message.slice(0, 48), messages: [], updatedAt: Date.now(), pinned: false, archived: false, projectId: null }, ...old]);
+    }
+    const chat = chats.find(c => c.id === chatId);
+    const prior = (chat?.messages || []).slice(-20).map(({ role, content }) => ({ role, content }));
+    const initial = [...(chat?.messages || []), { role: "user", content: message }, { role: "assistant", content: "" }];
+    setChats(old => {
+      const exists = old.some(c => c.id === chatId);
+      const next = exists
+        ? old.map(c => c.id === chatId ? { ...c, title: c.messages.length ? c.title : message.slice(0, 48), messages: initial, updatedAt: Date.now() } : c)
+        : [{ id: chatId, title: message.slice(0, 48), messages: initial, updatedAt: Date.now(), pinned: false, archived: false, projectId: null }, ...old];
+      return next;
+    });
+    setInput(""); setError(""); setNotice(""); setBusy(true);
+    const selectedMode = selectDharmTaskMode(message);
+    setStatus(selectedMode === "agent" ? "Agent is working" : "Thinking");
+    stickToBottom.current = true;
     try {
-      const response = await fetch(forcedAgent ? "/api/dharm/agent" : "/api/dharm/chat", {
-        method:"POST", headers:{"Content-Type":"application/json",Accept:"text/event-stream"},
-        body:JSON.stringify({message,messages:prior,taskMode:forcedAgent?"agent":"chat"}), cache:"no-store"
+      const response = await fetch(selectedMode === "agent" ? "/api/dharm/agent" : "/api/dharm/chat", {
+        method: "POST", headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+        body: JSON.stringify({ message, messages: prior, taskMode: selectedMode }), cache: "no-store",
       });
-      if (!response.ok) {
-        const payload = await response.json().catch(() => ({}));
-        throw new Error(payload.error || "Request failed (" + response.status + ")");
-      }
-      if (!response.body) throw new Error("Streaming response unavailable");
+      if (!response.ok) throw new Error("अभी जवाब प्राप्त नहीं हो पाया। कृपया थोड़ी देर बाद दोबारा प्रयास करें।");
+      if (!response.body) throw new Error("Streaming response उपलब्ध नहीं है।");
       const reader = response.body.getReader(); readerRef.current = reader;
-      const decoder = new TextDecoder(); let buffer = "", full = "";
+      const decoder = new TextDecoder(); let buffer = ""; let full = "";
       const append = delta => {
         full += delta;
-        setMessages(old => old.map((m,i) => i === old.length - 1 ? {...m,content:m.content + delta} : m));
+        setChats(old => old.map(c => c.id === chatId ? { ...c, messages: c.messages.map((m, i) => i === c.messages.length - 1 ? { ...m, content: m.content + delta } : m), updatedAt: Date.now() } : c));
       };
       const parseFrames = chunk => {
         buffer += chunk;
@@ -152,138 +164,167 @@ export default function DharmGalaxyHome() {
         for (const frame of frames) {
           const line = frame.split("\n").find(x => x.startsWith("data:"));
           if (!line) continue;
-          const data = line.slice(5).trim(); if (!data || data === "[DONE]") continue;
-          try {
-            const event = JSON.parse(data);
-            const delta = getDharmAssistantDelta(event);
-            if (delta) append(delta);
-            // Internal agent lifecycle events are intentionally not rendered in the user-facing UI.
-          } catch {}
+          const data = line.slice(5).trim();
+          if (!data || data === "[DONE]") continue;
+          try { const delta = getDharmAssistantDelta(JSON.parse(data)); if (delta) append(delta); } catch {}
         }
       };
-      while (true) {
-        const {value,done} = await reader.read();
-        if (done) break;
-        parseFrames(decoder.decode(value,{stream:true}));
-      }
+      while (true) { const { value, done } = await reader.read(); if (done) break; parseFrames(decoder.decode(value, { stream: true })); }
       parseFrames(decoder.decode() + "\n\n");
-      if (speakReplies && full && "speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(full.slice(0,3500));
-        utterance.lang = navigator.language || "hi-IN";
-        window.speechSynthesis.speak(utterance);
-      }
-      setStatus("ONLINE UI");
+      if (!full.trim()) append("इस बार उपयोगी जवाब प्राप्त नहीं हुआ। कृपया दोबारा प्रयास करें।");
+      setStatus("Ready");
     } catch (cause) {
-      setError(cause?.message || "Could not complete request");
-      setMessages(old => old.map((m,i) => i === old.length - 1 && !m.content ? {...m,content:"यह अनुरोध पूरा नहीं हो पाया। कृपया दोबारा प्रयास करें।"} : m));
-      setStatus("ATTENTION REQUIRED");
-    } finally { setBusy(false); readerRef.current = null; }
-  }, [input,agentMode,busy,messages,speakReplies]);
+      setError(cause?.message || "Request पूरा नहीं हो पाया। कृपया दोबारा प्रयास करें।");
+      setChats(old => old.map(c => c.id === chatId ? { ...c, messages: c.messages.map((m, i) => i === c.messages.length - 1 && !m.content ? { ...m, content: "माफ़ कीजिए, अभी जवाब प्राप्त नहीं हो पाया। कृपया थोड़ी देर बाद दोबारा प्रयास करें।" } : m) } : c));
+      setStatus("Connection issue");
+    } finally { setBusy(false); readerRef.current = null; textareaRef.current?.focus(); }
+  }, [input, busy, activeId, chats]);
 
   function toggleMic() {
     if (!recognitionRef.current) { setError("इस browser में voice input उपलब्ध नहीं है। आप typing कर सकते हैं।"); return; }
     if (listening) recognitionRef.current.stop();
-    else { setError(""); try { recognitionRef.current.start(); setListening(true); } catch (e) { setError(e.message); } }
+    else { setError(""); try { recognitionRef.current.start(); setListening(true); } catch { setError("Microphone शुरू नहीं हो पाया। कृपया permission जाँचें।"); } }
   }
 
-  function startNewChat() {
-    if (busy) readerRef.current?.cancel?.().catch?.(() => {});
-    setMessages([]); setInput(""); setError(""); setBusy(false); setStatus("ONLINE UI");
+  async function shareChat() {
+    const url = window.location.origin + "/dharm/";
+    const transcript = (activeChat?.messages || []).map(m => (m.role === "user" ? "You: " : "DHARM AI: ") + m.content).join("\\n\\n");
+    const text = (activeChat?.title || "DHARM AI chat") + "\\n\\n" + transcript;
+    try {
+      if (navigator.share) await navigator.share({ title: activeChat?.title || "DHARM AI chat", text, url });
+      else { await navigator.clipboard.writeText(text + "\\n\\n" + url); setNotice("Chat conversation copy हो गई।"); }
+    } catch (error) { if (error?.name !== "AbortError") setNotice("Share उपलब्ध नहीं हुआ। Link copy करने के लिए browser permission जाँचें।"); }
+    setChatMenuOpen(false);
   }
 
-  function runAction(title) {
-    const prompts = {
-      "Live News (India)":"आज की भारत और दुनिया की ताज़ा खबरें विश्वसनीय स्रोतों, publication time और citations के साथ बताओ।",
-      "Web Research":"इस विषय पर विश्वसनीय स्रोतों के साथ web research करो: ",
-      "Create Project":"मेरे लिए एक नया software project plan करो। पहले requirements और architecture बताओ।",
-      "Bhagavad Gita":"भगवद्गीता का एक महत्वपूर्ण श्लोक, उसका हिंदी अर्थ और आज के जीवन में उसका उपयोग बताओ।",
-      "Analyze Data":"मैं अपना data दूँगा। उसका विश्लेषण करके निष्कर्ष और limitations बताओ।",
-      "Galaxy Explore":"DHARM AI के systems और capabilities समझाओ।",
-    };
-    if (title === "Web Research") { setInput(prompts[title]); textareaRef.current?.focus(); return; }
-    sendMessage(prompts[title] || title, title === "Live News (India)" ? true : agentMode);
+  function togglePin() {
+    if (!activeChat) return;
+    updateActiveChat(c => ({ pinned: !c.pinned }));
+    setNotice(activeChat.pinned ? "Chat unpinned." : "Chat pinned.");
+    setChatMenuOpen(false);
   }
 
-  return <main className="dharm-galaxy-home">
-    <div className="gh-starfield" aria-hidden="true" />
-    <header className="gh-brandbar">
-      <a className="gh-brand gh-dharm-brand" href="/dharm/"><span className="gh-infinity">∞</span><span><b>DHARM AI</b><small>The Next-Gen AGI Platform</small></span></a>
-      <a className="gh-brand gh-orion-brand" href="/dharm/"><span className="gh-orion-star">✦</span><span><b>ORION AI</b><small>Your Intelligent Companion</small></span></a>
-    </header>
+  function archiveChat() {
+    if (!activeChat) return;
+    updateActiveChat(() => ({ archived: true }));
+    setActiveId(null); setChatMenuOpen(false); setNotice("Chat archive हो गई। Sidebar में Archived filter से मिलेगी।");
+  }
 
-    <div className="gh-mobile-nav" aria-label="Mobile navigation">
-      <a href="/dharm/">⌂ <span>Home</span></a><a href="#gh-chat">▤ <span>Chat</span></a><a href="/dharm/experience">🪐 <span>Galaxy</span></a><a href="/dharm/workspace">▱ <span>Workspace</span></a><a href="#gh-capabilities">▦ <span>Tools</span></a><button onClick={startNewChat}>＋ <span>New</span></button>
-    </div>
+  function deleteChat() {
+    if (!activeChat || !window.confirm("इस बातचीत को permanently delete करें?")) return;
+    setChats(old => old.filter(c => c.id !== activeId));
+    setActiveId(null); setChatMenuOpen(false); setNotice("Chat delete हो गई।");
+  }
 
-    <section className="gh-stage">
-      <div className="gh-ai-head" role="img" aria-label="Holographic humanoid AI avatar">
-        <div className="gh-head-halo" />
-        <div className="gh-head-orbit orbit-a" /><div className="gh-head-orbit orbit-b" /><div className="gh-head-orbit orbit-c" />
-        <svg className="gh-human-avatar" viewBox="0 0 240 280" aria-hidden="true">
-          <defs>
-            <linearGradient id="gh-face" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#e9ffff"/><stop offset=".25" stopColor="#7bdfff"/><stop offset=".62" stopColor="#246bb4"/><stop offset="1" stopColor="#071b48"/></linearGradient>
-            <linearGradient id="gh-body" x1="0" y1="0" x2="1" y2="0"><stop stopColor="#0c2c62"/><stop offset=".5" stopColor="#8ceeff"/><stop offset="1" stopColor="#10275b"/></linearGradient>
-            <filter id="gh-human-glow"><feGaussianBlur stdDeviation="4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-          </defs>
-          <path d="M42 276 Q47 215 91 194 L91 177 Q66 154 66 111 L66 79 Q66 25 120 18 Q174 25 174 79 L174 111 Q174 154 149 177 L149 194 Q193 215 198 276Z" fill="url(#gh-body)" stroke="#a9f5ff" strokeWidth="2" filter="url(#gh-human-glow)"/>
-          <path d="M77 104 Q72 40 120 34 Q168 40 163 104 L157 143 Q150 169 120 181 Q90 169 83 143Z" fill="url(#gh-face)" stroke="#c8fbff" strokeWidth="2"/>
-          <path d="M82 105 Q99 93 111 103 M129 103 Q143 93 158 105" fill="none" stroke="#d9ffff" strokeWidth="4" strokeLinecap="round"/>
-          <path d="M89 116 Q101 110 111 116 M129 116 Q140 110 151 116" fill="none" stroke="#073d83" strokeWidth="3" strokeLinecap="round"/>
-          <path d="M120 112 L116 137 L123 140 M104 155 Q120 163 136 155" fill="none" stroke="#d9ffff" strokeWidth="2.5" strokeLinecap="round"/>
-          <path d="M101 189 L120 218 L139 189" fill="none" stroke="#c5fbff" strokeWidth="2" opacity=".8"/>
-          <path d="M120 5 L126 20 L142 26 L126 32 L120 48 L114 32 L98 26 L114 20Z" fill="#fff" filter="url(#gh-human-glow)"/>
-        </svg>
-        <span className="gh-avatar-label">DHARM AI · NEURAL CORE</span>
-      </div>
+  function createProject() {
+    const name = window.prompt("Project का नाम लिखें:");
+    if (!name?.trim()) return;
+    const project = { id: makeId(), name: name.trim().slice(0, 60), createdAt: Date.now() };
+    setProjects(old => [project, ...old]);
+    setNotice("Project बनाया गया। अब chat menu से Add to project चुनें।");
+    setDialog(""); setDrawerOpen(false);
+  }
 
-      <aside className="gh-side gh-left">{LEFT.map((item,i)=><CapabilityCard key={item[1]} item={item} side={"left-card card-"+i}/>)}</aside>
-      <aside className="gh-side gh-right">{RIGHT.map((item,i)=><CapabilityCard key={item[1]} item={item} side={"right-card card-"+i}/>)}</aside>
+  function addToProject() {
+    if (!activeChat) return;
+    if (!projects.length) { setNotice("पहले sidebar से एक Project बनाएँ।"); setChatMenuOpen(false); return; }
+    const selected = window.prompt("Project चुनें: " + projects.map((p, i) => (i + 1) + ". " + p.name).join(" | "));
+    const project = projects[Number(selected) - 1];
+    if (!project) { setNotice("Valid project number नहीं चुना गया।"); return; }
+    updateActiveChat(() => ({ projectId: project.id, archived: false }));
+    setNotice("Chat project में जोड़ दी गई।"); setChatMenuOpen(false);
+  }
 
-      <section className="gh-app-window">
-        <header className="gh-app-header">
-          <div className="gh-app-identity"><span className="gh-d-mark">D</span><span><b>DHARM AI</b><small>INTELLIGENCE CORE</small></span></div>
-          <div className="gh-app-controls"><span className="gh-online"><i/> {status}</span><button onClick={startNewChat} aria-label="New chat">＋</button><a href="/dharm/workspace" aria-label="Workspace">▱</a></div>
-        </header>
-        <nav className="gh-desktop-sidebar" aria-label="Main navigation">
-          <a href="/dharm/">⌂<small>Home</small></a><a href="#gh-chat" className="active">▤<small>Chat</small></a><a href="/dharm/experience">🪐<small>Galaxy</small></a><a href="/dharm/workspace">▱<small>Workspace</small></a><a href="#gh-capabilities">▦<small>Tools</small></a><a href="#gh-capabilities">▤<small>Memory</small></a><a href="#gh-capabilities">⚙<small>Settings</small></a>
-        </nav>
-        <nav className="gh-app-pills"><button className={agentMode?"active":""} onClick={()=>setAgentMode(v=>!v)}>✦ Agent mode: {agentMode?"On":"Off"}</button><a href="/dharm/experience">🪐 Galaxy Center</a><a href="/dharm/workspace">▱ Workspace</a><button onClick={startNewChat}>New chat</button></nav>
-        <div className="gh-welcome"><h1>✨ Welcome to DHARM AI ✨</h1><p>ORION AI Galaxy Interface</p></div>
-        <SpiralGalaxy />
-        <div className="gh-system-tags"><span>🔵 DHARM AI CORE</span><span>🔹 AGENT</span><span>🩵 RESEARCH</span><span>🟣 WORKSPACE</span><span>🟢 VOICE</span></div>
-        <div className="gh-quick-actions">{ACTIONS.map(([icon,title])=><button key={title} onClick={()=>runAction(title)}><span>{icon}</span>{title}</button>)}</div>
+  async function openExplore() {
+    setDialog("explore"); setDrawerOpen(false);
+    if (capabilities) return;
+    try { const response = await fetch("/api/dharm/capabilities", { cache: "no-store" }); const data = await response.json(); if (!response.ok) throw new Error(data.error || "Capabilities unavailable"); setCapabilities(data); }
+    catch { setCapabilities({ error: "Capabilities अभी load नहीं हो सकीं।" }); }
+  }
 
-        <section className="gh-chat" id="gh-chat">
-          <header className="gh-chat-heading"><span className="gh-chat-spark">✦</span><span><b>Talk to DHARM AI</b><small>{agentMode?"AGENT MODE ACTIVE":"CHAT MODE"}</small></span><div className="gh-chat-modes"><button className={!agentMode?"selected":""} onClick={()=>setAgentMode(false)}>CHAT</button><button className={agentMode?"selected":""} onClick={()=>setAgentMode(true)}>AGENT</button></div></header>
-          <div className="gh-messages" ref={messagePaneRef} aria-live="polite">
-            {messages.length===0 ? <div className="gh-empty"><span>Ask anything in Hindi / Hinglish...</span><small>Research · Create · Analyze · Learn</small></div> : messages.map((m,i)=><article key={i} className={"gh-message "+m.role}><b>{m.role==="user"?"YOU":"DHARM AI"}</b>{m.content ? <MarkdownMessage content={m.content}/> : <p>{busy && i===messages.length-1?"Thinking…":""}</p>}</article>)}
-          </div>
-          {error && <p className="gh-error" role="alert">{error}</p>}
-          <form className="gh-composer" onSubmit={e=>{e.preventDefault();sendMessage();}}>
-            <span className="gh-composer-spark">✧</span><textarea ref={textareaRef} value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage();}}} placeholder="Ask anything in Hindi / Hinglish..." aria-label="Ask DHARM AI" rows={1} maxLength={12000} disabled={busy}/>
-            <button type="button" className={"gh-mic "+(listening?"listening":"")} onClick={toggleMic} aria-label="Voice input" disabled={!voiceSupported||busy}>🎙</button><button type="submit" className="gh-send" disabled={busy||!input.trim()} aria-label="Send">{busy?"…":"➤"}</button>
+  const visibleChats = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return chats.filter(c => searchOpen ? (!q || c.title.toLowerCase().includes(q) || c.messages.some(m => m.content.toLowerCase().includes(q))) : !c.archived)
+      .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
+  }, [chats, searchOpen, searchQuery]);
+
+  const foundMessages = messages.map((m, i) => ({ ...m, index: i })).filter(m => dialogQuery.trim() && m.content.toLowerCase().includes(dialogQuery.toLowerCase()));
+
+  return (
+    <main className="dharm-chat-app">
+      <header className="dc-header">
+        <button type="button" className="dc-header-icon" aria-label="Open sidebar" onClick={() => setDrawerOpen(true)}>☰</button>
+        <a className="dc-brand" href="/dharm/" aria-label="DHARM AI home"><span className="dc-brand-mark">D</span><span>DHARM AI</span></a>
+        <div className="dc-header-actions">
+          <span className="dc-status" aria-live="polite">{busy ? status : "Online"}</span>
+          <button type="button" className="dc-new-chat" onClick={createNewChat}>＋ <span>New chat</span></button>
+          <button type="button" className="dc-header-icon dc-chat-menu-trigger" aria-label="Chat options" onClick={() => setChatMenuOpen(v => !v)}>⋯</button>
+        </div>
+      </header>
+
+      {drawerOpen && <div className="dc-drawer-backdrop" onClick={() => setDrawerOpen(false)} />}
+      <aside className={"dc-drawer " + (drawerOpen ? "open" : "")} aria-label="Main navigation" aria-hidden={!drawerOpen}>
+        <div className="dc-drawer-top"><b>DHARM AI</b><button type="button" aria-label="Close sidebar" onClick={() => setDrawerOpen(false)}>×</button></div>
+        <button type="button" className="dc-nav-item" onClick={createNewChat}>✎ <span>New chat</span></button>
+        <button type="button" className="dc-nav-item" onClick={() => { setSearchOpen(v => !v); setSearchQuery(""); }}>⌕ <span>Search chats</span></button>
+        {searchOpen && <input className="dc-search-input" autoFocus value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="बातचीत खोजें…" aria-label="Search conversations" />}
+        <button type="button" className="dc-nav-item" onClick={() => { setDialog("images"); setDrawerOpen(false); }}>▧ <span>Images</span><small>Beta</small></button>
+        <a className="dc-nav-item" href="/dharm/workspace">▤ <span>Library</span></a>
+        <button type="button" className="dc-nav-item" onClick={() => { setDialog("customize"); setDrawerOpen(false); }}>☷ <span>Customize</span></button>
+        <button type="button" className="dc-nav-item" onClick={() => { setDialog("projects"); setDrawerOpen(false); }}>▱ <span>Projects</span></button>
+        <button type="button" className="dc-nav-item" onClick={() => { setDialog("remote"); setDrawerOpen(false); }}>▣ <span>Remote</span><small>Not enabled</small></button>
+        <button type="button" className="dc-nav-item" onClick={openExplore}>◇ <span>Explore</span></button>
+        <div className="dc-drawer-divider" />
+        <div className="dc-history-heading">{searchOpen ? "Search results" : "Recent chats"}</div>
+        <div className="dc-history-list">
+          {visibleChats.map(chat => <button key={chat.id} type="button" className={"dc-history-item " + (chat.id === activeId ? "selected" : "")} onClick={() => selectChat(chat.id)}><span>{chat.pinned ? "📌 " : ""}{chat.title || "नई बातचीत"}</span></button>)}
+          {!visibleChats.length && <p className="dc-empty-history">अभी कोई बातचीत नहीं है।</p>}
+        </div>
+        <div className="dc-drawer-bottom"><span className="dc-account-mark">D</span><span><b>DHARM AI</b><small>Powered by Dharm AI</small></span></div>
+      </aside>
+
+      {chatMenuOpen && <><button className="dc-menu-backdrop" aria-label="Close chat options" onClick={() => setChatMenuOpen(false)} /><div className="dc-chat-menu" role="menu">
+        <b>{activeChat?.title || "DHARM AI chat"}</b>
+        <button role="menuitem" onClick={shareChat}>♧ <span>Share</span></button>
+        <button role="menuitem" onClick={togglePin}>{activeChat?.pinned ? "⌑" : "⌖"} <span>{activeChat?.pinned ? "Unpin" : "Pin"}</span></button>
+        <button role="menuitem" onClick={addToProject}>▱ <span>Add to project</span></button>\n        <button role="menuitem" disabled title="Secure chat locking is not available yet">♙ <span>Lock chat · unavailable</span></button>
+        <a role="menuitem" href="/dharm/workspace">♧ <span>Uploaded files</span></a>
+        <button role="menuitem" onClick={() => { setDialog("find"); setDialogQuery(""); setChatMenuOpen(false); }}>⌕ <span>Find in chat</span></button>
+        <button role="menuitem" onClick={() => { setNotice("Install DHARM AI: browser menu → Add to Home screen."); setChatMenuOpen(false); }}>⌂ <span>Add to home</span></button>
+        <button role="menuitem" onClick={archiveChat}>▣ <span>Archive</span></button>
+        <button role="menuitem" className="danger" onClick={deleteChat}>♲ <span>Delete</span></button>
+      </div></>}
+
+      <section className={"dc-main " + (messages.length ? "has-messages" : "is-empty")}>
+        <div className="dc-messages" ref={messagePaneRef} aria-live="polite">
+          {messages.length === 0 ? <div className="dc-welcome"><div className="dc-welcome-mark">D</div><h1>नमस्ते! मैं DHARM AI हूँ।</h1><p>आज मैं आपकी किस तरह मदद कर सकता हूँ?</p></div> :
+            messages.map((m, i) => <article key={i} className={"dc-message " + m.role}>
+              {m.role === "assistant" && <div className="dc-assistant-label"><span className="dc-mini-mark">D</span><b>DHARM AI</b></div>}
+              {m.role === "user" ? <div className="dc-user-content">{m.content}</div> : <div className="dc-assistant-content">{m.content ? <MarkdownMessage content={m.content} /> : <span className="dc-thinking">सोच रहा हूँ…</span>}</div>}
+            </article>)}
+        </div>
+        <div className="dc-compose-area">
+          {notice && <div className="dc-notice" role="status"><span>{notice}</span><button type="button" onClick={() => setNotice("")} aria-label="Dismiss">×</button></div>}
+          {error && <p className="dc-error" role="alert">{error}</p>}
+          <form className="dc-composer" onSubmit={e => { e.preventDefault(); sendMessage(); }}>
+            <textarea ref={textareaRef} value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }} placeholder="DHARM AI से कुछ भी पूछें" aria-label="Message DHARM AI" rows={1} maxLength={12000} disabled={busy} />
+            <button type="button" className={"dc-icon-button dc-mic " + (listening ? "listening" : "")} onClick={toggleMic} aria-label={listening ? "Stop voice input" : "Start voice input"} disabled={!voiceSupported || busy}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg></button>
+            <button type="submit" className="dc-send" disabled={busy || !input.trim()} aria-label="Send message">{busy ? "…" : "↑"}</button>
           </form>
-          <div className="gh-chat-meta"><span>{busy?status:"STREAMING CHAT"}</span><label><input type="checkbox" checked={speakReplies} onChange={e=>setSpeakReplies(e.target.checked)}/> Read replies aloud</label></div>
-          <div className="gh-powered">← Powered by Dharm AI →</div>
-        </section>
+
+        </div>
       </section>
-    </section>
+      <footer className="dc-footer">Powered by Dharm AI</footer>
 
-    <section className="gh-capability-grid" id="gh-capabilities">
-      {[...LEFT,...RIGHT].map((item,i)=><CapabilityCard key={item[1]} item={item} side={i>=5?"right-card":""}/>)}
-    </section>
-
-    <section className="gh-india-section">
-      <div className="gh-india-globe"><div className="gh-globe-grid"/><strong>भारत</strong><small>DHARM AI · INDIA NODE</small><span>🇮🇳</span></div>
-      <div className="gh-culture-cards"><article><em>Namaste</em><b>🙏</b><span>सादर स्वागत</span></article><article><em>Bhagavad Gita</em><b>📖</b><span>जीवन का ज्ञान · AI के साथ</span></article></div>
-    </section>
-
-    <UniverseWorld />
-    <footer className="gh-footer">
-      <div className="gh-platform-badges"><span>🤖 <b>Android</b><small>APK / PWA · Coming Soon</small></span><span>▶ <b>Play Store</b><small>Publishing planned</small></span></div>
-      <p>Powered by <b>Dharm AI</b></p><div className="gh-creator">◉ Creator: <strong>Dharmraj jat</strong></div>
-      <small className="gh-security-note">Cloud Browser remains disabled until provider-side egress isolation is verified.</small>
-    </footer>
-  </main>;
+      {dialog && <div className="dc-dialog-backdrop" onClick={() => setDialog("")}><section className="dc-dialog" role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
+        <div className="dc-dialog-head"><h2>{dialog === "find" ? "Find in chat" : dialog === "projects" ? "Projects" : dialog === "explore" ? "Explore DHARM AI" : dialog === "customize" ? "Customize" : dialog === "remote" ? "Remote" : "Images"}</h2><button type="button" onClick={() => setDialog("")} aria-label="Close">×</button></div>
+        {dialog === "find" && <><input className="dc-dialog-input" autoFocus value={dialogQuery} onChange={e => setDialogQuery(e.target.value)} placeholder="इस बातचीत में खोजें…" />{dialogQuery && <div className="dc-find-results">{foundMessages.map(m => <button key={m.index} onClick={() => { setDialog(""); messagePaneRef.current?.querySelectorAll(".dc-message")[m.index]?.scrollIntoView({ behavior: "smooth", block: "center" }); }}><b>{m.role === "user" ? "You" : "DHARM AI"}</b><span>{m.content.slice(0, 220)}</span></button>)}{!foundMessages.length && <p>कोई matching message नहीं मिला।</p>}</div>}</>}
+        {dialog === "projects" && <><p>अपनी बातचीत को projects में व्यवस्थित करें।</p><button className="dc-primary-button" onClick={createProject}>＋ Create project</button><div className="dc-project-list">{projects.map(p => <div key={p.id}><b>▱ {p.name}</b><span>{chats.filter(c => c.projectId === p.id).length} chats</span></div>)}</div></>}
+        {dialog === "customize" && <><p>DHARM AI का clean light interface सक्रिय है।</p><p className="dc-dialog-note">Chat history इस browser में local रूप से save होती है।</p></>}
+        {dialog === "explore" && <>{!capabilities ? <p>Capabilities लोड हो रही हैं…</p> : capabilities.error ? <p>{capabilities.error}</p> : <><p>Server से मिली वास्तविक capability registry.</p><div className="dc-capability-list">{Object.entries(capabilities.capabilities || {}).map(([key, value]) => <div key={key}><b>{key.replaceAll("_", " ")}</b><span className={value.status === "enabled" ? "enabled" : "disabled"}>{value.status || "unknown"}</span><small>{value.description || value.reason || ""}</small></div>)}</div>{(capabilities.limitations || []).map((item, i) => <p className="dc-dialog-note" key={i}>• {item}</p>)}</>}</>}
+        {dialog === "remote" && <><p>Remote computer control अभी server-side security isolation और owner configuration के कारण enabled नहीं है।</p><span className="dc-status-pill">Not enabled</span></>}
+        {dialog === "images" && <><p>Image generation interface अभी इस clean chat release में enabled नहीं है। इसे quota और provider verification के बाद जोड़ा जाएगा।</p><span className="dc-status-pill">Coming soon</span></>}
+      </section></div>}
+    </main>
+  );
 }

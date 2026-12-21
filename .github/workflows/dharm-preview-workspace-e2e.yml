@@ -29,7 +29,7 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           changed_files="$(git diff --name-only "$BASE_SHA" "$PR_HEAD_SHA")"
-          if grep -Eq '^(app/dharm/.*|app/api/workspace/.*|lib/orion-workspace-[^/]+\.mjs|scripts/smoke-orion-workspace\.mjs|scripts/smoke-dharm-mobile-ui\.mjs|\.github/workflows/dharm-preview-workspace-e2e\.yml)$' <<< "$changed_files"; then
+          if grep -Eq '^(app/dharm/.*|app/api/workspace/.*|lib/orion-workspace-[^/]+\.mjs|scripts/smoke-orion-workspace\.mjs|scripts/smoke-dharm-mobile-ui\.mjs|scripts/smoke-dharm-chat-scroll\.mjs|\.github/workflows/dharm-preview-workspace-e2e\.yml)$' <<< "$changed_files"; then
             echo "DHARM UI/workspace files changed; run the phone/tablet E2E."
             echo "run_ui=true" >> "$GITHUB_OUTPUT"
           else
@@ -90,6 +90,12 @@ jobs:
         env:
           DHARM_UI_URL: http://127.0.0.1:3000
         run: node scripts/smoke-dharm-mobile-ui.mjs
+
+      - name: Verify DHARM chat scroll behavior at phone and tablet widths
+        if: steps.scope.outputs.run_ui == 'true'
+        env:
+          DHARM_UI_URL: http://127.0.0.1:3000
+        run: node scripts/smoke-dharm-chat-scroll.mjs
 
       - name: Show server logs on failure
         if: failure() && steps.scope.outputs.run_ui == 'true'
