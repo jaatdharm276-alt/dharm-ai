@@ -967,6 +967,21 @@ async function runAgent(body, request, brand = "ORION AI") {
   // a serverless request indefinitely. Caller cancellation remains distinct.
   signal = createAgentDeadlineSignal(signal, MAX_AGENT_RUN_MS);
 
+  // Architecture questions use a deterministic, repository-grounded answer in both Chat and Agent.
+  const projectFactsAnswer = brand === "DHARM AI" ? getDharmProjectFactsAnswer(message) : null;
+  if (projectFactsAnswer) {
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream({
+      start(controller) {
+        const chunks = projectFactsAnswer.match(/[\\s\\S]{1,72}/gu) || [""];
+        for (const chunk of chunks) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: chunk } }] })}\\n\\n`));
+        controller.enqueue(encoder.encode("data: [DONE]\\n\\n"));
+        controller.close();
+      },
+    });
+    return new Response(stream, { headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive" } });
+  }
+
   // Identity questions are deterministic project facts and must work even
   // when the external Groq provider is temporarily unavailable.
   const creatorAnswer = getCreatorAnswer(message);
