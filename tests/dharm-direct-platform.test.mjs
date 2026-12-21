@@ -175,6 +175,17 @@ test("DHARM has a dedicated private cloud workspace and direct navigation", asyn
   assert.doesNotMatch(page, /ORION AI/);
 });
 
+test("DHARM manual scroll is measured against the document and auto-follow only applies near bottom", async () => {
+  const chat = await readFile(new URL("../app/dharm/dharm-chat.jsx", import.meta.url), "utf8");
+  assert.match(chat, /document\.documentElement\.scrollHeight - window\.scrollY - window\.innerHeight/);
+  assert.match(chat, /shouldAutoScrollRef\.current = remaining < 180/);
+  assert.match(chat, /if \(shouldAutoScrollRef\.current\) bottomRef\.current\?\.scrollIntoView/);
+  const browserTest = await readFile(new URL("../scripts/smoke-dharm-chat-scroll.mjs", import.meta.url), "utf8");
+  assert.match(browserTest, /olderMessagesScrollUp/);
+  assert.match(browserTest, /manualScrollPreservedAfterResponse/);
+  assert.match(browserTest, /composerVisible/);
+});
+
 test("DHARM chat exposes real voice input and preserves manual scroll intent", async () => {
   const chat = await readFile(new URL("../app/dharm/dharm-chat.jsx", import.meta.url), "utf8");
   assert.match(chat, /SpeechRecognition \|\| window\.webkitSpeechRecognition/);
