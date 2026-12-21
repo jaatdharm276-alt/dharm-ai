@@ -24,7 +24,9 @@ try {
       localStorage.setItem("dharm-ai:chat-history:v1", JSON.stringify(history));
     });
 
+    let chatRouteHit = false;
     await page.route("**/api/dharm/chat", async (route) => {
+      chatRouteHit = true;
       // Keep the request open long enough for the test to manually scroll
       // upward after sending, before the streamed answer starts arriving.
       await new Promise((resolve) => setTimeout(resolve, 900));
@@ -75,9 +77,10 @@ try {
     // deltas must not steal the user's manually selected scroll position.
     await pane.evaluate((el) => { el.scrollTop = el.scrollHeight; });
     const composer = page.getByRole("textbox", { name: "Message DHARM AI" });
-    await composer.fill("Please test scroll behavior");
+    await composer.fill("नमस्ते");
     await page.getByRole("button", { name: "Send message" }).click();
-    await page.getByText("Please test scroll behavior", { exact: true }).waitFor({ state: "visible" });
+    await page.getByText("नमस्ते", { exact: true }).waitFor({ state: "visible" });
+    assert.equal(chatRouteHit, true, "Ordinary greeting must use the mocked /api/dharm/chat route, not Agent mode");
     await pane.evaluate((el) => { el.scrollTop = 0; });
     const manualPosition = await pane.evaluate((el) => el.scrollTop);
     assert.ok(manualPosition <= 2, "Manual upward scroll should be applied before response");
