@@ -4,7 +4,9 @@
   --dc-border: #e5e5e5;
   --dc-text: #202123;
   --dc-muted: #777982;
-  min-height: 100dvh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   background: var(--dc-bg);
@@ -31,8 +33,8 @@
 .dc-status { color: var(--dc-muted); font-size: 12px; }
 .dc-new-chat { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 12px; border: 1px solid var(--dc-border); border-radius: 9px; background: #fff; color: #303137; font-size: 13px; cursor: pointer; }
 .dc-new-chat:hover { background: #f7f7f8; }
-.dc-main { width: min(100%, 850px); min-height: 0; flex: 1; margin: 0 auto; display: flex; flex-direction: column; padding: 0 22px; }
-.dc-messages { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 28px 0 24px; scrollbar-width: thin; }
+.dc-main { width: min(100%, 850px); height: 0; min-height: 0; flex: 1 1 auto; margin: 0 auto; display: flex; flex-direction: column; padding: 0 22px; }
+.dc-messages { height: 0; min-height: 0; flex: 1 1 auto; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior-y: contain; padding: 28px 0 24px; scrollbar-width: thin; }
 .dc-welcome { min-height: min(58vh, 520px); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 28px 10px; }
 .dc-welcome-mark { width: 46px; height: 46px; margin-bottom: 20px; font-size: 23px; }
 .dc-welcome h1 { margin: 0; font-size: clamp(22px, 4vw, 30px); font-weight: 650; letter-spacing: -.04em; }
@@ -59,7 +61,7 @@
 .dc-assistant-content .dx-markdown-table th,.dc-assistant-content .dx-markdown-table td { padding: 8px 10px; border-bottom: 1px solid #e9e9e9; text-align: left; vertical-align: top; }
 .dc-assistant-content .dx-markdown-table th { background: #f6f6f6; }
 .dc-thinking { color: var(--dc-muted); font-size: 14px; }
-.dc-compose-area { position: sticky; bottom: 0; z-index: 4; padding: 12px 0 10px; background: linear-gradient(to bottom,rgba(255,255,255,.92),#fff 18%); }
+.dc-compose-area { flex: 0 0 auto; min-width: 0; z-index: 4; padding: 12px 0 10px; background: linear-gradient(to bottom,rgba(255,255,255,.92),#fff 18%); }
 .dc-composer { display: flex; align-items: flex-end; gap: 8px; width: 100%; padding: 8px; border: 1px solid #d9d9df; border-radius: 17px; background: #fff; box-shadow: 0 3px 14px rgba(0,0,0,.06); }
 .dc-composer:focus-within { border-color: #a4a4aa; box-shadow: 0 0 0 2px rgba(0,0,0,.04); }
 .dc-composer textarea { display: block; flex: 1; min-width: 0; min-height: 42px; max-height: 180px; resize: vertical; padding: 10px 11px; border: 0; outline: 0; background: transparent; color: #202123; font: inherit; font-size: 15px; line-height: 1.45; }
@@ -81,7 +83,6 @@
 .dc-error { margin: 0 0 7px; padding: 8px 11px; border-radius: 8px; background: #fff4f2; color: #a33425; font-size: 12px; }
 .dc-footer { padding: 8px 16px 14px; color: #85858c; text-align: center; font-size: 11px; }
 @media (min-width: 900px) {
-  .dc-main { min-height: calc(100dvh - 102px); }
   .dc-messages { padding-top: 36px; }
 }
 @media (max-width: 600px) {
