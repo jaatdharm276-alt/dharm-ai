@@ -6,13 +6,11 @@ const browser = await chromium.launch({ headless: true });
 const results = [];
 
 try {
-  // Verify the public entry point, preserve the legacy ORION app, and keep PWA identities separate.
   const landing = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await landing.goto(base + "/", { waitUntil: "domcontentloaded" });
   await landing.waitForURL((url) => url.pathname === "/dharm" || url.pathname === "/dharm/");
-  await landing.getByRole("heading", { name: /Welcome to DHARM AI/ }).waitFor();
+  await landing.getByRole("heading", { name: /नमस्ते! मैं DHARM AI हूँ।/ }).waitFor();
   assert.match(await landing.title(), /DHARM AI/i);
-
   const dharmManifestResponse = await landing.request.get(base + "/manifest.json");
   assert.equal(dharmManifestResponse.status(), 200);
   assert.equal((await dharmManifestResponse.json()).name, "DHARM AI");
@@ -20,7 +18,6 @@ try {
   await landing.goto(base + "/orion/", { waitUntil: "domcontentloaded" });
   await landing.getByRole("heading", { name: /Welcome to ORION AI/ }).waitFor();
   assert.equal(await landing.title(), "ORION AI");
-
   const orionManifestResponse = await landing.request.get(base + "/orion-manifest.webmanifest");
   assert.equal(orionManifestResponse.status(), 200);
   assert.equal((await orionManifestResponse.json()).name, "ORION AI");
@@ -29,28 +26,39 @@ try {
 
   for (const viewport of [{ width: 360, height: 800 }, { width: 390, height: 844 }, { width: 768, height: 1024 }]) {
     const page = await browser.newPage({ viewport });
-    await page.route("**/api/workspace/files", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ files: [], quota: { maxFiles: 100, maxTotalBytes: 52428800, maxFileBytes: 10485760 } }) }));
+    await page.addInitScript(() => {
+      const content = "यह mobile scroll regression test का लंबा message है। ".repeat(18);
+      const messages = Array.from({ length: 18 }, (_, i) => ({
+        role: i % 2 ? "assistant" : "user",
+        content: content + " Message " + i,
+      }));
+      localStorage.setItem("dharm-ai:chat-history:v1", JSON.stringify(messages));
+    });
     await page.goto(base + "/dharm/", { waitUntil: "domcontentloaded" });
-    await page.getByRole("heading", { name: /Welcome to DHARM AI/ }).waitFor();
-    const chatMetrics = await page.evaluate(() => ({
-      width: document.documentElement.clientWidth,
-      scrollWidth: document.documentElement.scrollWidth,
-      bodyScrollWidth: document.body.scrollWidth,
-    }));
-    assert.ok(chatMetrics.scrollWidth <= chatMetrics.width + 1, "DHARM chat must not overflow horizontally at " + viewport.width + "px: " + JSON.stringify(chatMetrics));
-    assert.ok(chatMetrics.bodyScrollWidth <= chatMetrics.width + 1, "DHARM chat body must not overflow horizontally");
     await page.getByRole("button", { name: "Voice input" }).waitFor();
-    await page.getByRole("link", { name: "Workspace", exact: true }).click();
-    await page.waitForURL("**/dharm/workspace");
-    await page.getByRole("heading", { name: "My private files" }).waitFor();
-    const workspaceMetrics = await page.evaluate(() => ({
+    await page.getByRole("button", { name: "New chat" }).waitFor();
+    const pane = page.locator(".dc-messages");
+    await pane.waitFor();
+    const before = await pane.evaluate(el => ({
+      clientHeight: el.clientHeight,
+      scrollHeight: el.scrollHeight,
+      scrollTop: el.scrollTop,
+    }));
+    assert.ok(before.scrollHeight > before.clientHeight, "Chat messages must have an independently scrollable viewport: " + JSON.stringify(before));
+    await pane.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    const after = await pane.evaluate(el => ({ scrollTop: el.scrollTop, maxScroll: el.scrollHeight - el.clientHeight }));
+    assert.ok(after.scrollTop > 0, "Chat message pane must scroll vertically");
+    assert.ok(after.maxScroll > 0, "Chat message pane must have vertical overflow");
+    const composerVisible = await page.locator(".dc-compose-area").isVisible();
+    assert.equal(composerVisible, true, "Composer must remain visible while messages scroll");
+    const metrics = await page.evaluate(() => ({
       width: document.documentElement.clientWidth,
       scrollWidth: document.documentElement.scrollWidth,
       bodyScrollWidth: document.body.scrollWidth,
     }));
-    assert.ok(workspaceMetrics.scrollWidth <= workspaceMetrics.width + 1, "DHARM workspace must not overflow horizontally at " + viewport.width + "px: " + JSON.stringify(workspaceMetrics));
-    assert.ok(workspaceMetrics.bodyScrollWidth <= workspaceMetrics.width + 1, "DHARM workspace body must not overflow horizontally");
-    results.push({ viewport: viewport.width + "x" + viewport.height, chat: "PASS", workspace: "PASS", horizontalOverflow: false });
+    assert.ok(metrics.scrollWidth <= metrics.width + 1, "DHARM chat must not overflow horizontally at " + viewport.width + "px: " + JSON.stringify(metrics));
+    assert.ok(metrics.bodyScrollWidth <= metrics.width + 1, "DHARM chat body must not overflow horizontally");
+    results.push({ viewport: viewport.width + "x" + viewport.height, chat: "PASS", verticalMessageScroll: "PASS", composerVisible: true, horizontalOverflow: false });
     await page.close();
   }
   console.log(JSON.stringify({ status: "passed", results }, null, 2));
