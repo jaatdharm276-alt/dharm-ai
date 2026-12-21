@@ -49,7 +49,7 @@ try {
     }));
     assert.ok(metrics.scrollHeight > metrics.height, "Conversation should overflow vertically at " + viewport.width + "px: " + JSON.stringify(metrics));
 
-    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await page.waitForTimeout(100);
     const bottom = await page.evaluate(() => ({
       y: window.scrollY,
@@ -57,7 +57,7 @@ try {
     }));
     assert.ok(bottom.y > 0 && bottom.max > 0, "Should reach bottom of conversation at " + viewport.width + "px");
 
-    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(120);
     const manualPosition = await page.evaluate(() => window.scrollY);
     assert.ok(manualPosition <= 2, "User must be able to scroll back to the top of older messages");
