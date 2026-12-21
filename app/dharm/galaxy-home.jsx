@@ -47,7 +47,9 @@ export default function DharmGalaxyHome() {
       const legacy = readStored(LEGACY_KEY, []);
       saved = Array.isArray(legacy) && legacy.length ? [{ id: makeId(), title: "पुरानी बातचीत", messages: legacy, updatedAt: Date.now(), pinned: false, archived: false, projectId: null }] : [];
     }
-    setChats(saved.filter(c => c && typeof c.id === "string" && Array.isArray(c.messages)).slice(0, 100));
+    const validChats = saved.filter(c => c && typeof c.id === "string" && Array.isArray(c.messages)).slice(0, 100);
+    setChats(validChats);
+    setActiveId(validChats.find(c => !c.archived)?.id || null);
     setProjects(readStored(PROJECTS_KEY, []));
     setReady(true);
   }, []);
@@ -191,10 +193,12 @@ export default function DharmGalaxyHome() {
   }
 
   async function shareChat() {
-    const url = window.location.origin + "/dharm/?chat=" + encodeURIComponent(activeId || "");
+    const url = window.location.origin + "/dharm/";
+    const transcript = (activeChat?.messages || []).map(m => (m.role === "user" ? "You: " : "DHARM AI: ") + m.content).join("\\n\\n");
+    const text = (activeChat?.title || "DHARM AI chat") + "\\n\\n" + transcript;
     try {
-      if (navigator.share) await navigator.share({ title: activeChat?.title || "DHARM AI chat", url });
-      else { await navigator.clipboard.writeText(url); setNotice("Chat link copy हो गया।"); }
+      if (navigator.share) await navigator.share({ title: activeChat?.title || "DHARM AI chat", text, url });
+      else { await navigator.clipboard.writeText(text + "\\n\\n" + url); setNotice("Chat conversation copy हो गई।"); }
     } catch (error) { if (error?.name !== "AbortError") setNotice("Share उपलब्ध नहीं हुआ। Link copy करने के लिए browser permission जाँचें।"); }
     setChatMenuOpen(false);
   }
