@@ -156,7 +156,7 @@ export default function DharmGalaxyHome() {
             const event = JSON.parse(data);
             const delta = event?.choices?.[0]?.delta?.content;
             if (typeof delta === "string") append(delta);
-            if (event?.orion_status?.detail) setStatus(String(event.orion_status.detail).toUpperCase());
+            // Internal agent lifecycle events are intentionally not rendered in the user-facing UI.
           } catch {}
         }
       };
