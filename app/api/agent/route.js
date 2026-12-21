@@ -503,7 +503,7 @@ async function searchWeb(query, signal, objective = "", sourceObjective = object
             "User-Agent": "DHARM-AI/1.0 (+https://dharm-ai.vercel.app)",
           },
           cache: "no-store",
-          signal: signal || AbortSignal.timeout(9000),
+          signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(9000)]) : AbortSignal.timeout(9000),
         }, { maxRetries: 0, baseDelayMs: 500, maxDelayMs: 1000 });
         if (!feedResponse.ok) continue;
         const parsed = normalizeBingRssResults(await feedResponse.text(), {
