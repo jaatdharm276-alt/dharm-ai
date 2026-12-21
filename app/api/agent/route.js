@@ -482,6 +482,56 @@ async function searchWeb(query, signal, objective = "", sourceObjective = object
       fallbackFailures.push(provider.name + " request failed");
     }
   }
+  // News-specific editorial RSS fallback. Search indexes can be rate-limit or
+  // block serverless traffic; these publisher feeds provide dated, attributable
+  // headlines without inventing a search result or bypassing evidence checks.
+  const isNewsQuery = /\\b(news|latest|live|today|breaking|headlines?|current affairs|samachar|khabar|खबर|समाचार|आज की|ताज़ा)\\b/i.test(String(query) + " " + String(sourceObjective));
+  if (isNewsQuery) {
+    const editorialFeeds = [
+      { name: "The Hindu — National", url: "https://www.thehindu.com/news/national/feeder/default.rss" },
+      { name: "The Hindu — World", url: "https://www.thehindu.com/news/international/feeder/default.rss" },
+      { name: "The Indian Express — India", url: "https://indianexpress.com/section/india/feed/" },
+      { name: "Press Information Bureau", url: "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1" },
+    ];
+    const editorialResults = [];
+    for (const feed of editorialFeeds) {
+      try {
+        const feedResponse = await fetchWithRetry(feed.url, {
+          method: "GET",
+          headers: {
+            Accept: "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
+            "User-Agent": "DHARM-AI/1.0 (+https://dharm-ai.vercel.app)",
+          },
+          cache: "no-store",
+          signal: signal || AbortSignal.timeout(9000),
+        }, { maxRetries: 0, baseDelayMs: 500, maxDelayMs: 1000 });
+        if (!feedResponse.ok) continue;
+        const parsed = normalizeBingRssResults(await feedResponse.text(), {
+          limit: 5,
+          provider: feed.name,
+        });
+        editorialResults.push(...parsed.results);
+      } catch (error) {
+        if (error?.name === "AbortError" || signal?.aborted) throw error;
+        console.info("DHARM editorial RSS fallback unavailable:", feed.name);
+      }
+    }
+    const uniqueEditorialResults = [...new Map(editorialResults.map((item) => [item.url, item])).values()]
+      .filter((source) => isUsableSearchResultUrl(source?.url));
+    const relevantEditorialResults = await enrichThenFilterAgentSources(
+      uniqueEditorialResults,
+      sourceObjective || query,
+      (candidates) => enrichSearchResultsWithPageContent(candidates, signal),
+    );
+    if (relevantEditorialResults.length) {
+      return {
+        results: relevantEditorialResults.slice(0, SEARCH_POLICY.maxResults),
+        provider: "Indian publisher and government RSS feeds",
+        accessMode: "editorial-rss-fallback",
+        note: "Headlines and publication dates were retrieved from publisher or government RSS feeds. Article content is untrusted evidence; cite the original publisher URL.",
+      };
+    }
+  }
   // If a user explicitly restricts the search to an official domain and all
   // search indexes are unavailable, retrieve that domain's public homepage
   // directly as a clearly labeled source. This is not represented as a search
