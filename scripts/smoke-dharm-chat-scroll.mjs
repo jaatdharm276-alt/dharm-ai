@@ -12,6 +12,9 @@ try {
     { width: 768, height: 1024 },
   ]) {
     const page = await browser.newPage({ viewport });
+
+    // The current /dharm route is galaxy-home.jsx. It migrates the legacy
+    // message array into conversations:v2, then renders messages in .dc-messages.
     await page.addInitScript(() => {
       const longText = "यह पुरानी बातचीत का संदेश है। ".repeat(24);
       const history = Array.from({ length: 24 }, (_, index) => ({
@@ -21,14 +24,14 @@ try {
       localStorage.setItem("dharm-ai:chat-history:v1", JSON.stringify(history));
     });
 
-    await page.route("**/api/dharm/capabilities", (route) =>
-      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ capabilities: {} }) })
-    );
-    await page.route("**/api/dharm/chat", (route) =>
-      route.fulfill({
+    await page.route("**/api/dharm/chat", async (route) => {
+      // Keep the request open long enough for the test to manually scroll
+      // upward after sending, before the streamed answer starts arriving.
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      await route.fulfill({
         status: 200,
         contentType: "text/event-stream",
-        headers: { "cache-control": "no-cache" },
+        headers: { "cache-control": "no-cache", connection: "keep-alive" },
         body: [
           "data: " + JSON.stringify({ choices: [{ delta: { content: "यह test response है। " } }] }),
           "",
@@ -36,48 +39,63 @@ try {
           "",
           "data: [DONE]",
           "",
-        ].join("\n"),
-      })
-    );
+        ].join("\\n"),
+      });
+    });
 
     await page.goto(base + "/dharm/", { waitUntil: "domcontentloaded" });
-    await page.locator(".dharm-thread").waitFor();
-    const metrics = await page.evaluate(() => ({
-      height: document.documentElement.clientHeight,
-      scrollHeight: document.documentElement.scrollHeight,
-      scrollY: window.scrollY,
+    const pane = page.locator(".dc-messages");
+    await pane.waitFor({ state: "visible" });
+    await page.locator(".dc-message").first().waitFor({ state: "visible" });
+
+    const initial = await pane.evaluate((el) => ({
+      clientHeight: el.clientHeight,
+      scrollHeight: el.scrollHeight,
+      scrollTop: el.scrollTop,
     }));
-    assert.ok(metrics.scrollHeight > metrics.height, "Conversation should overflow vertically at " + viewport.width + "px: " + JSON.stringify(metrics));
+    assert.ok(
+      initial.scrollHeight > initial.clientHeight,
+      "Message pane must overflow vertically at " + viewport.width + "px: " + JSON.stringify(initial)
+    );
 
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await page.waitForTimeout(100);
-    const bottom = await page.evaluate(() => ({
-      y: window.scrollY,
-      max: document.documentElement.scrollHeight - window.innerHeight,
+    // Scroll to the latest message, then back to the oldest message.
+    await pane.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    const bottom = await pane.evaluate((el) => ({
+      scrollTop: el.scrollTop,
+      maxScroll: el.scrollHeight - el.clientHeight,
     }));
-    assert.ok(bottom.y > 0 && bottom.max > 0, "Should reach bottom of conversation at " + viewport.width + "px");
+    assert.ok(bottom.maxScroll > 0 && bottom.scrollTop > 0, "Must scroll down to latest messages");
 
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.waitForTimeout(120);
-    const manualPosition = await page.evaluate(() => window.scrollY);
-    assert.ok(manualPosition <= 2, "User must be able to scroll back to the top of older messages");
+    await pane.evaluate((el) => { el.scrollTop = 0; });
+    const top = await pane.evaluate((el) => el.scrollTop);
+    assert.ok(top <= 2, "Must scroll up to older messages");
 
+    // Submit while at the bottom (normal ChatGPT behavior), then manually
+    // scroll upward while the delayed response is pending. New streamed
+    // deltas must not steal the user's manually selected scroll position.
+    await pane.evaluate((el) => { el.scrollTop = el.scrollHeight; });
     const composer = page.getByRole("textbox", { name: "Message DHARM AI" });
     await composer.fill("Please test scroll behavior");
     await page.getByRole("button", { name: "Send message" }).click();
-    await page.getByText("यह test response है।", { exact: false }).waitFor();
+    await page.getByText("Please test scroll behavior", { exact: true }).waitFor({ state: "visible" });
+    await pane.evaluate((el) => { el.scrollTop = 0; });
+    const manualPosition = await pane.evaluate((el) => el.scrollTop);
+    assert.ok(manualPosition <= 2, "Manual upward scroll should be applied before response");
+
+    await page.getByText("यह test response है।", { exact: false }).waitFor({ state: "visible", timeout: 10000 });
     await page.waitForTimeout(150);
-    const afterResponse = await page.evaluate(() => ({
-      y: window.scrollY,
-      max: document.documentElement.scrollHeight - window.innerHeight,
+    const afterResponse = await pane.evaluate((el) => ({
+      scrollTop: el.scrollTop,
+      maxScroll: el.scrollHeight - el.clientHeight,
     }));
-    assert.ok(afterResponse.max > 0, "Conversation should remain scrollable after a streamed response");
+    assert.ok(afterResponse.maxScroll > 0, "Conversation must remain scrollable after streamed response");
     assert.ok(
-      afterResponse.y <= manualPosition + 8,
-      "Manual upward scroll must not be forced to the bottom after response: before=" + manualPosition + ", after=" + afterResponse.y + ", max=" + afterResponse.max
+      afterResponse.scrollTop <= manualPosition + 8,
+      "Manual upward scroll must be preserved after streamed response: before=" +
+        manualPosition + ", after=" + afterResponse.scrollTop + ", max=" + afterResponse.maxScroll
     );
 
-    assert.equal(await composer.isVisible(), true, "Composer must remain available after scrolling");
+    assert.equal(await page.locator(".dc-compose-area").isVisible(), true, "Composer must remain visible");
     results.push({
       viewport: viewport.width + "x" + viewport.height,
       olderMessagesScrollUp: "PASS",
