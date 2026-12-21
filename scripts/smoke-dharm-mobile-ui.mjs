@@ -37,6 +37,18 @@ try {
     await page.goto(base + "/dharm/", { waitUntil: "domcontentloaded" });
     await page.getByRole("button", { name: "Voice input" }).waitFor();
     await page.getByRole("button", { name: "New chat" }).waitFor();
+    await page.getByRole("button", { name: "Open sidebar" }).click();
+    await page.getByRole("navigation", { name: "Main navigation" }).waitFor().catch(async () => {
+      await page.getByRole("button", { name: "Search chats" }).waitFor();
+    });
+    await page.getByRole("button", { name: "Customize" }).click();
+    await page.getByRole("dialog").getByRole("heading", { name: "Customize" }).waitFor();
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+    await page.getByRole("button", { name: "Chat options" }).click();
+    await page.getByRole("menuitem", { name: /Share/ }).waitFor();
+    await page.getByRole("menuitem", { name: /Find in chat/ }).click();
+    await page.getByRole("dialog").getByRole("heading", { name: "Find in chat" }).waitFor();
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
     const pane = page.locator(".dc-messages");
     await pane.waitFor();
     const before = await pane.evaluate(el => ({
