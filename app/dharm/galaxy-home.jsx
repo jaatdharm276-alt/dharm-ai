@@ -293,7 +293,7 @@ export default function DharmGalaxyHome() {
         <b>{activeChat?.title || "DHARM AI chat"}</b>
         <button role="menuitem" onClick={shareChat}>♧ <span>Share</span></button>
         <button role="menuitem" onClick={togglePin}>{activeChat?.pinned ? "⌑" : "⌖"} <span>{activeChat?.pinned ? "Unpin" : "Pin"}</span></button>
-        <button role="menuitem" onClick={addToProject}>▱ <span>Add to project</span></button>
+        <button role="menuitem" onClick={addToProject}>▱ <span>Add to project</span></button>\n        <button role="menuitem" disabled title="Secure chat locking is not available yet">♙ <span>Lock chat · unavailable</span></button>
         <a role="menuitem" href="/dharm/workspace">♧ <span>Uploaded files</span></a>
         <button role="menuitem" onClick={() => { setDialog("find"); setDialogQuery(""); setChatMenuOpen(false); }}>⌕ <span>Find in chat</span></button>
         <button role="menuitem" onClick={() => { setNotice("Install DHARM AI: browser menu → Add to Home screen."); setChatMenuOpen(false); }}>⌂ <span>Add to home</span></button>
