@@ -505,7 +505,7 @@ test("builds a complete grounded live-news digest when verifier is unavailable",
     provider: "The Hindu — National",
     publishedAt,
   };
-  const answer = buildNewsDigestAnswer({
+  assert.equal(isRelevantAgentSource(source, "aaj ki live news batao"), true);\n  const answer = buildNewsDigestAnswer({
     objective: "aaj ki live news batao",
     toolResults: [{ name: "search_web", result: { results: [source, { ...source }] } }],
   });
