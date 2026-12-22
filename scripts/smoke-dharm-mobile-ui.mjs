@@ -9,6 +9,21 @@ try {
   const landing = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await landing.goto(base + "/", { waitUntil: "domcontentloaded" });
   await landing.waitForURL((url) => url.pathname === "/dharm" || url.pathname === "/dharm/");
+  const dharmResponse = await landing.request.get(base + "/dharm/");
+  const dharmCsp = dharmResponse.headers()["content-security-policy"] || "";
+  assert.match(dharmCsp, /script-src[^;]*'nonce-[A-Za-z0-9+/]+=*'[^;]*'strict-dynamic'/, "DHARM response must enforce nonce-based strict script CSP");
+  assert.doesNotMatch(dharmCsp, /script-src[^;]*unsafe-inline|script-src[^;]*unsafe-eval/, "Production script CSP must not allow unsafe inline/eval");
+  const nonce = dharmCsp.match(/'nonce-([^']+)'/)?.[1];
+  assert.ok(nonce, "A per-response CSP nonce must be present");
+  const renderedNonces = await landing.locator("script[nonce]").evaluateAll(nodes => nodes.map(node => node.nonce));
+  assert.ok(renderedNonces.length > 0 && renderedNonces.every(value => value === nonce), "Next.js scripts must carry the response CSP nonce");
+  const secondResponse = await landing.request.get(base + "/dharm/");
+  const secondNonce = (secondResponse.headers()["content-security-policy"] || "").match(/'nonce-([^']+)'/)?.[1];
+  assert.ok(secondNonce && secondNonce !== nonce, "CSP nonce must rotate on every document response");
+  await landing.waitForFunction(async () => {
+    const registration = await navigator.serviceWorker.getRegistration("/dharm/");
+    return Boolean(registration?.active && registration.scope.endsWith("/dharm/") && registration.active.scriptURL.endsWith("/dharm/sw.js"));
+  }, { timeout: 10000 });
   await landing.getByRole("heading", { name: /नमस्ते! मैं DHARM AI हूँ।/ }).waitFor();
   assert.match(await landing.title(), /DHARM AI/i);
   const dharmManifestResponse = await landing.request.get(base + "/manifest.json");
