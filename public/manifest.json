@@ -4,12 +4,15 @@
   "short_name": "DHARM",
   "description": "Independent AI platform by Dharmraj Jat.",
   "start_url": "/dharm/",
-  "scope": "/",
+  "scope": "/dharm/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#ffffff",
   "theme_color": "#ffffff",
-  "categories": ["productivity", "education"],
+  "categories": [
+    "productivity",
+    "education"
+  ],
   "icons": [
     {
       "src": "/dharm-icon.svg",
