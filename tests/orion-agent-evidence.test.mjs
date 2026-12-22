@@ -665,7 +665,7 @@ test("news digest strips leaked inline CSS from publisher article text", () => {
   try {
     const source = {
       title: "Jaipur civic body announces new traffic diversion plan",
-      content: "Jaipur civic officials announced a new traffic diversion plan for the city centre. The plan starts tomorrow.");background-repeat:no-repeat;background-position:right 5px center;background-size:9px 6px;border:solid 1px #e5e7eb",
+      content: `Jaipur civic officials announced a new traffic diversion plan for the city centre. The plan starts tomorrow.");background-repeat:no-repeat;background-position:right 5px center;background-size:9px 6px;border:solid 1px #e5e7eb`,
       url: "https://www.amarujala.com/jaipur/news/jaipur-traffic-plan",
       provider: "Amar Ujala — Jaipur",
       publishedAt: "2026-12-22T06:50:00Z",
