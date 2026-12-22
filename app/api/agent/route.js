@@ -1243,7 +1243,7 @@ async function runAgent(body, request, brand = "ORION AI") {
     // verifier must not downgrade usable, dated, relevant headlines to PARTIAL
     // or leak provider page chrome into the chat. The digest labels metadata
     // as unverified and never turns snippets into independently verified facts.
-    const newsObjective = context.searchResults?.searchObjective || message;
+    const newsObjective = [context.searchResults?.searchObjective, message].filter(Boolean).join(" ");
     const earlyNewsDigest = buildNewsDigestAnswer({ toolResults: collectedToolResults, objective: newsObjective });
     if (earlyNewsDigest) {
       return {
