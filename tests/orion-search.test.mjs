@@ -164,3 +164,13 @@ test("does not interpret a URL filename extension as an explicitly requested hos
     ["example.org"],
   );
 });
+
+
+test("Bing RSS normalizer can return ten distinct news items", () => {
+  const items = Array.from({ length: 12 }, (_, index) =>
+    "<item><title>India headline " + index + "</title><link>https://example.com/news/" + index + "</link><description>News description " + index + "</description></item>"
+  ).join("");
+  const output = normalizeBingRssResults("<rss><channel>" + items + "</channel></rss>", { limit: 10 });
+  assert.equal(output.results.length, 10);
+  assert.equal(output.results[9].title, "India headline 9");
+});

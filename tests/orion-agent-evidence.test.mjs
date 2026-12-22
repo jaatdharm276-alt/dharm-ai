@@ -680,3 +680,29 @@ test("news digest strips leaked inline CSS from publisher article text", () => {
     Date.now = originalNow;
   }
 });
+
+
+test("news digest removes repeated headlines, publisher branding and leaked footer fragments", () => {
+  const fixedNow = Date.parse("2026-12-22T07:00:00Z");
+  const originalNow = Date.now;
+  Date.now = () => fixedNow;
+  try {
+    const title = "Supreme Court gets two new judges, reaches full sanctioned strength of 38";
+    const source = {
+      title,
+      content: title + ". " + title + ". The appointments were notified by the government today. The Hindu footer{color:#333;background-repeat:no-repeat} India News - The Indian Express",
+      url: "https://www.thehindu.com/news/national/supreme-court-judges/article-test.ece",
+      provider: "The Hindu — National",
+      publishedAt: new Date(fixedNow - 5 * 60_000).toISOString(),
+    };
+    const answer = buildNewsDigestAnswer({
+      objective: "India latest news today",
+      toolResults: [{ name: "search_web", result: { results: [source] } }],
+    });
+    assert.equal((answer.match(/Supreme Court gets two new judges/g) || []).length, 1);
+    assert.match(answer, /appointments were notified by the government today/);
+    assert.doesNotMatch(answer, /The Hindu footer|background-repeat|Indian Express/);
+  } finally {
+    Date.now = originalNow;
+  }
+});
