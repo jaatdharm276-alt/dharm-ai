@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   appendRelevantSourceCitations,
   buildAgentEvidenceAnswer,
+  buildNewsDigestAnswer,
   buildObjectiveSearchQuery,
   isRelevantAgentSource,
   filterRelevantAgentSources,
@@ -493,4 +494,39 @@ test("rejects dated international evergreen explainers without a news event head
     publishedAt: "2026-12-22T05:30:00Z",
   };
   assert.deepEqual(filterRelevantAgentSources([evergreen], objective), []);
+});
+
+test("builds a complete grounded live-news digest when verifier is unavailable", () => {
+  const publishedAt = new Date(Date.now() - 5 * 60_000).toISOString();
+  const source = {
+    title: "Supreme Court gets two new judges, reaches full sanctioned strength of 38",
+    content: "Supreme Court gets two new judges, reaches full sanctioned strength of 38. The appointments were notified by the government today. You are logged in Loading... LOGOUT You don't have any Active Subscription. Subscribe now.",
+    url: "https://www.thehindu.com/news/national/supreme-court-gets-two-new-judges/article-test.ece",
+    provider: "The Hindu — National",
+    publishedAt,
+  };
+  const answer = buildNewsDigestAnswer({
+    objective: "aaj ki live news batao",
+    toolResults: [{ name: "search_web", result: { results: [source, { ...source }] } }],
+  });
+  assert.match(answer, /Supreme Court gets two new judges/);
+  assert.match(answer, /स्रोत: https:\/\/www\\.thehindu\\.com/);
+  assert.match(answer, /appointments were notified by the government today/);
+  assert.doesNotMatch(answer, /You are logged in|Loading|LOGOUT|Active Subscription|Subscribe now/);
+  assert.equal((answer.match(/Supreme Court gets two new judges/g) || []).length, 1);
+  assert.doesNotMatch(answer, /आंशिक परिणाम/);
+});
+
+test("does not fabricate a news digest without relevant fresh evidence", () => {
+  const answer = buildNewsDigestAnswer({
+    objective: "aaj ki live news batao",
+    toolResults: [{ name: "search_web", result: { results: [{
+      title: "World News Today Updates & Daily Headlines | Fox News",
+      content: "Same Feed — New Name For You is now My News with personalized stories.",
+      url: "https://www.foxnews.com/world",
+      provider: "Tavily",
+      publishedAt: new Date().toISOString(),
+    }] } }],
+  });
+  assert.equal(answer, "");
 });
