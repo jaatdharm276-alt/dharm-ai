@@ -280,13 +280,19 @@ async function enrichSearchResultsWithPageContent(results, signal) {
       if (!response.ok || !/text\/html|application\/xhtml\+xml/i.test(response.headers.get("content-type") || "")) return source;
       const html = (await response.text()).slice(0, 350_000);
       const pageHeadings = extractPageHeadingText(html);
-      const pageBody = decodePageEntities(html
-        .replace(new RegExp("<!--[\\s\\S]*?-->","g"), " ")
-        .replace(new RegExp("<(script|style|noscript|svg|nav|footer|header)\\b[^>]*>[\\s\\S]*?</(script|style|noscript|svg|nav|footer|header)>","gi"), " ")
-        .replace(new RegExp("</(p|div|li|h[1-6]|article|section|tr)>","gi"), "\n")
-        .replace(new RegExp("<[^>]+>","g"), " ")
-        .replace(new RegExp("\\s+","g"), " ")
-      ).trim();
+      // Strip paired document chrome before visible-text extraction. Use
+      // matching tag names so malformed publisher markup cannot consume
+      // unrelated content blocks.
+      const visibleHtml = html
+        .replace(/<!--[\s\S]*?-->/g, " ")
+        .replace(/<(script|style|noscript|svg|nav|footer|header|template)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
+        .replace(/<\/(p|div|li|h[1-6]|article|section|tr|main)>/gi, "\n")
+        .replace(/<[^>]+>/g, " ");
+      let pageBody = decodePageEntities(visibleHtml).replace(/\s+/g, " ").trim();
+      // Some publisher templates leak CSS declarations into extracted text.
+      const cssStart = pageBody.search(/(?:background(?:-[a-z-]+)?|border(?:-[a-z-]+)?|font(?:-[a-z-]+)?|margin|padding|display|position|box-shadow|line-height|text-align)\s*:/i);
+      if (cssStart >= 0) pageBody = pageBody.slice(0, cssStart).trim();
+      pageBody = pageBody.replace(/(?:you are logged in|loading\.{0,3}|logout|log out|subscribe now|you don.t have any active subscription|sign in to continue).*/i, "").trim();
       const text = [pageHeadings, pageBody].filter(Boolean).join("\n").slice(0, 5_000);
       if (text.length < 160) return source;
       return { ...source, url: response.url, resolvedFrom: source.url, content: text, contentMode: "full_page", pageFetchStatus: "success" };
@@ -490,16 +496,24 @@ async function searchWeb(query, signal, objective = "", sourceObjective = object
   const isNewsQuery = /(news|latest|live|today|breaking|headlines?|current affairs|samachar|khabar|खबर|समाचार|आज की|ताज़ा)/i.test(newsRequestText);
   const internationalNewsRequest = /\b(?:world|international|global|foreign|abroad|videsh|videshon|duniya|vishwa)\b|विदेश|दुनिया|विश्व|अंतरराष्ट्रीय/i.test(newsRequestText);
   if (isNewsQuery) {
+    const rajasthanNewsRequest = /(?:rajasthan|राजस्थान|jaipur|जयपुर)/i.test(newsRequestText);
     const editorialFeeds = internationalNewsRequest
       ? [
           { name: "BBC World", url: "https://feeds.bbci.co.uk/news/world/rss.xml" },
           { name: "The Hindu — World", url: "https://www.thehindu.com/news/international/feeder/default.rss" },
         ]
-      : [
-          { name: "The Hindu — National", url: "https://www.thehindu.com/news/national/feeder/default.rss" },
-          { name: "The Indian Express — India", url: "https://indianexpress.com/section/india/feed/" },
-          { name: "Press Information Bureau", url: "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1" },
-        ];
+      : rajasthanNewsRequest
+        ? [
+            { name: "Amar Ujala — Rajasthan", url: "https://www.amarujala.com/rss/rajasthan.xml" },
+            { name: "Amar Ujala — Jaipur", url: "https://www.amarujala.com/rss/jaipur.xml" },
+            { name: "Live Hindustan — Rajasthan", url: "https://api.livehindustan.com/feeds/rss/rajasthan/rssfeed.xml" },
+            { name: "Live Hindustan — Jaipur", url: "https://api.livehindustan.com/feeds/rss/rajasthan/jaipur/rssfeed.xml" },
+          ]
+        : [
+            { name: "The Hindu — National", url: "https://www.thehindu.com/news/national/feeder/default.rss" },
+            { name: "The Indian Express — India", url: "https://indianexpress.com/section/india/feed/" },
+            { name: "Press Information Bureau", url: "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1" },
+          ];
     const editorialResults = [];
     for (const feed of editorialFeeds) {
       try {
@@ -514,7 +528,7 @@ async function searchWeb(query, signal, objective = "", sourceObjective = object
         }, { maxRetries: 0, baseDelayMs: 500, maxDelayMs: 1000 });
         if (!feedResponse.ok) continue;
         const parsed = normalizeBingRssResults(await feedResponse.text(), {
-          limit: 5,
+          limit: 10,
           provider: feed.name,
         });
         editorialResults.push(...parsed.results);
