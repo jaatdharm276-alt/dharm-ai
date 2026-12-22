@@ -1244,10 +1244,10 @@ async function runAgent(body, request, brand = "ORION AI") {
     // or leak provider page chrome into the chat. The digest labels metadata
     // as unverified and never turns snippets into independently verified facts.
     const newsObjective = context.searchResults?.searchObjective || message;
-    const newsDigest = buildNewsDigestAnswer({ toolResults: collectedToolResults, objective: newsObjective });
-    if (newsDigest) {
+    const earlyNewsDigest = buildNewsDigestAnswer({ toolResults: collectedToolResults, objective: newsObjective });
+    if (earlyNewsDigest) {
       return {
-        answer: newsDigest,
+        answer: earlyNewsDigest,
         partial: false,
         diagnostic: { kind: "grounded_news_digest", verifierSkipped: true },
       };
