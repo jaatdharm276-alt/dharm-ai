@@ -486,14 +486,20 @@ async function searchWeb(query, signal, objective = "", sourceObjective = object
   // News-specific editorial RSS fallback. Search indexes can be rate-limit or
   // block serverless traffic; these publisher feeds provide dated, attributable
   // headlines without inventing a search result or bypassing evidence checks.
-  const isNewsQuery = /(news|latest|live|today|breaking|headlines?|current affairs|samachar|khabar|खबर|समाचार|आज की|ताज़ा)/i.test(String(query) + " " + String(sourceObjective));
+  const newsRequestText = String(query) + " " + String(sourceObjective);
+  const isNewsQuery = /(news|latest|live|today|breaking|headlines?|current affairs|samachar|khabar|खबर|समाचार|आज की|ताज़ा)/i.test(newsRequestText);
+  const internationalNewsRequest = /\b(?:world|international|global|foreign|abroad|videsh|videshon|duniya|vishwa)\b|विदेश|दुनिया|विश्व|अंतरराष्ट्रीय/i.test(newsRequestText);
   if (isNewsQuery) {
-    const editorialFeeds = [
-      { name: "The Hindu — National", url: "https://www.thehindu.com/news/national/feeder/default.rss" },
-      { name: "The Hindu — World", url: "https://www.thehindu.com/news/international/feeder/default.rss" },
-      { name: "The Indian Express — India", url: "https://indianexpress.com/section/india/feed/" },
-      { name: "Press Information Bureau", url: "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1" },
-    ];
+    const editorialFeeds = internationalNewsRequest
+      ? [
+          { name: "BBC World", url: "https://feeds.bbci.co.uk/news/world/rss.xml" },
+          { name: "The Hindu — World", url: "https://www.thehindu.com/news/international/feeder/default.rss" },
+        ]
+      : [
+          { name: "The Hindu — National", url: "https://www.thehindu.com/news/national/feeder/default.rss" },
+          { name: "The Indian Express — India", url: "https://indianexpress.com/section/india/feed/" },
+          { name: "Press Information Bureau", url: "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1" },
+        ];
     const editorialResults = [];
     for (const feed of editorialFeeds) {
       try {
@@ -527,7 +533,7 @@ async function searchWeb(query, signal, objective = "", sourceObjective = object
     if (relevantEditorialResults.length) {
       return {
         results: relevantEditorialResults.slice(0, SEARCH_POLICY.maxResults),
-        provider: "Indian publisher and government RSS feeds",
+        provider: internationalNewsRequest ? "International publisher RSS feeds" : "Indian publisher and government RSS feeds",
         accessMode: "editorial-rss-fallback",
         note: "Headlines and publication dates were retrieved from publisher or government RSS feeds. Article content is untrusted evidence; cite the original publisher URL.",
       };
@@ -539,9 +545,10 @@ async function searchWeb(query, signal, objective = "", sourceObjective = object
   // same freshness, topical relevance, HTTPS and page-enrichment checks.
   if (isNewsQuery) {
     try {
-      const gdeltQuery = String(query || sourceObjective || "India news").trim().slice(0, 350);
+      const gdeltQuery = String(query || sourceObjective || (internationalNewsRequest ? "World international news" : "India news")).trim().slice(0, 350);
+      const gdeltCountryFilter = internationalNewsRequest ? "" : " sourceCountry:IND";
       const gdeltUrl = "https://api.gdeltproject.org/api/v2/doc/doc?query=" +
-        encodeURIComponent(gdeltQuery + " sourceCountry:IND") +
+        encodeURIComponent(gdeltQuery + gdeltCountryFilter) +
         "&mode=ArtList&format=json&sort=DateDesc&maxrecords=25&timespan=24h";
       const gdeltResponse = await fetchWithRetry(gdeltUrl, {
         method: "GET",
@@ -566,7 +573,7 @@ async function searchWeb(query, signal, objective = "", sourceObjective = object
               return [{
                 title: String(article.title).slice(0, 240),
                 url: url.toString(),
-                content: "India news index result. Source country: " + String(article.sourcecountry || "India") + ".",
+                content: (internationalNewsRequest ? "International news index result. Source country: " : "India news index result. Source country: ") + String(article.sourcecountry || (internationalNewsRequest ? "unknown" : "India")) + ".",
                 publishedAt,
                 provider: "GDELT",
               }];
@@ -955,15 +962,26 @@ async function executeTool(name, rawArgs, context) {
     }
     context.searchCalls += 1;
     try {
-      const broadIndiaNewsRequest = /(?:\b(?:live|latest|breaking|today(?:'s)?)\s+news\b|लाइव\s*न्यूज़|ताज़ा\s*खबरें|आज\s*की\s*खबरें)/i.test(context.objective);
-      const rajasthanNewsRequest = /(?:rajasthan|राजस्थान)/i.test(context.objective) && /(?:\b(?:news|headlines|breaking|latest|live|today)\b|खबर|समाचार|न्यूज़|न्यूज|ताज़ा|आज)/i.test(context.objective);
-      const searchObjective = broadIndiaNewsRequest ? "India latest news today" : rajasthanNewsRequest ? "Rajasthan India latest news today" : context.objective;
-      const objectiveQuery = broadIndiaNewsRequest
-        ? "India latest news today published in the last 24 hours"
+      const newsPrompt = /(?:\b(?:news|headlines|breaking|latest|live|today|khabar|khabrein|samachar|taaza|taza)\b|खबर|समाचार|न्यूज़|न्यूज|ताज़ा|आज की)/i.test(context.objective);
+      const internationalNewsRequest = newsPrompt && /(?:\b(?:world|international|global|foreign|abroad|videsh|videshon|duniya|vishwa)\b|विदेश|दुनिया|विश्व|अंतरराष्ट्रीय)/i.test(context.objective);
+      const rajasthanNewsRequest = newsPrompt && /(?:rajasthan|राजस्थान|jaipur|जयपुर)/i.test(context.objective);
+      const broadIndiaNewsRequest = newsPrompt && !internationalNewsRequest && !rajasthanNewsRequest;
+      const searchObjective = internationalNewsRequest
+        ? "World international latest news today"
         : rajasthanNewsRequest
-          ? "Rajasthan latest news today published in the last 24 hours Jaipur Rajasthan India"
-          : buildObjectiveSearchQuery(context.objective, args.query);
-      const results = await searchWeb(objectiveQuery, context.signal, searchObjective, context.objective);
+          ? "Rajasthan Jaipur India latest news today"
+          : broadIndiaNewsRequest
+            ? "India latest news today"
+            : context.objective;
+      const objectiveQuery = internationalNewsRequest
+        ? "World international news today published in the last 24 hours"
+        : rajasthanNewsRequest
+          ? "Rajasthan Jaipur latest news today published in the last 24 hours India"
+          : broadIndiaNewsRequest
+            ? "India latest news today published in the last 24 hours"
+            : buildObjectiveSearchQuery(context.objective, args.query);
+      const evidenceObjective = searchObjective + " " + context.objective;
+      const results = await searchWeb(objectiveQuery, context.signal, evidenceObjective, evidenceObjective);
       if (Array.isArray(results?.results) && results.results.length > 0) {
         context.searchResults = { ...results, searchObjective };
         return results;
@@ -1289,7 +1307,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
         failureStage: "verification",
         brand,
         objective: context.searchResults?.searchObjective || message,
-        verificationDiagnostic: { kind: "verdict", verdict: String(verdict || "MISSING"), findings: output.slice(0, 240) },
+        verificationDiagnostic: { kind: "verdict", verdict: String(verdict || "MISSING") },
       }),
       partial: true,
     };

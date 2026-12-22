@@ -123,3 +123,25 @@ test("shows publisher-attributed excerpt and publication time after verifier fai
   assert.match(answer, /HTTP 503/);
   assert.doesNotMatch(answer, /unverified factual draft/i);
 });
+
+test("decodes HTML entities and removes repeated headline text from recovery excerpts", () => {
+  const answer = buildPartialRecoveryAnswer({
+    failureStage: "verification",
+    objective: "World international latest news today",
+    toolResults: [{
+      name: "search_web",
+      result: { results: [{
+        title: "Global summit begins",
+        url: "https://www.bbc.com/news/world-example",
+        provider: "BBC World",
+        publishedAt: "2026-12-22T05:30:00Z",
+        content: "Global summit begins. Global summit begins &amp; leaders discuss the issue. Global summit begins &amp; leaders discuss the issue. Officials expect talks to continue.",
+      }] },
+    }],
+    verificationDiagnostic: { kind: "verdict", verdict: "PARTIAL", findings: '{"verdict":"PARTIAL","answer":"internal raw verifier payload"}' },
+  });
+  assert.match(answer, /leaders discuss the issue/);
+  assert.match(answer, /Global summit begins & leaders/);
+  assert.doesNotMatch(answer, /&amp;|&#0*39;|internal raw verifier payload|\\"verdict\\"/);
+  assert.match(answer, /verdict PARTIAL/);
+});

@@ -403,3 +403,58 @@ test("accepts fresh The Hindu Rajya Sabha headlines for a Hinglish live-news req
     Date.now = originalNow;
   }
 });
+
+test("expands Hinglish foreign-news geography into global search terms", () => {
+  const query = buildObjectiveSearchQuery("aaj ki videshon ki live news batao");
+  assert.match(query, /international world/i);
+});
+
+test("accepts fresh BBC World evidence for international news", () => {
+  const now = Date.parse("2026-12-22T06:00:00Z");
+  const originalNow = Date.now;
+  Date.now = () => now;
+  try {
+    const objective = "World international latest news today aaj ki videshon ki live news batao";
+    const article = {
+      title: "UN Security Council calls emergency meeting over international crisis",
+      content: "The United Nations Security Council called an emergency meeting to discuss a developing international crisis and diplomatic response.",
+      url: "https://www.bbc.com/news/world-example",
+      provider: "BBC World",
+      publishedAt: "2026-12-22T05:30:00Z",
+    };
+    assert.deepEqual(filterRelevantAgentSources([article], objective), [article]);
+  } finally {
+    Date.now = originalNow;
+  }
+});
+
+test("does not leak India-only publisher feeds into an international news request", () => {
+  const objective = "World international latest news today videshon ki live news";
+  const indiaArticle = {
+    title: "Parliament Winter Session LIVE: Rajya Sabha proceedings",
+    content: "India Parliament proceedings and government policy discussion.",
+    url: "https://www.thehindu.com/news/national/example/article.ece",
+    provider: "The Hindu — National",
+    publishedAt: "2026-12-22T05:30:00Z",
+  };
+  assert.deepEqual(filterRelevantAgentSources([indiaArticle], objective), []);
+});
+
+test("accepts fresh Jaipur local news evidence for a Rajasthan request", () => {
+  const now = Date.parse("2026-12-22T06:00:00Z");
+  const originalNow = Date.now;
+  Date.now = () => now;
+  try {
+    const objective = "Rajasthan Jaipur India latest news today";
+    const article = {
+      title: "Jaipur civic body announces new traffic diversion plan",
+      content: "Jaipur Rajasthan civic officials announced a new traffic diversion plan for the city centre. The plan will be implemented from tomorrow.",
+      url: "https://www.rajasthanpatrika.com/jaipur/news-example",
+      provider: "Tavily",
+      publishedAt: "2026-12-22T05:30:00Z",
+    };
+    assert.deepEqual(filterRelevantAgentSources([article], objective), [article]);
+  } finally {
+    Date.now = originalNow;
+  }
+});
