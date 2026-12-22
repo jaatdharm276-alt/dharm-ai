@@ -6,6 +6,8 @@ on:
       - main
     paths:
       - ".github/workflows/production-post-smoke.yml"
+      - "next.config.mjs"
+      - "tests/security-headers.test.mjs"
       - "app/api/chat/**"
       - "app/api/agent/**"
       - "app/api/dharm/agent/**"
@@ -22,6 +24,7 @@ concurrency:
 
 jobs:
   production-post-sse:
+    name: DHARM AI Production POST Smoke
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
