@@ -508,9 +508,9 @@ test("builds a complete grounded live-news digest when verifier is unavailable",
       provider: "The Hindu — National",
       publishedAt: new Date(fixedNow - 5 * 60_000).toISOString(),
     };
-    assert.equal(isRelevantAgentSource(source, "aaj ki live news batao"), true);
+    assert.equal(isRelevantAgentSource(source, "India latest news today"), true);
     const answer = buildNewsDigestAnswer({
-      objective: "aaj ki live news batao",
+      objective: "India latest news today",
       toolResults: [{ name: "search_web", result: { results: [source, { ...source }] } }],
     });
     assert.match(answer, /Supreme Court gets two new judges/);
@@ -526,7 +526,7 @@ test("builds a complete grounded live-news digest when verifier is unavailable",
 
 test("does not fabricate a news digest without relevant fresh evidence", () => {
   const answer = buildNewsDigestAnswer({
-    objective: "aaj ki live news batao",
+    objective: "India latest news today",
     toolResults: [{ name: "search_web", result: { results: [{
       title: "World News Today Updates & Daily Headlines | Fox News",
       content: "Same Feed — New Name For You is now My News with personalized stories.",
