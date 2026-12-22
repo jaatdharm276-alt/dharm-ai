@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 const manifest = JSON.parse(await readFile(new URL("../public/manifest.json", import.meta.url), "utf8"));
 const serviceWorker = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
 const layout = await readFile(new URL("../app/layout.js", import.meta.url), "utf8");
+const dharmLayout = await readFile(new URL("../app/dharm/layout.jsx", import.meta.url), "utf8");
 const home = await readFile(new URL("../app/page.js", import.meta.url), "utf8");
 const orionLayout = await readFile(new URL("../app/orion/layout.js", import.meta.url), "utf8");
 const orionManifest = JSON.parse(await readFile(new URL("../public/orion-manifest.webmanifest", import.meta.url), "utf8"));
@@ -15,6 +16,11 @@ test("root PWA manifest identifies DHARM AI and uses its icon", () => {
   assert.equal(manifest.start_url, "/dharm/");
   assert.equal(manifest.display, "standalone");
   assert.ok(manifest.icons.some((icon) => icon.src === "/dharm-icon.svg" && icon.sizes === "any"));
+});
+
+test("DHARM route uses the deployed root manifest URL", () => {
+  assert.match(dharmLayout, /manifest: "\/manifest\.json"/);
+  assert.doesNotMatch(dharmLayout, /manifest\.webmanifest/);
 });
 
 test("ORION retains a separate install manifest and app route", () => {

@@ -8,6 +8,8 @@ on:
       - ".github/workflows/production-post-smoke.yml"
       - "next.config.mjs"
       - "tests/security-headers.test.mjs"
+      - "tests/orion-pwa.test.mjs"
+      - "app/dharm/layout.jsx"
       - "app/api/chat/**"
       - "app/api/agent/**"
       - "app/api/dharm/agent/**"
