@@ -616,3 +616,43 @@ test("partial recovery removes subscription and login boilerplate from publisher
     Date.now = originalNow;
   }
 });
+
+
+test("Rajasthan regional Hindi RSS headlines are accepted while non-Rajasthan stories are rejected", () => {
+  const now = Date.parse("2026-12-22T07:00:00Z");
+  const originalNow = Date.now;
+  Date.now = () => now;
+  try {
+    const objective = "Rajasthan Jaipur India latest news today";
+    const jaipurHindi = {
+      title: "जयपुर में नगर निगम ने नई यातायात योजना की घोषणा की",
+      content: "जयपुर नगर निगम ने शहर में नई यातायात योजना की घोषणा की। राजस्थान में इसे कल से लागू किया जाएगा।",
+      url: "https://www.amarujala.com/rss/jaipur.xml/news/jaipur-traffic-plan",
+      provider: "Amar Ujala — Jaipur",
+      publishedAt: "2026-12-22T06:45:00Z",
+    };
+    const unrelated = {
+      title: "Kochi pipeline leak reported near shipyard",
+      content: "Water supply disruption reported near Cochin Shipyard in Kerala.",
+      url: "https://www.amarujala.com/kerala/kochi-pipeline-leak",
+      provider: "Amar Ujala — Rajasthan",
+      publishedAt: "2026-12-22T06:45:00Z",
+    };
+    assert.equal(isRelevantAgentSource(jaipurHindi, objective), true);
+    assert.equal(isRelevantAgentSource(unrelated, objective), false);
+    assert.deepEqual(filterRelevantAgentSources([unrelated, jaipurHindi], objective), [jaipurHindi]);
+  } finally {
+    Date.now = originalNow;
+  }
+});
+
+test("regional Hindi event words do not depend on ASCII word boundaries", () => {
+  const article = {
+    title: "राजस्थान सरकार ने नई नीति की घोषणा की",
+    content: "राजस्थान सरकार ने आज नई नीति की घोषणा की और इसे सभी जिलों में लागू किया जाएगा।",
+    url: "https://www.livehindustan.com/rajasthan/jaipur/story-example.html",
+    provider: "Live Hindustan — Rajasthan",
+    publishedAt: "2026-12-22T06:45:00Z",
+  };
+  assert.equal(isRelevantAgentSource(article, "Rajasthan latest news today"), true);
+});
