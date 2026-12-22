@@ -260,7 +260,7 @@ function decodePageEntities(value) {
 }
 
 async function enrichSearchResultsWithPageContent(results, signal) {
-  const candidates = (Array.isArray(results) ? results : []).slice(0, 3);
+  const candidates = (Array.isArray(results) ? results : []).slice(0, 10);
   return Promise.all(candidates.map(async (source) => {
     try {
       validatePublicUrl(source?.url);
