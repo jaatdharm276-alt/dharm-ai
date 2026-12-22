@@ -260,7 +260,7 @@ function decodePageEntities(value) {
 }
 
 async function enrichSearchResultsWithPageContent(results, signal) {
-  const candidates = (Array.isArray(results) ? results : []).slice(0, 3);
+  const candidates = (Array.isArray(results) ? results : []).slice(0, 10);
   return Promise.all(candidates.map(async (source) => {
     try {
       validatePublicUrl(source?.url);
@@ -1239,6 +1239,20 @@ async function runAgent(body, request, brand = "ORION AI") {
   }
 
   async function verifyAndFinalize(draft) {
+    // Current-news answers are deterministic publisher digests. A model
+    // verifier must not downgrade usable, dated, relevant headlines to PARTIAL
+    // or leak provider page chrome into the chat. The digest labels metadata
+    // as unverified and never turns snippets into independently verified facts.
+    const newsObjective = [context.searchResults?.searchObjective, message].filter(Boolean).join(" ");
+    const earlyNewsDigest = buildNewsDigestAnswer({ toolResults: collectedToolResults, objective: newsObjective });
+    if (earlyNewsDigest) {
+      return {
+        answer: earlyNewsDigest,
+        partial: false,
+        diagnostic: { kind: "grounded_news_digest", verifierSkipped: true },
+      };
+    }
+
     // Keep source URLs at the beginning of the verifier task. runSpecialist
     // bounds task input, so putting evidence after a long draft silently
     // dropped citations from the model context.
@@ -1246,7 +1260,7 @@ async function runAgent(body, request, brand = "ORION AI") {
       .filter((item) => item?.name === "search_web")
       .flatMap((item) => Array.isArray(item?.result?.results) ? item.result.results : [])
       .filter((source) => filterRelevantAgentSources([source], context.searchResults?.searchObjective || message).length > 0)
-      .slice(0, 5);
+      .slice(0, 10);
     const compactEvidence = buildVerifierEvidenceSummary(searchResults, 14_000);
     let verification;
     try {

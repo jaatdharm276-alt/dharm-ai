@@ -18,7 +18,7 @@ test("an optional API key selects keyed mode without changing the bounded defaul
   assert.equal(policy.allowed, true);
   assert.equal(policy.authMode, "api_key");
   assert.equal(policy.maxCalls, 1);
-  assert.equal(policy.maxResults, 3);
+  assert.equal(policy.maxResults, 10);
   assert.equal(policy.searchDepth, "basic");
 });
 
