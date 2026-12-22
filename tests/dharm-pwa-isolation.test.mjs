@@ -24,4 +24,5 @@ test("DHARM worker has a dedicated cache and excludes API and Next assets", () =
 test("ORION root PWA does not register on DHARM routes", () => {
   assert.match(rootRegister, /window\.location\.pathname\.startsWith\("\/dharm\/"\)/);
   assert.match(rootRegister, /register\("\/sw\.js"\)/);
+  assert.match(orionWorker, /url\.pathname === "\/dharm" \|\| url\.pathname\.startsWith\("\/dharm\/"\)/);
 });
