@@ -656,3 +656,27 @@ test("regional Hindi event words do not depend on ASCII word boundaries", () => 
   };
   assert.equal(isRelevantAgentSource(article, "Rajasthan latest news today"), true);
 });
+
+
+test("news digest strips leaked inline CSS from publisher article text", () => {
+  const fixedNow = Date.parse("2026-12-22T07:00:00Z");
+  const originalNow = Date.now;
+  Date.now = () => fixedNow;
+  try {
+    const source = {
+      title: "Jaipur civic body announces new traffic diversion plan",
+      content: "Jaipur civic officials announced a new traffic diversion plan for the city centre. The plan starts tomorrow.");background-repeat:no-repeat;background-position:right 5px center;background-size:9px 6px;border:solid 1px #e5e7eb",
+      url: "https://www.amarujala.com/jaipur/news/jaipur-traffic-plan",
+      provider: "Amar Ujala — Jaipur",
+      publishedAt: "2026-12-22T06:50:00Z",
+    };
+    const answer = buildNewsDigestAnswer({
+      objective: "Rajasthan Jaipur latest news today",
+      toolResults: [{ name: "search_web", result: { results: [source] } }],
+    });
+    assert.match(answer, /traffic diversion plan/);
+    assert.doesNotMatch(answer, /background-repeat|background-position|background-size|#e5e7eb/);
+  } finally {
+    Date.now = originalNow;
+  }
+});
