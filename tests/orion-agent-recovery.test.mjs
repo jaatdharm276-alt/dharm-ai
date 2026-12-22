@@ -83,13 +83,13 @@ test("DHARM recovery uses DHARM branding and filters unrelated web results", () 
       name: "search_web",
       result: { results: [
         { title: "BTAO no terminal policy downtown Bacolod", url: "https://example.org/bacolod", content: "local transport policy" },
-        { title: "India latest news today: national government update", url: "https://example.org/india-news", provider: "Google News RSS", content: "India news national government update: officials announced a major new policy for public infrastructure and transport across several states.", publishedAt: new Date(Date.now() - 60_000).toISOString() },
+        { title: "India government announces major public infrastructure policy", url: "https://example.org/india/news/major-policy-announcement", provider: "Google News RSS", content: "India national government officials announced a major new policy for public infrastructure and transport across several states.", publishedAt: new Date(Date.now() - 60_000).toISOString() },
       ] },
     }],
   });
   assert.match(answer, /DHARM AI verification चरण पूरा नहीं कर पाया/);
   assert.doesNotMatch(answer, /ORION/);
-  assert.match(answer, /india-news/);
+  assert.match(answer, /major-policy-announcement/);
   assert.doesNotMatch(answer, /bacolod/);
 });
 
