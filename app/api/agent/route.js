@@ -1272,7 +1272,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
         status: error?.providerStatus || error?.status || null,
       });
       return {
-        answer: buildPartialRecoveryAnswer({ draft, toolResults: collectedToolResults, failureStage: "verification", brand, objective: context.searchResults?.searchObjective || message }),
+        answer: buildPartialRecoveryAnswer({ draft, toolResults: collectedToolResults, failureStage: "verification", brand, objective: context.searchResults?.searchObjective || message, verificationDiagnostic: { kind: "provider_error", code: String(error?.code || "UNKNOWN").slice(0, 80), status: error?.providerStatus || error?.status || null } }),
         partial: true,
         diagnostic: { kind: "provider_error", code: String(error?.code || "UNKNOWN").slice(0, 80), status: error?.providerStatus || error?.status || null },
       };
@@ -1289,6 +1289,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
         failureStage: "verification",
         brand,
         objective: context.searchResults?.searchObjective || message,
+        verificationDiagnostic: { kind: "verdict", verdict: String(verdict || "MISSING"), findings: output.slice(0, 240) },
       }),
       partial: true,
     };
