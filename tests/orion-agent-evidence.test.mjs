@@ -384,3 +384,22 @@ test("accepts fresh India-scoped GDELT news-index articles as evidence", () => {
     Date.now = originalNow;
   }
 });
+
+test("accepts fresh The Hindu Rajya Sabha headlines for a Hinglish live-news request", () => {
+  const now = Date.parse("2026-12-22T06:00:00Z");
+  const originalNow = Date.now;
+  Date.now = () => now;
+  try {
+    const objective = "India latest news today";
+    const article = {
+      title: "Parliament Winter Session LIVE: Kharge accuses V-P of acting like volunteer of RSS in Rajya Sabha",
+      content: "During the winter session of Parliament, Mallikarjun Kharge made remarks about the Vice President in the Rajya Sabha. The report covers proceedings in India's Parliament.",
+      url: "https://www.thehindu.com/news/national/parliament-winter-session-live-updates-december-22-2026/article71843743.ece",
+      provider: "The Hindu — National",
+      publishedAt: "2026-12-22T05:30:00Z",
+    };
+    assert.deepEqual(filterRelevantAgentSources([article], objective), [article]);
+  } finally {
+    Date.now = originalNow;
+  }
+});
