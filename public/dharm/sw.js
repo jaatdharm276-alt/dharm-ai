@@ -1,10 +1,23 @@
 const CACHE_NAME = "dharm-ai-shell-v1";
-const SHELL_URLS = ["/dharm/", "/manifest.json", "/dharm-icon.svg"];
+const SHELL_URLS = ["/manifest.json", "/dharm-icon.svg"];
+
+async function cachePublicHome() {
+  const response = await fetch("/dharm/", { credentials: "same-origin" });
+  const cacheControl = response.headers.get("cache-control") || "";
+  if (
+    response.ok &&
+    !/private|no-store|no-cache/i.test(cacheControl) &&
+    response.headers.get("set-cookie") === null
+  ) {
+    await (await caches.open(CACHE_NAME)).put("/dharm/", response);
+  }
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then((cache) => cache.addAll(SHELL_URLS))
+      .then(() => cachePublicHome().catch(() => {}))
       .then(() => self.skipWaiting()),
   );
 });
@@ -31,8 +44,7 @@ self.addEventListener("fetch", (event) => {
           !/private|no-store|no-cache/i.test(cacheControl) &&
           response.headers.get("set-cookie") === null;
         if (safeToCache) {
-          const copy = response.clone();
-          await (await caches.open(CACHE_NAME)).put(request, copy);
+          await (await caches.open(CACHE_NAME)).put(request, response.clone());
         }
         return response;
       }).catch(async () => (await caches.match(request)) || (await caches.match("/dharm/"))),
@@ -40,7 +52,5 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  event.respondWith(
-    caches.match(request).then((cached) => cached || fetch(request)),
-  );
+  event.respondWith(caches.match(request).then((cached) => cached || fetch(request)));
 });
