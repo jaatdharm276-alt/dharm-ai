@@ -1307,7 +1307,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
         failureStage: "verification",
         brand,
         objective: context.searchResults?.searchObjective || message,
-        verificationDiagnostic: { kind: "verdict", verdict: String(verdict || "MISSING"), findings: output.slice(0, 240) },
+        verificationDiagnostic: { kind: "verdict", verdict: String(verdict || "MISSING") },
       }),
       partial: true,
     };
