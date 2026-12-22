@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import nextConfig from "../next.config.mjs";
-import { buildCsp } from "../proxy.js";
+import { buildCsp } from "../lib/csp.mjs";
 
 const proxySource = await readFile(new URL("../proxy.js", import.meta.url), "utf8");
 const rootLayout = await readFile(new URL("../app/layout.js", import.meta.url), "utf8");
