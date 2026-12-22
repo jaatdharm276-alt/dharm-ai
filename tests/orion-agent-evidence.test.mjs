@@ -537,3 +537,82 @@ test("does not fabricate a news digest without relevant fresh evidence", () => {
   });
   assert.equal(answer, "");
 });
+
+
+test("Rajasthan live-news filtering rejects unrelated national stories and accepts Jaipur reports", () => {
+  const now = Date.parse("2026-12-22T07:00:00Z");
+  const originalNow = Date.now;
+  Date.now = () => now;
+  try {
+    const objective = "Rajasthan Jaipur India latest news today";
+    const unrelated = {
+      title: "Pipeline leak reported near Cochin Shipyard amid water shortage in Kochi",
+      content: "A pipeline leak was reported near Cochin Shipyard in Kochi and repair work is underway after a major water shortage affected nearby residents.",
+      url: "https://www.thehindu.com/news/national/kerala/pipeline-leak/article71844048.ece",
+      provider: "The Hindu — National",
+      publishedAt: "2026-12-22T06:56:44Z",
+    };
+    const regional = {
+      title: "Jaipur civic body announces new traffic diversion plan",
+      content: "Jaipur civic officials in Rajasthan announced a new traffic diversion plan for the city centre. The plan will be implemented from tomorrow.",
+      url: "https://www.thehindu.com/news/national/rajasthan/jaipur-traffic-plan/article71844049.ece",
+      provider: "The Hindu — National",
+      publishedAt: "2026-12-22T06:50:00Z",
+    };
+    assert.equal(isRelevantAgentSource(unrelated, objective), false);
+    assert.equal(isRelevantAgentSource(regional, objective), true);
+    assert.deepEqual(filterRelevantAgentSources([unrelated, regional], objective), [regional]);
+  } finally {
+    Date.now = originalNow;
+  }
+});
+
+test("builds up to ten distinct clean news headlines and removes publisher page boilerplate", () => {
+  const fixedNow = Date.parse("2026-12-22T07:00:00Z");
+  const originalNow = Date.now;
+  Date.now = () => fixedNow;
+  try {
+    const sources = Array.from({ length: 10 }, (_, index) => ({
+      title: "India government announces national infrastructure update " + (index + 1),
+      content: "India government announces national infrastructure update " + (index + 1) + ". Officials released details about the programme and its implementation across multiple Indian states. You are logged in Loading... LOGOUT You don't have any Active Subscription. Subscribe now.",
+      url: "https://www.thehindu.com/news/national/india-infrastructure-update-" + (index + 1) + "/article" + (71844050 + index) + ".ece",
+      provider: "The Hindu — National",
+      publishedAt: new Date(fixedNow - (index + 1) * 60_000).toISOString(),
+    }));
+    sources.push({ ...sources[0], url: sources[0].url + "?utm_source=duplicate" });
+    const answer = buildNewsDigestAnswer({
+      objective: "mujhe aaj India ki top 10 news batao live",
+      toolResults: [{ name: "search_web", result: { results: sources } }],
+    });
+    assert.match(answer, /उपलब्ध ताज़ा खबरें \(10\)/);
+    assert.equal((answer.match(/• India government announces national infrastructure update/g) || []).length, 10);
+    assert.doesNotMatch(answer, /You are logged in|Loading|LOGOUT|Active Subscription|Subscribe now/);
+    assert.doesNotMatch(answer, /आंशिक परिणाम|verdict PARTIAL/i);
+  } finally {
+    Date.now = originalNow;
+  }
+});
+
+test("partial recovery removes subscription and login boilerplate from publisher snippets", async () => {
+  const { buildPartialRecoveryAnswer } = await import("../lib/orion-agent-recovery.mjs");
+  const now = Date.parse("2026-12-22T07:00:00Z");
+  const originalNow = Date.now;
+  Date.now = () => now;
+  try {
+    const answer = buildPartialRecoveryAnswer({
+      failureStage: "verification",
+      objective: "India latest news today",
+      toolResults: [{ name: "search_web", result: { results: [{
+        title: "India government announces new public transport programme",
+        content: "The government announced a new public transport programme across Indian states. You are logged in Loading... LOGOUT Subscribe now.",
+        url: "https://www.thehindu.com/news/national/transport/article71844060.ece",
+        provider: "The Hindu — National",
+        publishedAt: "2026-12-22T06:55:00Z",
+      }] } }],
+    });
+    assert.match(answer, /public transport programme/);
+    assert.doesNotMatch(answer, /You are logged in|Loading|LOGOUT|Subscribe now/);
+  } finally {
+    Date.now = originalNow;
+  }
+});
