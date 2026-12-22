@@ -364,3 +364,23 @@ test("accepts fresh Indian publisher and government RSS articles as live-news ev
     Date.now = originalNow;
   }
 });
+
+
+test("accepts fresh India-scoped GDELT news-index articles as evidence", () => {
+  const now = Date.parse("2026-12-22T05:00:00Z");
+  const originalNow = Date.now;
+  Date.now = () => now;
+  try {
+    const objective = "India latest news today";
+    const article = {
+      title: "India government announces new national infrastructure policy",
+      content: "India news index result. Source country: India. The government announced a national infrastructure policy today.",
+      url: "https://www.example-news.in/india/infrastructure-policy",
+      provider: "GDELT",
+      publishedAt: "2026-12-22T04:00:00Z",
+    };
+    assert.deepEqual(filterRelevantAgentSources([article], objective), [article]);
+  } finally {
+    Date.now = originalNow;
+  }
+});
