@@ -335,3 +335,32 @@ test("partial recovery never surfaces a YouTube landing URL as a news source", a
     Date.now = originalNow;
   }
 });
+
+
+test("accepts fresh Indian publisher and government RSS articles as live-news evidence", () => {
+  const now = Date.parse("2026-12-22T05:00:00Z");
+  const originalNow = Date.now;
+  Date.now = () => now;
+  try {
+    const objective = "India latest news today";
+    const sources = [
+      {
+        title: "India government announces new rural infrastructure programme",
+        content: "The Government of India announced a new rural infrastructure programme today. Officials said the initiative will support roads, public services and regional connectivity.",
+        url: "https://www.thehindu.com/news/national/rural-infrastructure/article123.ece",
+        provider: "The Hindu — National",
+        publishedAt: "Mon, 22 Dec 2026 04:00:00 GMT",
+      },
+      {
+        title: "Press Information Bureau reports national policy announcement",
+        content: "The Ministry announced a new national policy today. The government said the policy will be implemented across India after consultation with state departments.",
+        url: "https://pib.gov.in/PressReleasePage.aspx?PRID=123",
+        provider: "Press Information Bureau",
+        publishedAt: "Mon, 22 Dec 2026 03:30:00 GMT",
+      },
+    ];
+    assert.deepEqual(filterRelevantAgentSources(sources, objective), sources);
+  } finally {
+    Date.now = originalNow;
+  }
+});
