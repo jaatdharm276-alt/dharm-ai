@@ -24,6 +24,7 @@ concurrency:
 
 jobs:
   production-post-sse:
+    name: DHARM AI Production POST Smoke
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
