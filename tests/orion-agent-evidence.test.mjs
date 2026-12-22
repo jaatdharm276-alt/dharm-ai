@@ -439,3 +439,22 @@ test("does not leak India-only publisher feeds into an international news reques
   };
   assert.deepEqual(filterRelevantAgentSources([indiaArticle], objective), []);
 });
+
+test("accepts fresh Jaipur local news evidence for a Rajasthan request", () => {
+  const now = Date.parse("2026-12-22T06:00:00Z");
+  const originalNow = Date.now;
+  Date.now = () => now;
+  try {
+    const objective = "Rajasthan Jaipur India latest news today";
+    const article = {
+      title: "Jaipur civic body announces new traffic diversion plan",
+      content: "Jaipur Rajasthan civic officials announced a new traffic diversion plan for the city centre. The plan will be implemented from tomorrow.",
+      url: "https://www.rajasthanpatrika.com/jaipur/news-example",
+      provider: "Tavily",
+      publishedAt: "2026-12-22T05:30:00Z",
+    };
+    assert.deepEqual(filterRelevantAgentSources([article], objective), [article]);
+  } finally {
+    Date.now = originalNow;
+  }
+});
