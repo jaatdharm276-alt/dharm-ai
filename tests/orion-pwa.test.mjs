@@ -14,6 +14,7 @@ const orionPage = await readFile(new URL("../app/orion/page.jsx", import.meta.ur
 test("root PWA manifest identifies DHARM AI and uses its icon", () => {
   assert.equal(manifest.name, "DHARM AI");
   assert.equal(manifest.start_url, "/dharm/");
+  assert.equal(manifest.scope, "/dharm/");
   assert.equal(manifest.display, "standalone");
   assert.ok(manifest.icons.some((icon) => icon.src === "/dharm-icon.svg" && icon.sizes === "any"));
 });

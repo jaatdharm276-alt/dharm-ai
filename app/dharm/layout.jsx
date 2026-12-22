@@ -1,3 +1,5 @@
+import DharmPwaRegister from "./pwa-register";
+
 export const metadata = {
   title: "DHARM AI — Independent AI Platform",
   description: "Chat directly with DHARM AI, an independent AI platform.",
@@ -15,5 +17,10 @@ export const metadata = {
 };
 
 export default function DharmLayout({ children }) {
-  return children;
+  return (
+    <>
+      <DharmPwaRegister />
+      {children}
+    </>
+  );
 }
