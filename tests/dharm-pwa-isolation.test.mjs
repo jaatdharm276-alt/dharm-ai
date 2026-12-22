@@ -5,7 +5,8 @@ import { readFile } from "node:fs/promises";
 const dharmWorker = await readFile(new URL("../public/dharm/sw.js", import.meta.url), "utf8");
 const dharmRegister = await readFile(new URL("../app/dharm/pwa-register.jsx", import.meta.url), "utf8");
 const rootRegister = await readFile(new URL("../app/pwa-register.jsx", import.meta.url), "utf8");
-const dharmLayout = await readFile(new URL("../app/dharm/layout.jsx", import.meta.url), "utf8");\nconst orionWorker = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
+const dharmLayout = await readFile(new URL("../app/dharm/layout.jsx", import.meta.url), "utf8");
+const orionWorker = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
 
 test("DHARM registers a worker scoped to /dharm/", () => {
   assert.match(dharmRegister, /register\("\/dharm\/sw\.js", \{ scope: "\/dharm\/" \}\)/);
