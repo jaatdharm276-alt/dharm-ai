@@ -500,25 +500,28 @@ test("builds a complete grounded live-news digest when verifier is unavailable",
   const fixedNow = Date.parse("2026-12-22T07:00:00Z");
   const originalNow = Date.now;
   Date.now = () => fixedNow;
-  const publishedAt = new Date(fixedNow - 5 * 60_000).toISOString();
-  const source = {
-    title: "Supreme Court gets two new judges, reaches full sanctioned strength of 38",
-    content: "Supreme Court gets two new judges, reaches full sanctioned strength of 38. The appointments were notified by the government today. You are logged in Loading... LOGOUT You don't have any Active Subscription. Subscribe now.",
-    url: "https://www.thehindu.com/news/national/supreme-court-gets-two-new-judges/article-test.ece",
-    provider: "The Hindu — National",
-    publishedAt,
-  };
-  assert.equal(isRelevantAgentSource(source, "aaj ki live news batao"), true);\n  const answer = buildNewsDigestAnswer({
-    objective: "aaj ki live news batao",
-    toolResults: [{ name: "search_web", result: { results: [source, { ...source }] } }],
-  });
-  assert.match(answer, /Supreme Court gets two new judges/);
-  assert.match(answer, /स्रोत: https:\/\/www\\.thehindu\\.com/);
-  assert.match(answer, /appointments were notified by the government today/);
-  assert.doesNotMatch(answer, /You are logged in|Loading|LOGOUT|Active Subscription|Subscribe now/);
-  assert.equal((answer.match(/Supreme Court gets two new judges/g) || []).length, 1);
-  assert.doesNotMatch(answer, /आंशिक परिणाम/);
-  Date.now = originalNow;
+  try {
+    const source = {
+      title: "Supreme Court gets two new judges, reaches full sanctioned strength of 38",
+      content: "Supreme Court gets two new judges, reaches full sanctioned strength of 38. The appointments were notified by the government today. You are logged in Loading... LOGOUT You don't have any Active Subscription. Subscribe now.",
+      url: "https://www.thehindu.com/news/national/supreme-court-gets-two-new-judges/article-test.ece",
+      provider: "The Hindu — National",
+      publishedAt: new Date(fixedNow - 5 * 60_000).toISOString(),
+    };
+    assert.equal(isRelevantAgentSource(source, "aaj ki live news batao"), true);
+    const answer = buildNewsDigestAnswer({
+      objective: "aaj ki live news batao",
+      toolResults: [{ name: "search_web", result: { results: [source, { ...source }] } }],
+    });
+    assert.match(answer, /Supreme Court gets two new judges/);
+    assert.match(answer, /स्रोत: https:\/\/www\\.thehindu\\.com/);
+    assert.match(answer, /appointments were notified by the government today/);
+    assert.doesNotMatch(answer, /You are logged in|Loading|LOGOUT|Active Subscription|Subscribe now/);
+    assert.equal((answer.match(/Supreme Court gets two new judges/g) || []).length, 1);
+    assert.doesNotMatch(answer, /आंशिक परिणाम/);
+  } finally {
+    Date.now = originalNow;
+  }
 });
 
 test("does not fabricate a news digest without relevant fresh evidence", () => {
