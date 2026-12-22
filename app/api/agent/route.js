@@ -560,7 +560,7 @@ async function searchWeb(query, signal, objective = "", sourceObjective = object
               const url = new URL(String(article?.url || ""));
               if (url.protocol !== "https:" || !article?.title || !article?.seendate) return [];
               const rawDate = String(article.seendate);
-              const publishedAt = /^\d{14}$/.test(rawDate)
+              const publishedAt = /^\d{8}T\d{6}$/.test(rawDate)
                 ? rawDate.replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})$/, "$1-$2-$3T$4:$5:$6Z")
                 : rawDate;
               return [{
