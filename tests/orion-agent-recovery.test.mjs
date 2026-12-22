@@ -31,7 +31,7 @@ test("renders web sources as readable titles and links without asserting snippet
   assert.ok(answer.includes("https://example.org/report"));
   assert.ok(answer.includes("Relevant research excerpt"));
   assert.ok(answer.includes("स्वतंत्र रूप से सत्यापित नहीं"));
-  assert.ok(answer.includes("तथ्य सत्यापित नहीं"));
+  assert.ok(answer.includes("इन्हें स्वतंत्र रूप से सत्यापित तथ्य न मानें"));
   assert.ok(!answer.includes('"results":'));
 });
 
