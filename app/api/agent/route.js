@@ -18,7 +18,7 @@ import { getCreatorAnswer } from "../../../lib/orion-identity.mjs";
 import { getDharmProjectFactsAnswer } from "../../../lib/dharm-project-facts.mjs";
 import { getHanumanChalisaResponse } from "../../../lib/orion-hanuman-chalisa.mjs";
 import { validateAgentToolArgs, summarizeToolResult } from "../../../lib/orion-agent-guardrails.mjs";
-import { appendRelevantSourceCitations, buildAgentEvidenceAnswer, buildObjectiveSearchQuery, enrichThenFilterAgentSources, filterRelevantAgentSources } from "../../../lib/orion-agent-evidence.mjs";
+import { appendRelevantSourceCitations, buildAgentEvidenceAnswer, buildNewsDigestAnswer, buildObjectiveSearchQuery, enrichThenFilterAgentSources, filterRelevantAgentSources, isCurrentNewsObjective } from "../../../lib/orion-agent-evidence.mjs";
 import { buildVerifierEvidenceSummary, parseVerifierOutput, runVerifierWithRetry } from "../../../lib/orion-agent-verifier.mjs";
 import { getAvailableAgentTools } from "../../../lib/orion-agent-tools.mjs";
 import { callDharmExternalConnector, executeDharmCode } from "../../../lib/dharm-capabilities.mjs";
@@ -1289,6 +1289,8 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
         code: String(error?.code || "UNKNOWN").slice(0, 80),
         status: error?.providerStatus || error?.status || null,
       });
+      const newsDigest = buildNewsDigestAnswer({ toolResults: collectedToolResults, objective: message });
+      if (newsDigest) return { answer: newsDigest, partial: false, diagnostic: { kind: "grounded_news_digest", verifierUnavailable: true } };
       return {
         answer: buildPartialRecoveryAnswer({ draft, toolResults: collectedToolResults, failureStage: "verification", brand, objective: context.searchResults?.searchObjective || message, verificationDiagnostic: { kind: "provider_error", code: String(error?.code || "UNKNOWN").slice(0, 80), status: error?.providerStatus || error?.status || null } }),
         partial: true,
@@ -1299,6 +1301,8 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
     const output = String(verification.findings || "").trim();
     const { verdict, answer } = parseVerifierOutput(output);
     if (verdict === "PASS" && answer) return { answer: appendRelevantSourceCitations(answer, collectedToolResults, message), partial: false };
+    const newsDigest = buildNewsDigestAnswer({ toolResults: collectedToolResults, objective: message });
+    if (newsDigest) return { answer: newsDigest, partial: false, diagnostic: { kind: "grounded_news_digest", verifierVerdict: String(verdict || "MISSING") } };
     return {
       diagnostic: { kind: "verdict", verdict: String(verdict || "MISSING"), findings: output.slice(0, 320) },
       answer: buildPartialRecoveryAnswer({
