@@ -284,16 +284,16 @@ async function enrichSearchResultsWithPageContent(results, signal) {
       // matching tag names so malformed publisher markup cannot consume
       // unrelated content blocks.
       const visibleHtml = html
-        .replace(/<!--[\\s\\S]*?-->/g, " ")
-        .replace(/<(script|style|noscript|svg|nav|footer|header|template)\\b[^>]*>[\\s\\S]*?<\\/\\1\\s*>/gi, " ")
-        .replace(/<\\/(p|div|li|h[1-6]|article|section|tr|main)>/gi, "\\n")
+        .replace(/<!--[\s\S]*?-->/g, " ")
+        .replace(/<(script|style|noscript|svg|nav|footer|header|template)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
+        .replace(/<\/(p|div|li|h[1-6]|article|section|tr|main)>/gi, "\n")
         .replace(/<[^>]+>/g, " ");
-      let pageBody = decodePageEntities(visibleHtml).replace(/\\s+/g, " ").trim();
+      let pageBody = decodePageEntities(visibleHtml).replace(/\s+/g, " ").trim();
       // Some publisher templates leak CSS declarations into extracted text.
-      const cssStart = pageBody.search(/(?:background(?:-[a-z-]+)?|border(?:-[a-z-]+)?|font(?:-[a-z-]+)?|margin|padding|display|position|box-shadow|line-height|text-align)\\s*:/i);
+      const cssStart = pageBody.search(/(?:background(?:-[a-z-]+)?|border(?:-[a-z-]+)?|font(?:-[a-z-]+)?|margin|padding|display|position|box-shadow|line-height|text-align)\s*:/i);
       if (cssStart >= 0) pageBody = pageBody.slice(0, cssStart).trim();
-      pageBody = pageBody.replace(/(?:you are logged in|loading\\.{0,3}|logout|log out|subscribe now|you don.t have any active subscription|sign in to continue).*/i, "").trim();
-      const text = [pageHeadings, pageBody].filter(Boolean).join("\\n").slice(0, 5_000);
+      pageBody = pageBody.replace(/(?:you are logged in|loading\.{0,3}|logout|log out|subscribe now|you don.t have any active subscription|sign in to continue).*/i, "").trim();
+      const text = [pageHeadings, pageBody].filter(Boolean).join("\n").slice(0, 5_000);
       if (text.length < 160) return source;
       return { ...source, url: response.url, resolvedFrom: source.url, content: text, contentMode: "full_page", pageFetchStatus: "success" };
     } catch (error) {
