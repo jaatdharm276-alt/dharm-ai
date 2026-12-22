@@ -33,6 +33,10 @@ try {
   await landing.goto(base + "/orion/", { waitUntil: "domcontentloaded" });
   await landing.getByRole("heading", { name: /Welcome to ORION AI/ }).waitFor();
   assert.equal(await landing.title(), "ORION AI");
+  await landing.waitForFunction(async () => {
+    const registration = await navigator.serviceWorker.getRegistration("/");
+    return Boolean(registration?.active && registration.scope === location.origin + "/" && registration.active.scriptURL.endsWith("/sw.js"));
+  }, { timeout: 10000 });
   const orionManifestResponse = await landing.request.get(base + "/orion-manifest.webmanifest");
   assert.equal(orionManifestResponse.status(), 200);
   assert.equal((await orionManifestResponse.json()).name, "ORION AI");
