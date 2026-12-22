@@ -119,7 +119,7 @@ test("DHARM has independent PWA metadata and manifest branding", async () => {
   const layout = await readFile(new URL("../app/dharm/layout.jsx", import.meta.url), "utf8");
   const manifest = await readFile(new URL("../app/dharm/manifest.js", import.meta.url), "utf8");
   assert.match(layout, /applicationName: "DHARM AI"/);
-  assert.match(layout, /manifest: "\/dharm\/manifest.webmanifest"/);
+  assert.match(layout, /manifest: "\/manifest.json"/);
   assert.match(manifest, /name: "DHARM AI"/);
   assert.match(manifest, /short_name: "DHARM"/);
   assert.match(manifest, /start_url: "\/dharm\/"/);
