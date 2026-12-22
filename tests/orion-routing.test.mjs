@@ -37,3 +37,17 @@ test("escalates explicit non-answers for research prompts", () => {
   assert.equal(shouldEscalateAfterChat("latest India news", "I don't know"), true);
   assert.equal(shouldEscalateAfterChat("Who made ORION AI?", "Dharm AI"), false);
 });
+
+test("routes Hinglish regional and international live-news prompts to Agent mode", () => {
+  for (const query of [
+    "aaj ki live news batao",
+    "aaj ki Rajasthan Ki Sabse Badi Khabar batao",
+    "aaj ki Jaipur ki taaja khabar batao",
+    "aaj ki videshon ki live news batao",
+    "videshon ki live news batao",
+    "दुनिया की ताज़ा खबरें बताओ",
+    "international news today",
+  ]) {
+    assert.equal(shouldUseAgentMode(query), true, query);
+  }
+});
