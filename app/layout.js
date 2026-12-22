@@ -1,5 +1,6 @@
 import "./globals.css";
-import PwaRegister from "./pwa-register";\nimport { headers } from "next/headers";
+import PwaRegister from "./pwa-register";
+import { headers } from "next/headers";
 
 export const metadata = {
   title: "DHARM AI",
@@ -23,7 +24,9 @@ export const viewport = {
   themeColor: "#ffffff",
 };
 
-export default async function RootLayout({ children }) {\n  await headers(); // Required for fresh per-request CSP nonces; static HTML cannot safely carry a nonce.
+export default async function RootLayout({ children }) {
+  // Request headers force dynamic rendering so a CSP nonce is unique per response.
+  await headers();
   return (
     <html lang="hi">
       <body>
