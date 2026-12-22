@@ -528,7 +528,7 @@ async function searchWeb(query, signal, objective = "", sourceObjective = object
         }, { maxRetries: 0, baseDelayMs: 500, maxDelayMs: 1000 });
         if (!feedResponse.ok) continue;
         const parsed = normalizeBingRssResults(await feedResponse.text(), {
-          limit: 5,
+          limit: 10,
           provider: feed.name,
         });
         editorialResults.push(...parsed.results);
