@@ -27,7 +27,9 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // DHARM owns a separate /dharm/ worker and cache namespace. The root ORION worker must never cache or intercept those routes.\n  if (url.pathname === "/dharm" || url.pathname.startsWith("/dharm/")) return;\n  if (url.origin !== self.location.origin || url.pathname.startsWith("/api/") || url.pathname.startsWith("/_next/")) return;
+  // DHARM owns a separate /dharm/ worker and cache namespace. The root ORION worker must never cache or intercept those routes.
+  if (url.pathname === "/dharm" || url.pathname.startsWith("/dharm/")) return;
+  if (url.origin !== self.location.origin || url.pathname.startsWith("/api/") || url.pathname.startsWith("/_next/")) return;
   if (request.mode === "navigate") {
     event.respondWith(fetch(request).then((response) => { if (response.ok) caches.open(CACHE_NAME).then((cache) => cache.put(request, response.clone())); return response; }).catch(async () => (await caches.match(request)) || (await caches.match("/"))));
     return;
