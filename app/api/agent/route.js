@@ -962,7 +962,7 @@ async function executeTool(name, rawArgs, context) {
     }
     context.searchCalls += 1;
     try {
-      const newsPrompt = /(?:\b(?:news|headlines|breaking|latest|live|today)\b|खबर|समाचार|न्यूज़|न्यूज|ताज़ा|आज की)/i.test(context.objective);
+      const newsPrompt = /(?:\b(?:news|headlines|breaking|latest|live|today|khabar|khabrein|samachar|taaza|taza)\b|खबर|समाचार|न्यूज़|न्यूज|ताज़ा|आज की)/i.test(context.objective);
       const internationalNewsRequest = newsPrompt && /(?:\b(?:world|international|global|foreign|abroad|videsh|videshon|duniya|vishwa)\b|विदेश|दुनिया|विश्व|अंतरराष्ट्रीय)/i.test(context.objective);
       const rajasthanNewsRequest = newsPrompt && /(?:rajasthan|राजस्थान|jaipur|जयपुर)/i.test(context.objective);
       const broadIndiaNewsRequest = newsPrompt && !internationalNewsRequest && !rajasthanNewsRequest;
