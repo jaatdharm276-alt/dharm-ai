@@ -29,7 +29,7 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           changed_files="$(git diff --name-only "$BASE_SHA" "$PR_HEAD_SHA")"
-          if grep -Eq '^(app/dharm/.*|app/api/workspace/.*|lib/orion-workspace-[^/]+\.mjs|scripts/smoke-orion-workspace\.mjs|scripts/smoke-dharm-mobile-ui\.mjs|scripts/smoke-dharm-chat-scroll\.mjs|\.github/workflows/dharm-preview-workspace-e2e\.yml)$' <<< "$changed_files"; then
+          if grep -Eq '^(app/dharm/.*|app/api/workspace/.*|app/pwa-register\.jsx|public/manifest\.json|public/dharm/sw\.js|public/sw\.js|proxy\.js|lib/csp\.mjs|lib/orion-workspace-[^/]+\.mjs|tests/(dharm-pwa-isolation|orion-pwa|security-headers)\.test\.mjs|scripts/smoke-orion-workspace\.mjs|scripts/smoke-dharm-mobile-ui\.mjs|scripts/smoke-dharm-chat-scroll\.mjs|\.github/workflows/dharm-preview-workspace-e2e\.yml)$' <<< "$changed_files"; then
             echo "DHARM UI/workspace files changed; run the phone/tablet E2E."
             echo "run_ui=true" >> "$GITHUB_OUTPUT"
           else
