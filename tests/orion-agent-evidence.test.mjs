@@ -458,3 +458,39 @@ test("accepts fresh Jaipur local news evidence for a Rajasthan request", () => {
     Date.now = originalNow;
   }
 });
+
+test("rejects generic Fox News section pages for international live news", () => {
+  const objective = "World international latest news today videshon ki news";
+  const genericSection = {
+    title: "World News Today Updates & Daily Headlines | Fox News",
+    content: "Same Feed — New Name For You is now My News: Featuring the same personalized feed of stories and insights.",
+    url: "https://www.foxnews.com/world",
+    provider: "Tavily",
+    publishedAt: "2026-12-22T04:07:00Z",
+  };
+  assert.deepEqual(filterRelevantAgentSources([genericSection], objective), []);
+});
+
+test("rejects evergreen Britannica pages for Rajasthan live news", () => {
+  const objective = "Rajasthan Jaipur India latest news today";
+  const evergreen = {
+    title: "Rajasthan | History, Map, Capital, Population, & Facts | Britannica",
+    content: "After 1947, when India achieved independence from British rule, the princely states and chiefships were integrated into India in stages, and Rajasthan assumed its present name.",
+    url: "https://www.britannica.com/place/Rajasthan",
+    provider: "Tavily",
+    publishedAt: "2026-12-21T03:54:00Z",
+  };
+  assert.deepEqual(filterRelevantAgentSources([evergreen], objective), []);
+});
+
+test("rejects dated international evergreen explainers without a news event headline", () => {
+  const objective = "World international latest news today";
+  const evergreen = {
+    title: "What to know about the history of international diplomacy",
+    content: "A general overview of international diplomacy and its history across many decades.",
+    url: "https://www.bbc.com/news/world/diplomacy-overview",
+    provider: "BBC World",
+    publishedAt: "2026-12-22T05:30:00Z",
+  };
+  assert.deepEqual(filterRelevantAgentSources([evergreen], objective), []);
+});
