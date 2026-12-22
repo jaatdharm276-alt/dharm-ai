@@ -29,7 +29,8 @@ test("renders web sources as readable titles and links without asserting snippet
   });
   assert.ok(answer.includes("Industry 5.0 report"));
   assert.ok(answer.includes("https://example.org/report"));
-  assert.ok(!answer.includes("Relevant research excerpt"));
+  assert.ok(answer.includes("Relevant research excerpt"));
+  assert.ok(answer.includes("स्वतंत्र रूप से सत्यापित नहीं"));
   assert.ok(answer.includes("तथ्य सत्यापित नहीं"));
   assert.ok(!answer.includes('"results":'));
 });
@@ -95,4 +96,30 @@ test("DHARM recovery uses DHARM branding and filters unrelated web results", () 
 test("ORION recovery branding remains unchanged for ORION callers", () => {
   const answer = buildPartialRecoveryAnswer({ failureStage: "verification" });
   assert.match(answer, /ORION/);
+});
+
+test("shows publisher-attributed excerpt and publication time after verifier failure", () => {
+  const answer = buildPartialRecoveryAnswer({
+    brand: "DHARM AI",
+    objective: "India latest news today",
+    failureStage: "verification",
+    verificationDiagnostic: { kind: "provider_error", code: "GROQ_PROVIDER_UNAVAILABLE", status: 503 },
+    toolResults: [{
+      name: "search_web",
+      result: { results: [{
+        title: "India Parliament reports a policy update",
+        url: "https://www.thehindu.com/news/national/example/article123.ece",
+        provider: "The Hindu — National",
+        publishedAt: "2026-12-22T04:30:00Z",
+        content: "The publisher page reports a policy update in Parliament and provides details about the announcement.",
+      }] },
+    }],
+  });
+  assert.match(answer, /The Hindu|Parliament/);
+  assert.match(answer, /2026-12-22T04:30:00Z/);
+  assert.match(answer, /स्रोत का अंश/);
+  assert.match(answer, /स्वतंत्र रूप से सत्यापित नहीं/);
+  assert.match(answer, /GROQ_PROVIDER_UNAVAILABLE/);
+  assert.match(answer, /HTTP 503/);
+  assert.doesNotMatch(answer, /unverified factual draft/i);
 });
