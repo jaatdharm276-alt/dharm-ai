@@ -1,0 +1,62 @@
+name: DHARM AI Production POST Smoke
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/production-post-smoke.yml"
+      - "app/api/chat/**"
+      - "lib/orion-upstash-rate-limit.mjs"
+      - "lib/orion-request-memory.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dharm-production-post-smoke
+  cancel-in-progress: true
+
+jobs:
+  production-post-sse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: POST to production chat and verify SSE completion
+        env:
+          PRODUCTION_CHAT_URL: https://dharm-ai.vercel.app/api/chat
+        run: |
+          set -euo pipefail
+          response_file="$(mktemp)"
+          headers_file="$(mktemp)"
+          status="$(curl --silent --show-error --max-time 90 \
+            --request POST "$PRODUCTION_CHAT_URL" \
+            --header 'content-type: application/json' \
+            --header 'accept: text/event-stream' \
+            --data '{"message":"Who created Dharm AI?","history":[],"taskMode":"chat"}' \
+            --dump-header "$headers_file" \
+            --output "$response_file" \
+            --write-out '%{http_code}')"
+          echo "Production POST HTTP status: $status"
+          if [ "$status" != "200" ]; then
+            echo "Production POST failed. Sanitized response follows:"
+            head -c 1200 "$response_file" || true
+            exit 1
+          fi
+          if ! grep -qi '^content-type:.*text/event-stream' "$headers_file"; then
+            echo "Expected text/event-stream response."
+            cat "$headers_file"
+            exit 1
+          fi
+          if ! grep -Fq 'data: [DONE]' "$response_file"; then
+            echo "SSE completion marker missing."
+            head -c 2000 "$response_file"
+            exit 1
+          fi
+          if ! grep -Eqi 'Dharmraj Jat|Dharmraj' "$response_file"; then
+            echo "Expected deterministic creator response was not present."
+            head -c 2000 "$response_file"
+            exit 1
+          fi
+          echo "PASS: production POST returned HTTP 200, SSE content type, creator response, and [DONE]."
