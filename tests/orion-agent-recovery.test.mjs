@@ -69,7 +69,7 @@ test("reports search links without claiming that the facts were verified", () =>
     }],
     failureStage: "verification",
   });
-  assert.match(answer, /प्रासंगिकता\/तथ्य सत्यापित नहीं/);
+  assert.match(answer, /स्वतंत्र रूप से सत्यापित नहीं/);
   assert.match(answer, /https:\/\/example.com/);
 });
 
