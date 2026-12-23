@@ -816,11 +816,13 @@ async function callModel(messages, options = {}, signal) {
     error.providerStatus = response.status;
     error.code = response.status === 401 || response.status === 403
       ? "AI_PROVIDER_AUTH_REJECTED"
-      : response.status === 429
-        ? "AI_PROVIDER_RATE_LIMITED"
-        : response.status >= 500
-          ? "AI_PROVIDER_UNAVAILABLE"
-          : "AI_PROVIDER_HTTP_ERROR";
+      : response.status === 402
+        ? "AI_PROVIDER_INSUFFICIENT_BALANCE"
+        : response.status === 429
+          ? "AI_PROVIDER_RATE_LIMITED"
+          : response.status >= 500
+            ? "AI_PROVIDER_UNAVAILABLE"
+            : "AI_PROVIDER_HTTP_ERROR";
     throw error;
   }
 
