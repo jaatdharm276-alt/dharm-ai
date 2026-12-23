@@ -494,6 +494,9 @@ function streamResponse(stream) {
 }
 
 function validateEnvironment() {
+  if (process.env.DHARM_ENABLE_HOSTED_INFERENCE !== "true") {
+    return { ok: false, code: "AI_PROVIDER_HOSTED_DISABLED", error: "Hosted inference is disabled by the zero-cost policy." };
+  }
   if (!process.env.DEEPSEEK_API_KEY) {
     return { ok: false, code: "AI_PROVIDER_KEY_MISSING", error: "DHARM AI inference is not configured." };
   }
@@ -906,6 +909,7 @@ export async function POST(
     }
 
     const safeErrors = {
+      AI_PROVIDER_HOSTED_DISABLED: "DHARM AI का paid hosted inference सुरक्षा के लिए बंद है। Zero-cost local inference उपलब्ध होने तक कोई paid request नहीं भेजी जाएगी।",
       AI_PROVIDER_KEY_MISSING: "DHARM AI सेवा फिलहाल उपलब्ध नहीं है। कृपया configuration जाँचें।",
       AI_PROVIDER_AUTH_REJECTED: "DHARM AI सेवा से सुरक्षित कनेक्शन नहीं हो पाया।",
       AI_PROVIDER_INSUFFICIENT_BALANCE: "DHARM AI की hosted inference सेवा का balance उपलब्ध नहीं है। Owner को balance या local inference configure करना होगा।",
