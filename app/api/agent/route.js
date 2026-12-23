@@ -774,6 +774,11 @@ function waitForProviderRetry(ms, signal) {
 }
 
 async function callModel(messages, options = {}, signal) {
+  if (process.env.DHARM_ENABLE_HOSTED_INFERENCE !== "true") {
+    const error = new Error("Hosted inference is disabled by the zero-cost policy.");
+    error.code = "AI_PROVIDER_HOSTED_DISABLED";
+    throw error;
+  }
   const apiKey = process.env.DEEPSEEK_API_KEY;
   if (!apiKey) {
     const error = new Error("DHARM AI inference is not configured.");
@@ -1044,6 +1049,15 @@ async function runAgent(body, request, brand = "ORION AI") {
     return new Response(stream, {
       headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive" },
     });
+  }
+
+  if (process.env.DHARM_ENABLE_HOSTED_INFERENCE !== "true") {
+    return errorResponse(
+      brand === "DHARM AI"
+        ? "DHARM AI का paid hosted inference बंद है। Zero-cost local inference उपलब्ध होने तक कोई paid request नहीं भेजी जाएगी।"
+        : "Hosted inference is disabled by the zero-cost policy.",
+      503,
+    );
   }
 
   if (!process.env.DEEPSEEK_API_KEY) {
