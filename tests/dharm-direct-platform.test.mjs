@@ -226,3 +226,14 @@ test("DHARM AI is the root entry and ORION AI remains available at /orion/", asy
   assert.match(orion, /export default Home/);
   assert.match(orionLayout, /title: "ORION AI"/);
 });
+
+
+test("DHARM paid hosted inference is disabled by default and requires explicit owner opt-in", async () => {
+  const chat = await readFile(new URL("../app/api/chat/route.js", import.meta.url), "utf8");
+  const agent = await readFile(new URL("../app/api/agent/route.js", import.meta.url), "utf8");
+  const env = await readFile(new URL("../.env.example", import.meta.url), "utf8");
+  assert.match(chat, /DHARM_ENABLE_HOSTED_INFERENCE !== "true"/);
+  assert.match(agent, /DHARM_ENABLE_HOSTED_INFERENCE !== "true"/);
+  assert.match(agent, /Zero-cost local inference उपलब्ध होने तक कोई paid request नहीं भेजी जाएगी/);
+  assert.match(env, /DHARM_ENABLE_HOSTED_INFERENCE=false/);
+});
