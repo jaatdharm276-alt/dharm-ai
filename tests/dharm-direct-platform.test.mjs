@@ -158,6 +158,19 @@ test("DHARM Agent uses the configured server-side DeepSeek inference key and mod
   assert.doesNotMatch(agent, /GROQ_API_KEY|GEMINI_API_KEY|GEMINI_FALLBACK_ENABLED/);
 });
 
+test("DHARM Chat and Agent distinguish insufficient hosted inference balance from other provider errors", async () => {
+  const chat = await readFile(new URL("../app/api/chat/route.js", import.meta.url), "utf8");
+  const agent = await readFile(new URL("../app/api/agent/route.js", import.meta.url), "utf8");
+  assert.match(chat, /response\.status === 402/);
+  assert.match(chat, /AI_PROVIDER_INSUFFICIENT_BALANCE/);
+  assert.match(chat, /error\?\.providerStatus === 402 \? 402/);
+  assert.match(chat, /hosted inference सेवा का balance उपलब्ध नहीं है/);
+  assert.match(agent, /response\.status === 402/);
+  assert.match(agent, /AI_PROVIDER_INSUFFICIENT_BALANCE/);
+  assert.match(agent, /error\?\.providerStatus === 402/);
+  assert.match(agent, /कोई recharge अपने-आप नहीं होगा/);
+});
+
 test("DHARM broad live-news requests are scoped to current India news", async () => {
   const agent = await readFile(new URL("../app/api/agent/route.js", import.meta.url), "utf8");
   assert.match(agent, /India latest news today/);
