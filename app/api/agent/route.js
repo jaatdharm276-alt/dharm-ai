@@ -1421,7 +1421,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
       if (context.searchResults?.results?.length) break;
     }
 
-    // Avoid a second free-form Groq completion without tools. GPT-OSS may
+    // Avoid a second free-form completion without tools. Some models may
     // still attempt a phantom tool call in that mode; use only collected evidence.
     const evidenceDraft = lastDraft || buildAgentEvidenceAnswer({
       toolResults: collectedToolResults,
@@ -1447,6 +1447,11 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
       emitText(buildPartialRecoveryAnswer({ draft: lastDraft, toolResults: collectedToolResults, failureStage: "deadline", brand, objective: context.searchResults?.searchObjective || message }));
     } else if (error?.name === "AbortError" || signal?.aborted) {
       emitStatus("cancelled", "काम रोक दिया गया");
+    } else if (error?.code === "AI_PROVIDER_INSUFFICIENT_BALANCE" || error?.providerStatus === 402) {
+      emitStatus("inference_unavailable", "Hosted inference balance उपलब्ध नहीं है");
+      emitText(brand === "DHARM AI"
+        ? "DHARM AI की hosted inference सेवा का balance उपलब्ध नहीं है। कोई recharge अपने-आप नहीं होगा। Owner को funded inference या local inference configure करना होगा।"
+        : "The configured inference service has no available balance. No automatic top-up was attempted.");
     } else {
       console.error("ORION AGENT ERROR:", error);
       emitStatus("partial_recovery", "काम पूरा नहीं हो सका — उपलब्ध नतीजे सुरक्षित रखे हैं");
