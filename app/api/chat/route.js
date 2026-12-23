@@ -278,8 +278,7 @@ function getProviderHeaders() {
   return {
     "Content-Type": "application/json",
 
-    Authorization:
-      `Bearer ${process.env.GROQ_API_KEY}`,
+    Authorization: `Bearer ${process.env.DEEPSEEK_API_KEY}`,
   };
 }
 
@@ -914,13 +913,13 @@ export async function POST(
 
     const safeErrors = {
       AI_PROVIDER_KEY_MISSING: "ORION AI सेवा फिलहाल उपलब्ध नहीं है। कृपया कुछ देर बाद दोबारा प्रयास करें.",
-      GROQ_AUTH_REJECTED: "ORION AI सेवा से सुरक्षित कनेक्शन नहीं हो पाया। कृपया बाद में फिर प्रयास करें.",
-      GROQ_RATE_LIMITED: "अभी ORION AI पर अधिक अनुरोध आ रहे हैं। कृपया थोड़ी देर बाद दोबारा प्रयास करें.",
-      GROQ_PROVIDER_UNAVAILABLE: "ORION AI सेवा अस्थायी रूप से उपलब्ध नहीं है। कृपया थोड़ी देर बाद प्रयास करें.",
-      GROQ_PROVIDER_HTTP_ERROR: "आपका अनुरोध अभी पूरा नहीं हो पाया। कृपया बाद में फिर प्रयास करें.",
-      GEMINI_RATE_LIMITED: "अभी ORION AI के सभी free model limits पूरी हैं। कृपया कुछ देर बाद दोबारा प्रयास करें.",
-      GEMINI_AUTH_REJECTED: "Gemini fallback की API key स्वीकार नहीं हुई। Configuration जाँच आवश्यक है.",
-      GEMINI_PROVIDER_ERROR: "ORION AI का backup model अभी उपलब्ध नहीं है। कृपया थोड़ी देर बाद प्रयास करें.",
+      AI_PROVIDER_AUTH_REJECTED: "ORION AI सेवा से सुरक्षित कनेक्शन नहीं हो पाया। कृपया बाद में फिर प्रयास करें.",
+      AI_PROVIDER_RATE_LIMITED: "अभी ORION AI पर अधिक अनुरोध आ रहे हैं। कृपया थोड़ी देर बाद दोबारा प्रयास करें.",
+      AI_PROVIDER_UNAVAILABLE: "ORION AI सेवा अस्थायी रूप से उपलब्ध नहीं है। कृपया थोड़ी देर बाद प्रयास करें.",
+      AI_PROVIDER_HTTP_ERROR: "आपका अनुरोध अभी पूरा नहीं हो पाया। कृपया बाद में फिर प्रयास करें.",
+      AI_PROVIDER_RATE_LIMITED: "अभी ORION AI के सभी free model limits पूरी हैं। कृपया कुछ देर बाद दोबारा प्रयास करें.",
+      AI_PROVIDER_AUTH_REJECTED: "DHARM AI सेवा से सुरक्षित कनेक्शन नहीं हो पाया। Configuration जाँच आवश्यक है.",
+      AI_PROVIDER_ERROR: "ORION AI का backup model अभी उपलब्ध नहीं है। कृपया थोड़ी देर बाद प्रयास करें.",
     };
     const safeMessage = brand === "DHARM AI"
       ? (safeErrors[error?.code]?.replaceAll("ORION AI", "DHARM AI") || "DHARM AI could not complete the request. Please try again.")
