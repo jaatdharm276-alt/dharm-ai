@@ -10,10 +10,8 @@ import { getHanumanChalisaResponse } from "../../../lib/orion-hanuman-chalisa.mj
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const GROQ_API_URL =
-  "https://api.groq.com/openai/v1/chat/completions";
-
-const MODEL = "openai/gpt-oss-120b";
+const DEEPSEEK_API_URL = "https://api.deepseek.com/chat/completions";
+const MODEL = process.env.DEEPSEEK_CHAT_MODEL || "deepseek-flash";
 
 const MAX_HISTORY = 20;
 const MAX_MESSAGE_CHARS = 12000;
@@ -248,7 +246,7 @@ function normalizeMessages(history, userMessage) {
   return messages;
 }
 
-function buildGroqPayload({
+function buildProviderPayload({
   systemPrompt,
   history,
   userMessage,
@@ -276,7 +274,7 @@ function buildGroqPayload({
   };
 }
 
-function getGroqHeaders() {
+function getProviderHeaders() {
   return {
     "Content-Type": "application/json",
 
@@ -285,7 +283,7 @@ function getGroqHeaders() {
   };
 }
 
-function createStreamFromGroq(response) {
+function createStreamFromProvider(response) {
   const encoder =
     new TextEncoder();
 
@@ -505,100 +503,62 @@ function streamResponse(stream) {
 }
 
 function validateEnvironment() {
-  if (!process.env.GROQ_API_KEY && !(process.env.GEMINI_FALLBACK_ENABLED === "true" && process.env.GEMINI_API_KEY)) {
-    return {
-      ok: false,
-      code: "AI_PROVIDER_KEY_MISSING",
-      error: "No AI provider key is configured.",
-    };
+  if (!process.env.DEEPSEEK_API_KEY) {
+    return { ok: false, code: "AI_PROVIDER_KEY_MISSING", error: "DHARM AI inference is not configured." };
   }
   return { ok: true };
 }
 
-async function callGeminiChat(payload, signal) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    const error = new Error("Gemini fallback is not configured.");
-    error.code = "GEMINI_KEY_MISSING";
-    throw error;
-  }
-  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({ ...payload, model: process.env.GEMINI_CHAT_MODEL || "gemini-3.5-flash", stream: true }),
-    cache: "no-store",
-    signal,
-  });
-  if (!response.ok) {
-    const error = new Error("Gemini fallback returned HTTP " + response.status + ".");
-    error.providerStatus = response.status;
-    error.code = response.status === 429 ? "GEMINI_RATE_LIMITED" : response.status === 401 || response.status === 403 ? "GEMINI_AUTH_REJECTED" : "GEMINI_PROVIDER_ERROR";
-    throw error;
-  }
-  if (!response.body) {
-    const error = new Error("Gemini fallback returned an empty response stream.");
-    error.code = "GEMINI_EMPTY_RESPONSE";
-    throw error;
-  }
-  return response;
+function getProviderHeaders() {
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${process.env.DEEPSEEK_API_KEY}`,
+  };
 }
 
-async function callGroq({
-  systemPrompt,
-  history,
-  userMessage,
-  signal,
-}) {
+async function callDeepSeekChat({ systemPrompt, history, userMessage, signal }) {
   const environment = validateEnvironment();
   if (!environment.ok) {
     const error = new Error(environment.error);
     error.code = environment.code;
     throw error;
   }
-  const payload = buildGroqPayload({ systemPrompt, history, userMessage });
-  if (process.env.GEMINI_FALLBACK_ENABLED === "true" && process.env.ORION_FORCE_GEMINI_FALLBACK === "true" && process.env.GEMINI_API_KEY) {
-    return callGeminiChat(payload, signal);
-  }
-  if (!process.env.GROQ_API_KEY && process.env.GEMINI_FALLBACK_ENABLED === "true" && process.env.GEMINI_API_KEY) {
-    return callGeminiChat(payload, signal);
-  }
+
+  const payload = buildProviderPayload({ systemPrompt, history, userMessage });
+  const timeoutSignal = AbortSignal.timeout(55_000);
+  const requestSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+  let response;
   try {
-    const response = await fetch(GROQ_API_URL, {
+    response = await fetch(DEEPSEEK_API_URL, {
       method: "POST",
-      headers: getGroqHeaders(),
+      headers: getProviderHeaders(),
       body: JSON.stringify(payload),
       cache: "no-store",
-      signal,
+      signal: requestSignal,
     });
-    if (response.ok && response.body) return response;
-    if (!response.ok) {
-      const error = new Error("Groq provider request failed.");
-      error.providerStatus = response.status;
-      error.code = response.status === 401 || response.status === 403
-        ? "GROQ_AUTH_REJECTED"
-        : response.status === 429
-          ? "GROQ_RATE_LIMITED"
-          : response.status >= 500
-            ? "GROQ_PROVIDER_UNAVAILABLE"
-            : "GROQ_PROVIDER_HTTP_ERROR";
-      throw error;
-    }
-    const error = new Error("Groq returned an empty response stream.");
-    error.code = "GROQ_EMPTY_RESPONSE";
-    throw error;
   } catch (error) {
-    if (error?.name === "AbortError" || signal?.aborted) throw error;
-    if (process.env.GEMINI_FALLBACK_ENABLED === "true" && ["GROQ_RATE_LIMITED", "GROQ_PROVIDER_UNAVAILABLE"].includes(error?.code) && process.env.GEMINI_API_KEY) {
-      try {
-        console.warn("ORION Groq unavailable; switching Chat to Gemini free-tier fallback.");
-        return await callGeminiChat(payload, signal);
-      } catch (fallbackError) {
-        console.error("ORION Gemini Chat fallback unavailable:", fallbackError?.code || "GEMINI_PROVIDER_ERROR");
-        throw fallbackError;
-      }
-    }
+    if (timeoutSignal.aborted && !signal?.aborted) error.code = "AI_PROVIDER_TIMEOUT";
     throw error;
   }
+
+  if (!response.ok) {
+    const error = new Error("DHARM AI inference request failed.");
+    error.providerStatus = response.status;
+    error.code = response.status === 401 || response.status === 403
+      ? "AI_PROVIDER_AUTH_REJECTED"
+      : response.status === 429
+        ? "AI_PROVIDER_RATE_LIMITED"
+        : response.status >= 500
+          ? "AI_PROVIDER_UNAVAILABLE"
+          : "AI_PROVIDER_HTTP_ERROR";
+    throw error;
+  }
+  if (!response.body) {
+    const error = new Error("DHARM AI inference returned an empty stream.");
+    error.code = "AI_PROVIDER_EMPTY_RESPONSE";
+    throw error;
+  }
+  return response;
 }
 
 function getRequestData(body) {
@@ -880,7 +840,7 @@ async function handleChatRequest(
     : buildFinalSystemPrompt(taskMode, message, memories);
 
   const response =
-    await callGroq({
+    await callDeepSeekChat({
       systemPrompt:
         finalSystemPrompt,
 
@@ -892,7 +852,7 @@ async function handleChatRequest(
     });
 
   return streamResponse(
-    createStreamFromGroq(
+    createStreamFromProvider(
       response
     )
   );
