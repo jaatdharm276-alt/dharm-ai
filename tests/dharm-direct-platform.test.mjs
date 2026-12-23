@@ -149,12 +149,13 @@ test("DHARM chat layout constrains wide content and scrolls tables inside the vi
 });
 
 
-test("DHARM Agent requires Groq unless Gemini fallback is explicitly enabled", async () => {
+test("DHARM Agent uses the configured server-side DeepSeek inference key and model", async () => {
   const agent = await readFile(new URL("../app/api/agent/route.js", import.meta.url), "utf8");
-  assert.match(agent, /GEMINI_FALLBACK_ENABLED === "true"/);
-  assert.match(agent, /if\s*\(!process\.env\.GROQ_API_KEY\s*&&\s*!\(/);
-  assert.match(agent, /geminiFallbackEnabled\s*&&\s*process\.env\.GEMINI_API_KEY/);
-  assert.match(agent, /geminiFallbackEnabled\s*&&\s*\[\s*"GROQ_RATE_LIMITED"/);
+  assert.match(agent, /const apiKey = process\.env\.DEEPSEEK_API_KEY/);
+  assert.match(agent, /model: process\.env\.DEEPSEEK_AGENT_MODEL \|\| "deepseek-flash"/);
+  assert.match(agent, /Authorization: `Bearer \$\{apiKey\}`/);
+  assert.match(agent, /if \(!process\.env\.DEEPSEEK_API_KEY\)/);
+  assert.doesNotMatch(agent, /GROQ_API_KEY|GEMINI_API_KEY|GEMINI_FALLBACK_ENABLED/);
 });
 
 test("DHARM broad live-news requests are scoped to current India news", async () => {
