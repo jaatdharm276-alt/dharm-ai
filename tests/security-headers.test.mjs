@@ -22,15 +22,15 @@ test("production CSP uses a per-response nonce and strict-dynamic", () => {
   const policy = buildCsp("dGVzdC1ub25jZQ==", false);
   assert.match(policy, /script-src 'self' 'nonce-dGVzdC1ub25jZQ==' 'strict-dynamic'/);
   assert.doesNotMatch(policy, /script-src[^;]*unsafe-inline/);
-  assert.doesNotMatch(policy, /script-src[^;]*unsafe-eval/);
+  assert.doesNotMatch(policy, /script-src[^;]*'unsafe-eval'/);
   for (const directive of ["object-src 'none'", "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self'", "upgrade-insecure-requests"]) {
     assert.ok(policy.includes(directive), directive);
   }
 });
 
 test("unsafe-eval is development-only", () => {
-  assert.match(buildCsp("bm9uY2U=", true), /script-src[^;]*unsafe-eval/);
-  assert.doesNotMatch(buildCsp("bm9uY2U=", false), /unsafe-eval/);
+  assert.match(buildCsp("bm9uY2U=", true), /script-src[^;]*'unsafe-eval'/);
+  assert.doesNotMatch(buildCsp("bm9uY2U=", false), /'unsafe-eval'/);
 });
 
 test("proxy forwards nonce-bearing CSP to Next rendering and browser", () => {
