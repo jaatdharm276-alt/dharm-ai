@@ -537,11 +537,13 @@ async function callDeepSeekChat({ systemPrompt, history, userMessage, signal }) 
     error.providerStatus = response.status;
     error.code = response.status === 401 || response.status === 403
       ? "AI_PROVIDER_AUTH_REJECTED"
-      : response.status === 429
-        ? "AI_PROVIDER_RATE_LIMITED"
-        : response.status >= 500
-          ? "AI_PROVIDER_UNAVAILABLE"
-          : "AI_PROVIDER_HTTP_ERROR";
+      : response.status === 402
+        ? "AI_PROVIDER_INSUFFICIENT_BALANCE"
+        : response.status === 429
+          ? "AI_PROVIDER_RATE_LIMITED"
+          : response.status >= 500
+            ? "AI_PROVIDER_UNAVAILABLE"
+            : "AI_PROVIDER_HTTP_ERROR";
     throw error;
   }
   if (!response.body) {
@@ -906,6 +908,7 @@ export async function POST(
     const safeErrors = {
       AI_PROVIDER_KEY_MISSING: "DHARM AI सेवा फिलहाल उपलब्ध नहीं है। कृपया configuration जाँचें।",
       AI_PROVIDER_AUTH_REJECTED: "DHARM AI सेवा से सुरक्षित कनेक्शन नहीं हो पाया।",
+      AI_PROVIDER_INSUFFICIENT_BALANCE: "DHARM AI की hosted inference सेवा का balance उपलब्ध नहीं है। Owner को balance या local inference configure करना होगा।",
       AI_PROVIDER_RATE_LIMITED: "अभी DHARM AI पर अधिक अनुरोध आ रहे हैं। कृपया थोड़ी देर बाद प्रयास करें।",
       AI_PROVIDER_UNAVAILABLE: "DHARM AI सेवा अस्थायी रूप से उपलब्ध नहीं है।",
       AI_PROVIDER_TIMEOUT: "DHARM AI के जवाब में समय अधिक लग रहा है। कृपया फिर प्रयास करें।",
@@ -916,6 +919,6 @@ export async function POST(
     const safeMessage = brand === "DHARM AI"
       ? (safeErrors[error?.code]?.replaceAll("ORION AI", "DHARM AI") || "DHARM AI could not complete the request. Please try again.")
       : (safeErrors[error?.code] || "ORION AI could not complete the request. Please try again.");
-    return createErrorResponse(safeMessage, error?.providerStatus === 429 ? 429 : 500);
+    return createErrorResponse(safeMessage, error?.providerStatus === 402 ? 402 : error?.providerStatus === 429 ? 429 : 500);
   }
 }
