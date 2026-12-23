@@ -775,139 +775,62 @@ function waitForProviderRetry(ms, signal) {
   });
 }
 
-async function callGeminiModel(messages, options = {}, signal) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    const error = new Error("Gemini fallback is not configured.");
-    error.code = "GEMINI_KEY_MISSING";
-    throw error;
-  }
-  const requestSignal = signal
-    ? AbortSignal.any([signal, AbortSignal.timeout(55_000)])
-    : AbortSignal.timeout(55_000);
-  const payload = {
-    model: process.env.GEMINI_AGENT_MODEL || "gemini-3.5-flash-lite",
-    messages,
-    temperature: options.temperature ?? 0.25,
-    max_tokens: options.max_tokens ?? 1000,
-    stream: false,
-    reasoning_effort: options.reasoning_effort || "low",
-    ...(options.tools ? { tools: options.tools, tool_choice: options.tool_choice ?? "auto" } : {}),
-    ...(options.response_format ? { response_format: options.response_format } : {}),
-  };
-  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify(payload),
-    cache: "no-store",
-    signal: requestSignal,
-  });
-  if (!response.ok) {
-    const error = new Error("Gemini fallback returned HTTP " + response.status + ".");
-    error.code = response.status === 429 ? "GEMINI_RATE_LIMITED" : response.status === 401 || response.status === 403 ? "GEMINI_AUTH_REJECTED" : "GEMINI_PROVIDER_ERROR";
-    error.providerStatus = response.status;
-    throw error;
-  }
-  const data = await response.json();
-  const message = data?.choices?.[0]?.message;
-  if (!message) {
-    const error = new Error("Gemini fallback returned an empty response.");
-    error.code = "GEMINI_EMPTY_RESPONSE";
-    throw error;
-  }
-  return message;
-}
-
 async function callModel(messages, options = {}, signal) {
-  const apiKey = process.env.GROQ_API_KEY;
-  const geminiFallbackEnabled = process.env.GEMINI_FALLBACK_ENABLED === "true";
-  if (geminiFallbackEnabled && process.env.ORION_FORCE_GEMINI_FALLBACK === "true" && process.env.GEMINI_API_KEY) {
-    return callGeminiModel(messages, options, signal);
-  }
+  const apiKey = process.env.DEEPSEEK_API_KEY;
   if (!apiKey) {
-    if (geminiFallbackEnabled && process.env.GEMINI_API_KEY) return callGeminiModel(messages, options, signal);
-    const error = new Error("No AI provider key is configured.");
+    const error = new Error("DHARM AI inference is not configured.");
     error.code = "AI_PROVIDER_KEY_MISSING";
     throw error;
   }
 
   const timeoutSignal = AbortSignal.timeout(55_000);
   const requestSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+  const payload = {
+    model: process.env.DEEPSEEK_AGENT_MODEL || "deepseek-flash",
+    messages,
+    temperature: options.temperature ?? 0.25,
+    max_tokens: options.max_tokens ?? 1000,
+    stream: false,
+    thinking: { type: "disabled" },
+    ...(options.tools ? { tools: options.tools, tool_choice: options.tool_choice ?? "auto" } : {}),
+    ...(options.response_format ? { response_format: options.response_format } : {}),
+  };
+
   let response;
   try {
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      response = await fetchWithRetry(GROQ_API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-        body: JSON.stringify({
-          model: MODEL,
-          messages,
-          temperature: options.temperature ?? 0.25,
-          max_tokens: options.max_tokens ?? 1000,
-          stream: false,
-          ...(options.tools ? { tools: options.tools, tool_choice: options.tool_choice ?? "auto" } : {}),
-          ...(options.response_format ? { response_format: options.response_format } : {}),
-          ...(options.reasoning_effort ? { reasoning_effort: options.reasoning_effort } : {}),
-        }),
-        cache: "no-store",
-        signal: requestSignal,
-      }, { maxRetries: 1, baseDelayMs: 1000, maxDelayMs: 3000 });
-
-      if (response.ok) break;
-      const detail = await response.text().catch(() => "");
-      const retryAfter = response.headers.get("retry-after");
-      let retryDelayMs = 0;
-      if (response.status === 429) {
-        if (retryAfter) {
-          const seconds = Number(retryAfter);
-          const parsedMs = Number.isFinite(seconds) && seconds >= 0
-            ? seconds * 1000
-            : Math.max(0, Date.parse(retryAfter) - Date.now());
-          if (Number.isFinite(parsedMs) && parsedMs > 0) retryDelayMs = parsedMs;
-        }
-        if (!retryDelayMs) {
-          const retryMatch = detail.match(/try again in\s+([0-9]+(?:\.[0-9]+)?)\s*s/i);
-          if (retryMatch) retryDelayMs = Math.ceil(Number(retryMatch[1]) * 1000);
-        }
-        if (attempt < 2) {
-          const fallbackDelayMs = [1500, 3000][attempt] || 3000;
-          await waitForProviderRetry(Math.min(8000, Math.max(1000, retryDelayMs || fallbackDelayMs)), requestSignal);
-          continue;
-        }
-      }
-      const error = new Error("The AI provider returned HTTP " + response.status + ".");
-      error.code = response.status === 429 ? "GROQ_RATE_LIMITED" : response.status >= 500 ? "GROQ_PROVIDER_UNAVAILABLE" : "GROQ_PROVIDER_HTTP_ERROR";
-      error.providerStatus = response.status;
-      throw error;
-    }
+    response = await fetchWithRetry("https://api.deepseek.com/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify(payload),
+      cache: "no-store",
+      signal: requestSignal,
+    }, { maxRetries: 2, baseDelayMs: 1000, maxDelayMs: 5000 });
   } catch (error) {
-    if (error?.name === "AbortError" || signal?.aborted) throw error;
-    if (timeoutSignal.aborted && !signal?.aborted) {
-      error.code = error.code || "GROQ_REQUEST_TIMEOUT";
-    }
-    if (geminiFallbackEnabled && ["GROQ_RATE_LIMITED", "GROQ_PROVIDER_UNAVAILABLE", "GROQ_REQUEST_TIMEOUT"].includes(error?.code) && process.env.GEMINI_API_KEY) {
-      try {
-        console.warn("ORION Groq unavailable; switching to Gemini free-tier fallback.");
-        return await callGeminiModel(messages, options, signal);
-      } catch (fallbackError) {
-        console.error("ORION Gemini fallback unavailable:", fallbackError?.code || "GEMINI_PROVIDER_ERROR");
-        fallbackError.code = fallbackError.code || "GEMINI_PROVIDER_ERROR";
-        throw fallbackError;
-      }
-    }
+    if (timeoutSignal.aborted && !signal?.aborted) error.code = error.code || "AI_PROVIDER_TIMEOUT";
     throw error;
   }
 
-  if (!response?.ok) {
-    const error = new Error("The AI provider could not complete the agent step.");
-    error.code = "GROQ_PROVIDER_HTTP_ERROR";
+  if (!response.ok) {
+    const error = new Error("DHARM AI inference request failed with HTTP " + response.status + ".");
+    error.providerStatus = response.status;
+    error.code = response.status === 401 || response.status === 403
+      ? "AI_PROVIDER_AUTH_REJECTED"
+      : response.status === 429
+        ? "AI_PROVIDER_RATE_LIMITED"
+        : response.status >= 500
+          ? "AI_PROVIDER_UNAVAILABLE"
+          : "AI_PROVIDER_HTTP_ERROR";
     throw error;
   }
+
   const data = await response.json();
   const message = data?.choices?.[0]?.message;
-  if (!message) {
-    const error = new Error("The AI provider returned an empty agent response.");
-    error.code = "GROQ_EMPTY_RESPONSE";
+  if (!message || (typeof message.content !== "string" && !Array.isArray(message.tool_calls))) {
+    const error = new Error("DHARM AI inference returned an empty agent response.");
+    error.code = "AI_PROVIDER_EMPTY_RESPONSE";
     throw error;
   }
   return message;
