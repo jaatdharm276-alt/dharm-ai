@@ -29,8 +29,6 @@ import { readInstallationId } from "../../../lib/orion-github-app.mjs";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
-const MODEL = "openai/gpt-oss-120b";
 const MAX_BODY_BYTES = 128 * 1024;
 const MAX_MESSAGE_CHARS = 12000;
 const MAX_HISTORY = 16;
@@ -1046,7 +1044,7 @@ async function runAgent(body, request, brand = "ORION AI") {
     });
   }
 
-  if (!process.env.GROQ_API_KEY && !(process.env.GEMINI_FALLBACK_ENABLED === "true" && process.env.GEMINI_API_KEY)) {
+  if (!process.env.DEEPSEEK_API_KEY) {
     return errorResponse(
       brand === "DHARM AI"
         ? "DHARM AI Agent सेवा फिलहाल उपलब्ध नहीं है। कृपया कुछ देर बाद दोबारा प्रयास करें."
@@ -1319,7 +1317,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
             failureCode: error?.code || "AGENT_REASONING_FAILED",
             objective: message,
           });
-          const providerNote = error?.code === "GROQ_RATE_LIMITED"
+          const providerNote = error?.code === "AI_PROVIDER_RATE_LIMITED"
             ? "नोट: AI provider की rate limit के कारण अतिरिक्त भाषा-संश्लेषण उपलब्ध नहीं था; यह उत्तर सीधे प्राप्त स्रोतों पर आधारित है।"
             : "नोट: वेब स्रोत सफलतापूर्वक मिले, लेकिन AI का अगला reasoning चरण पूरा नहीं हो सका। इसलिए यह स्रोतों पर आधारित आंशिक उत्तर है; पूर्ण verification नहीं हुई।";
           emitStatus("partial_recovery", "सर्च के स्रोत सुरक्षित हैं — reasoning चरण विफल होने पर स्रोत-आधारित जवाब तैयार किया");
