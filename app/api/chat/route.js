@@ -274,14 +274,6 @@ function buildProviderPayload({
   };
 }
 
-function getProviderHeaders() {
-  return {
-    "Content-Type": "application/json",
-
-    Authorization: `Bearer ${process.env.DEEPSEEK_API_KEY}`,
-  };
-}
-
 function createStreamFromProvider(response) {
   const encoder =
     new TextEncoder();
@@ -912,14 +904,14 @@ export async function POST(
     }
 
     const safeErrors = {
-      AI_PROVIDER_KEY_MISSING: "ORION AI सेवा फिलहाल उपलब्ध नहीं है। कृपया कुछ देर बाद दोबारा प्रयास करें.",
-      AI_PROVIDER_AUTH_REJECTED: "ORION AI सेवा से सुरक्षित कनेक्शन नहीं हो पाया। कृपया बाद में फिर प्रयास करें.",
-      AI_PROVIDER_RATE_LIMITED: "अभी ORION AI पर अधिक अनुरोध आ रहे हैं। कृपया थोड़ी देर बाद दोबारा प्रयास करें.",
-      AI_PROVIDER_UNAVAILABLE: "ORION AI सेवा अस्थायी रूप से उपलब्ध नहीं है। कृपया थोड़ी देर बाद प्रयास करें.",
-      AI_PROVIDER_HTTP_ERROR: "आपका अनुरोध अभी पूरा नहीं हो पाया। कृपया बाद में फिर प्रयास करें.",
-      AI_PROVIDER_RATE_LIMITED: "अभी ORION AI के सभी free model limits पूरी हैं। कृपया कुछ देर बाद दोबारा प्रयास करें.",
-      AI_PROVIDER_AUTH_REJECTED: "DHARM AI सेवा से सुरक्षित कनेक्शन नहीं हो पाया। Configuration जाँच आवश्यक है.",
-      AI_PROVIDER_ERROR: "ORION AI का backup model अभी उपलब्ध नहीं है। कृपया थोड़ी देर बाद प्रयास करें.",
+      AI_PROVIDER_KEY_MISSING: "DHARM AI सेवा फिलहाल उपलब्ध नहीं है। कृपया configuration जाँचें।",
+      AI_PROVIDER_AUTH_REJECTED: "DHARM AI सेवा से सुरक्षित कनेक्शन नहीं हो पाया।",
+      AI_PROVIDER_RATE_LIMITED: "अभी DHARM AI पर अधिक अनुरोध आ रहे हैं। कृपया थोड़ी देर बाद प्रयास करें।",
+      AI_PROVIDER_UNAVAILABLE: "DHARM AI सेवा अस्थायी रूप से उपलब्ध नहीं है।",
+      AI_PROVIDER_TIMEOUT: "DHARM AI के जवाब में समय अधिक लग रहा है। कृपया फिर प्रयास करें।",
+      AI_PROVIDER_EMPTY_RESPONSE: "DHARM AI से खाली जवाब मिला। कृपया फिर प्रयास करें।",
+      AI_PROVIDER_HTTP_ERROR: "DHARM AI अनुरोध पूरा नहीं कर पाया। कृपया फिर प्रयास करें।",
+      AI_PROVIDER_ERROR: "DHARM AI अनुरोध पूरा नहीं कर पाया। कृपया फिर प्रयास करें।",
     };
     const safeMessage = brand === "DHARM AI"
       ? (safeErrors[error?.code]?.replaceAll("ORION AI", "DHARM AI") || "DHARM AI could not complete the request. Please try again.")
