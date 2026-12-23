@@ -15,6 +15,7 @@ on:
       - "app/api/dharm/agent/**"
       - "lib/orion-upstash-rate-limit.mjs"
       - "lib/orion-request-memory.mjs"
+      - "workers/orion-egress/**"
   workflow_dispatch:
 
 permissions:
