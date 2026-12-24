@@ -64,6 +64,8 @@ export default function LocalAiRuntimePage() {
       }
       setStatus("Downloading model assets…");
       setProgress("Model browser के WebGPU runtime में लोड होगा। पहली बार Hugging Face से लगभग 945 MB model assets डाउनलोड होंगे।");
+      let rejectStall;
+      const stallPromise = new Promise((_, reject) => { rejectStall = reject; });
       const initPromise = webllm.CreateMLCEngine(MODEL_ID, {
         initProgressCallback: (report) => {
           if (!mountedRef.current) return;
@@ -71,14 +73,14 @@ export default function LocalAiRuntimePage() {
           setProgress(report?.text || "Model initialization आगे बढ़ रही है…");
           setStatus("Downloading / loading model…");
           stallTimer = setTimeout(() => {
-            setError("90 सेकंड से model progress नहीं आई। CDN/network request अटक सकती है।");
+            rejectStall(new Error("90 सेकंड से model progress नहीं आई। CDN/network request अटक सकती है; model load रोक दिया गया।"));
           }, MODEL_STALL_TIMEOUT_MS);
         },
       });
       const timeoutPromise = new Promise((_, reject) => {
         loadTimer = setTimeout(() => reject(new Error("Model load ने 8 मिनट की सीमा पार कर दी। Browser tab या device memory की सीमा हो सकती है।")), MODEL_LOAD_TIMEOUT_MS);
       });
-      const engine = await Promise.race([initPromise, timeoutPromise]);
+      const engine = await Promise.race([initPromise, stallPromise, timeoutPromise]);
       if (!mountedRef.current) {
         await engine.unload?.();
         return;
