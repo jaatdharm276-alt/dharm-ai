@@ -103,20 +103,15 @@ test("local inference keeps Hindi instructions and bounded WebLLM decoding contr
 });
 
 
-test("local inference trims repeated Hindi sentences and stops duplicate streaming output", () => {
-  assert.ok(localRuntimeSource.includes("function trimRepeatedSentences(text)"));
-  assert.ok(localRuntimeSource.includes("const cleaned = trimRepeatedSentences(full)"));
-  assert.ok(localRuntimeSource.includes("interruptGenerate?.()"));
-  assert.ok(localRuntimeSource.includes("Stopped repeated output — local only"));
-  assert.ok(localRuntimeSource.includes("सामान्य प्रश्न का उत्तर अधिकतम 2 छोटे वाक्यों में दो"));
-});
-
-test("local inference rejects empty streams instead of reporting a successful blank answer", () => {
-  assert.ok(localRuntimeSource.includes("let receivedChunks = 0"));
+test("local inference uses final WebLLM completion content and rejects blank answers", () => {
+  assert.ok(localRuntimeSource.includes("stream: false"));
+  assert.ok(localRuntimeSource.includes("response?.choices?.[0]?.message?.content"));
+  assert.ok(localRuntimeSource.includes("engine.getMessage?.()"));
   assert.ok(localRuntimeSource.includes("if (!full.trim())"));
-  assert.ok(localRuntimeSource.includes("मॉडल ने stream समाप्त की"));
-  assert.ok(localRuntimeSource.includes("Model को Unload करके दोबारा Load करें"));
-  assert.ok(localRuntimeSource.includes("Array.isArray(rawContent)"));
+  assert.ok(localRuntimeSource.includes("assistant message खाली है"));
+  assert.ok(localRuntimeSource.includes("function trimRepeatedSentences(text)"));
+  assert.ok(localRuntimeSource.includes("सामान्य प्रश्न का उत्तर अधिकतम 2 छोटे वाक्यों में दो"));
+  assert.doesNotMatch(localRuntimeSource, /for await \\(const chunk of stream\\)/);
 });
 
 test("proxy forwards nonce-bearing CSP to Next rendering and browser", () => {
