@@ -124,6 +124,17 @@ test("Android WebLLM model artifacts use IndexedDB instead of Cache API", () => 
   assert.ok(localRuntimeSource.includes("browser IndexedDB"));
 });
 
+test("local model downloads retry transient failures without clearing cached shards", () => {
+  assert.ok(localRuntimeSource.includes("const retryingFetch = async"));
+  assert.ok(localRuntimeSource.includes("attempt < 4"));
+  assert.ok(localRuntimeSource.includes("response.status !== 429"));
+  assert.ok(localRuntimeSource.includes("restoreFetch = () =>"));
+  assert.ok(localRuntimeSource.includes("restoreFetch?.()"));
+  assert.ok(localRuntimeSource.includes("पहले से cached files अगली बार दोबारा डाउनलोड नहीं होंगी"));
+  assert.ok(localRuntimeSource.includes("MODEL_STALL_TIMEOUT_MS = 5 * 60_000"));
+  assert.ok(localRuntimeSource.includes("MODEL_LOAD_TIMEOUT_MS = 20 * 60_000"));
+});
+
 test("proxy forwards nonce-bearing CSP to Next rendering and browser", () => {
   assert.match(proxySource, /requestHeaders\.set\("Content-Security-Policy", csp\)/);
   assert.match(proxySource, /requestHeaders\.set\("x-nonce", nonce\)/);
