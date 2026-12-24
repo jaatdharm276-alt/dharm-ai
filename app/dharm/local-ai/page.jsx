@@ -91,7 +91,20 @@ export default function LocalAiRuntimePage() {
       setProgress("Model browser के WebGPU runtime में लोड होगा। पहली बार Hugging Face से लगभग 1.6 GB model assets डाउनलोड होंगे।");
       let rejectStall;
       const stallPromise = new Promise((_, reject) => { rejectStall = reject; });
+      if (!webllm.prebuiltAppConfig) {
+        throw new Error("इस WebLLM runtime में prebuiltAppConfig उपलब्ध नहीं है; सुरक्षित cache configuration लागू नहीं हो सकी।");
+      }
+
+      // Android Chrome's Cache API has failed while storing large Hugging Face
+      // shards (Cache.add network error). Use WebLLM's supported IndexedDB
+      // artifact cache instead, while preserving its complete prebuilt model list.
+      const appConfig = {
+        ...webllm.prebuiltAppConfig,
+        cacheBackend: "indexeddb",
+      };
+
       const initPromise = webllm.CreateMLCEngine(MODEL_ID, {
+        appConfig,
         initProgressCallback: (report) => {
           if (!mountedRef.current) return;
           clearTimeout(stallTimer);
@@ -228,7 +241,7 @@ export default function LocalAiRuntimePage() {
       <section style={{ border: "1px solid #d8deea", borderRadius: 14, padding: 16, margin: "18px 0" }}>
         <strong>Status: {status}</strong>
         {progress && <p aria-live="polite">{progress}</p>}
-        <p style={{ fontSize: 13, color: "#596579" }}>First load downloads model assets. Keep this page open, use Wi-Fi, and ensure sufficient free storage. Runtime CDN timeout: 60 seconds; model progress watchdog: 90 seconds; total model load limit: 8 minutes. This compatibility mode runs WebLLM on the page thread because Android failed to load the external worker module; the page may become less responsive during generation.</p>
+        <p style={{ fontSize: 13, color: "#596579" }}>First load downloads model assets. Keep this page open, use Wi-Fi, and ensure sufficient free storage. Runtime CDN timeout: 60 seconds; model progress watchdog: 90 seconds; total model load limit: 8 minutes. Android compatibility mode uses WebLLM on the page thread. Model files are cached in browser IndexedDB to avoid Cache API Cache.add failures; first download still requires a stable connection.</p>
         <button onClick={loadModel} disabled={busy || loaded} style={buttonStyle}>{busy && !loaded ? "Please wait…" : "Load local model"}</button>
         {loaded && <button onClick={unloadModel} disabled={busy} style={{ ...buttonStyle, background: "#5b6472", marginLeft: 8 }}>Unload model</button>}
       </section>
@@ -241,8 +254,8 @@ export default function LocalAiRuntimePage() {
       {output && <section aria-live="polite" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", border: "1px solid #d8deea", borderRadius: 12, padding: 16, marginTop: 18 }}>{output}</section>}
       {metrics && <p>First token: {metrics.firstTokenMs ?? "N/A"} ms · Total: {metrics.totalMs} ms · Output: {metrics.characters} characters</p>}
       {error && <pre role="alert" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", color: "#a12d36", background: "#fff1f1", padding: 12, borderRadius: 10 }}>{error}</pre>}
-      <p style={{ marginTop: 22, fontSize: 13, color: "#596579" }}>Privacy boundary: this page does not call the DHARM AI chat API, Groq, or any paid inference endpoint. Initial model/runtime files are downloaded from their public hosts; prompts and generated text stay in the browser runtime. Local mode has no web search, agent tools, or hosted fallback.</p>
-      <p style={{ fontSize: 13, color: "#596579" }}>A successful load is not yet a device PASS. Repeat Hindi and English prompts, close and reopen the page, test airplane mode after the first load, and run several prompts to check stability. This 0.5B model remains experimental; better decoding can reduce repetition but cannot guarantee fluent Hindi for every prompt.</p>
+      <p style={{ marginTop: 22, fontSize: 13, color: "#596579" }}>Privacy boundary: this page does not call the DHARM AI chat API, Groq, or any paid inference endpoint. Initial model/runtime files are downloaded from their public hosts and model artifacts are cached in browser IndexedDB; prompts and generated text stay in the browser runtime. Local mode has no web search, agent tools, or hosted fallback.</p>
+      <p style={{ fontSize: 13, color: "#596579" }}>A successful load is not yet a device PASS. Repeat Hindi and English prompts, close and reopen the page, test airplane mode after the first load, and run several prompts to check stability. This 1.5B model remains experimental; better decoding can reduce repetition but cannot guarantee fluent Hindi for every prompt.</p>
       <a href="/dharm/local-ai-check">Open device preflight report</a>
     </main>
   );
