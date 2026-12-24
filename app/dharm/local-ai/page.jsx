@@ -7,6 +7,27 @@ const RUNTIME_TIMEOUT_MS = 60_000;
 const MODEL_STALL_TIMEOUT_MS = 90_000;
 const MODEL_LOAD_TIMEOUT_MS = 8 * 60_000;
 
+// Conservative decoding defaults for this small instruction model. WebLLM 0.2.89
+// supports all four controls on chat.completions.create.
+const GENERATION_OPTIONS = Object.freeze({
+  temperature: 0.25,
+  top_p: 0.85,
+  repetition_penalty: 1.12,
+  frequency_penalty: 0.35,
+  presence_penalty: 0.05,
+  max_tokens: 192,
+});
+
+const SYSTEM_PROMPT = `तुम DHARM AI हो, एक छोटा on-device AI assistant।
+नियम:
+- उपयोगकर्ता जिस भाषा में पूछे, उसी भाषा में जवाब दो। हिंदी में पूछा हो तो सरल, स्वाभाविक और सही हिंदी में ही जवाब दो।
+- सीधे प्रश्न का उत्तर दो। अपना परिचय तभी दो जब पूछा जाए।
+- छोटे प्रश्न का उत्तर 2 से 5 वाक्यों में दो। अनावश्यक भूमिका, दोहराव और निष्कर्ष मत जोड़ो।
+- एक ही वाक्य, शब्द-समूह या विचार दोबारा मत लिखो। यदि उत्तर पूरा हो गया है तो वहीं रुक जाओ।
+- अर्थहीन, टूटे हुए या अनुमान से बने शब्द मत लिखो। जानकारी न हो तो साफ कहो कि पता नहीं।
+- अपने बारे में केवल इतना कहो: तुम इस डिवाइस पर WebLLM और Qwen2.5-0.5B मॉडल से स्थानीय रूप से उत्तर बना रहे हो।
+- इस local mode में इंटरनेट, web search या tools उपलब्ध नहीं हैं। offline होने का दावा तभी करो जब मॉडल पहले से लोड हो और नेटवर्क की जरूरत न हो।`;
+
 export default function LocalAiRuntimePage() {
   const engineRef = useRef(null);
   const mountedRef = useRef(false);
@@ -109,11 +130,10 @@ export default function LocalAiRuntimePage() {
     try {
       const stream = await engineRef.current.chat.completions.create({
         messages: [
-          { role: "system", content: "You are DHARM AI, a small on-device assistant. Reply in the user's language, usually Hindi/Hinglish. Be honest about uncertainty. You have no tools and no internet access in local mode." },
+          { role: "system", content: SYSTEM_PROMPT },
           { role: "user", content: text },
         ],
-        temperature: 0.5,
-        max_tokens: 384,
+        ...GENERATION_OPTIONS,
         stream: true,
       });
       let full = "";
@@ -174,7 +194,7 @@ export default function LocalAiRuntimePage() {
       {metrics && <p>First token: {metrics.firstTokenMs ?? "N/A"} ms · Total: {metrics.totalMs} ms · Output: {metrics.characters} characters</p>}
       {error && <pre role="alert" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", color: "#a12d36", background: "#fff1f1", padding: 12, borderRadius: 10 }}>{error}</pre>}
       <p style={{ marginTop: 22, fontSize: 13, color: "#596579" }}>Privacy boundary: this page does not call the DHARM AI chat API, Groq, or any paid inference endpoint. Initial model/runtime files are downloaded from their public hosts; prompts and generated text stay in the browser runtime. Local mode has no web search, agent tools, or hosted fallback.</p>
-      <p style={{ fontSize: 13, color: "#596579" }}>A successful load is not yet a device PASS. Repeat Hindi and English prompts, close and reopen the page, test airplane mode after the first load, and run several prompts to check stability.</p>
+      <p style={{ fontSize: 13, color: "#596579" }}>A successful load is not yet a device PASS. Repeat Hindi and English prompts, close and reopen the page, test airplane mode after the first load, and run several prompts to check stability. This 0.5B model remains experimental; better decoding can reduce repetition but cannot guarantee fluent Hindi for every prompt.</p>
       <a href="/dharm/local-ai-check">Open device preflight report</a>
     </main>
   );
