@@ -137,55 +137,59 @@ export default function LocalAiRuntimePage() {
 
   async function generate() {
     const text = prompt.trim();
-    if (!text || !engineRef.current || busy) return;
-    setBusy(true); setError(""); setOutput(""); setMetrics(null); setStatus("Generating locally…");
+    const engine = engineRef.current;
+    if (!text || !engine || busy) return;
+
+    setBusy(true);
+    setError("");
+    setOutput("");
+    setMetrics(null);
+    setStatus("Generating locally…");
     const started = performance.now();
-    let firstTokenAt = null;
+
     try {
-      const stream = await engineRef.current.chat.completions.create({
+      // Use WebLLM's non-streaming completion path on this Android compatibility
+      // route. It returns the final assistant message directly instead of relying
+      // on a stream that may terminate with usage/finish chunks but no text delta.
+      const response = await engine.chat.completions.create({
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
           { role: "user", content: text },
         ],
         ...GENERATION_OPTIONS,
-        stream: true,
+        stream: false,
       });
-      let full = "";
-      let repetitionStopped = false;
-      let receivedChunks = 0;
-      for await (const chunk of stream) {
-        receivedChunks += 1;
-        const delta = chunk?.choices?.[0]?.delta;
-        const rawContent = delta?.content;
-        const token = typeof rawContent === "string"
-          ? rawContent
-          : Array.isArray(rawContent)
-            ? rawContent.map((part) => typeof part?.text === "string" ? part.text : "").join("")
-            : "";
-        if (token.length > 0) {
-          if (firstTokenAt === null) firstTokenAt = performance.now();
-          full += token;
-          const cleaned = trimRepeatedSentences(full);
-          if (cleaned.length < full.trimEnd().length) {
-            full = cleaned;
-            repetitionStopped = true;
-            try { await engineRef.current?.interruptGenerate?.(); } catch {}
-            if (mountedRef.current) setOutput(full);
-            break;
-          }
-          if (mountedRef.current) setOutput(full);
-        }
-      }
-      const ended = performance.now();
+
+      const messageContent = response?.choices?.[0]?.message?.content;
+      let full = typeof messageContent === "string"
+        ? messageContent
+        : Array.isArray(messageContent)
+          ? messageContent.map((part) => typeof part?.text === "string" ? part.text : "").join("")
+          : "";
+
       if (!full.trim()) {
-        const detail = receivedChunks === 0
-          ? "मॉडल ने कोई response chunk नहीं भेजा।"
-          : "मॉडल ने stream समाप्त की, लेकिन उसमें पढ़ने योग्य text नहीं आया।";
-        throw new Error(`${detail} Model को Unload करके दोबारा Load करें। यदि समस्या बनी रहे तो इस local model/runtime की generation compatibility ठीक करनी होगी।`);
+        const engineMessage = await engine.getMessage?.();
+        if (typeof engineMessage === "string") full = engineMessage;
       }
+
+      if (!full.trim()) {
+        throw new Error("WebLLM ने completion लौटाई, लेकिन assistant message खाली है। यह stream UI की समस्या नहीं है; model/runtime ने इस prompt के लिए text generate नहीं किया।");
+      }
+
+      full = trimRepeatedSentences(full);
+      if (!full.trim()) {
+        throw new Error("मॉडल का पूरा उत्तर दोहराव हटाने के बाद खाली रह गया। Generation रोक दी गई है।");
+      }
+
+      const ended = performance.now();
       if (mountedRef.current) {
-        setMetrics({ firstTokenMs: firstTokenAt === null ? null : Math.round(firstTokenAt - started), totalMs: Math.round(ended - started), characters: full.length });
-        setStatus(repetitionStopped ? "Stopped repeated output — local only" : "Generation complete — local only");
+        setOutput(full);
+        setMetrics({
+          firstTokenMs: null,
+          totalMs: Math.round(ended - started),
+          characters: full.length,
+        });
+        setStatus("Generation complete — local only");
       }
     } catch (e) {
       if (mountedRef.current) {
