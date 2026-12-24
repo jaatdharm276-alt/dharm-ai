@@ -108,10 +108,13 @@ test("local inference uses supported 1.5B model and rejects unusable completions
   assert.ok(localRuntimeSource.includes("stream: false"));
   assert.ok(localRuntimeSource.includes("response?.choices?.[0]?.message?.content"));
   assert.ok(localRuntimeSource.includes("isUsableAnswer"));
-  assert.ok(localRuntimeSource.includes("value.length >= 8"));
+  assert.ok(localRuntimeSource.includes("value.trim().length >= 8"));
   assert.ok(localRuntimeSource.includes("दो कोशिशों के बाद भी पढ़ने योग्य उत्तर नहीं दिया"));
   assert.ok(localRuntimeSource.includes("temperature: 0.75"));
   assert.ok(localRuntimeSource.includes("function trimRepeatedSentences(text)"));
+  assert.ok(localRuntimeSource.includes('".!?।".includes(character)'));
+  assert.ok(localRuntimeSource.includes('character.trim() && !".,!?।;:\\\"\'()[]{}".includes(character)'));
+  assert.doesNotMatch(localRuntimeSource, /\\\\\\\\p\\{/);
   assert.doesNotMatch(localRuntimeSource, /for await \\(const chunk of stream\\)/);
 });
 
