@@ -187,75 +187,76 @@ export default function LocalAiRuntimePage() {
     setOutput("");
     setMetrics(null);
     setStatus("Generating locally…");
+    setProgress("एक ही loaded model पर generation चल रही है; कोई model download नहीं होगा।");
     const started = performance.now();
+    let generationTimer = null;
 
     try {
-      // Use WebLLM's non-streaming completion path on this Android compatibility
-      // route. It returns the final assistant message directly instead of relying
-      // on a stream that may terminate with usage/finish chunks but no text delta.
-      const extractText = (response) => {
-        const value = response?.choices?.[0]?.message?.content;
-        return typeof value === "string"
-          ? value.trim()
-          : Array.isArray(value)
-            ? value.map((part) => typeof part?.text === "string" ? part.text : "").join("").trim()
-            : "";
-      };
-      const isUsableAnswer = (value) =>
-        typeof value === "string" && value.trim().length >= 8;
-
-      let response = await engine.chat.completions.create({
+      const request = {
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
           { role: "user", content: text },
         ],
         ...GENERATION_OPTIONS,
         stream: false,
+      };
+
+      // Keep one generation request only. The previous automatic retry could
+      // silently run a second full inference after a blank first result, doubling
+      // device work and making the real failure harder to diagnose.
+      const completionPromise = engine.chat.completions.create(request);
+      const timeoutPromise = new Promise((_, reject) => {
+        generationTimer = setTimeout(
+          () => reject(new Error("Generation 120 सेकंड से अधिक चली। Model loaded है; यह download failure नहीं है।")),
+          120_000,
+        );
       });
-      let full = extractText(response);
+      const response = await Promise.race([completionPromise, timeoutPromise]);
+      const choice = response?.choices?.[0];
+      const message = choice?.message;
+      const rawContent = message?.content;
+      const full = typeof rawContent === "string"
+        ? rawContent.trim()
+        : Array.isArray(rawContent)
+          ? rawContent.map((part) => typeof part?.text === "string" ? part.text : "").join("").trim()
+          : "";
 
-      // A one-character punctuation token is not a valid answer. Retry once with
-      // a short direct instruction instead of displaying garbage as completion.
-      if (!isUsableAnswer(full)) {
-        response = await engine.chat.completions.create({
-          messages: [
-            { role: "system", content: "हिंदी में प्रश्न का सीधा उत्तर 2 पूरे वाक्यों में दो। केवल अर्थपूर्ण शब्द लिखो।" },
-            { role: "user", content: text },
-          ],
-          temperature: 0.75,
-          top_p: 0.92,
-          repetition_penalty: 1.05,
-          max_tokens: 160,
-          stream: false,
-        });
-        full = extractText(response);
+      if (!full) {
+        const finishReason = choice?.finish_reason || "not provided";
+        const role = message?.role || "not provided";
+        const responseModel = response?.model || "not provided";
+        const responseId = response?.id || "not provided";
+        throw new Error(
+          `Model loaded है, लेकिन WebLLM ने खाली assistant content लौटाया। finish_reason=${finishReason}; role=${role}; response_model=${responseModel}; response_id=${responseId}; choices=${Array.isArray(response?.choices) ? response.choices.length : 0}. यह download failure नहीं है।`,
+        );
       }
 
-      if (!isUsableAnswer(full)) {
-        throw new Error("मॉडल ने दो कोशिशों के बाद भी पढ़ने योग्य उत्तर नहीं दिया। इस model output को सफल नहीं माना गया है।");
-      }
-
-      full = trimRepeatedSentences(full);
-      if (!isUsableAnswer(full)) {
-        throw new Error("मॉडल का उत्तर दोहराव हटाने के बाद उपयोगी नहीं रहा। Generation रोक दी गई है।");
+      const cleaned = trimRepeatedSentences(full);
+      if (cleaned.trim().length < 2) {
+        throw new Error("मॉडल ने text लौटाया, लेकिन repetition guard के बाद उपयोगी उत्तर नहीं बचा।");
       }
 
       const ended = performance.now();
       if (mountedRef.current) {
-        setOutput(full);
+        setOutput(cleaned);
         setMetrics({
           firstTokenMs: null,
           totalMs: Math.round(ended - started),
-          characters: full.length,
+          characters: cleaned.length,
+          finishReason: choice?.finish_reason || "unknown",
+          model: response?.model || MODEL_ID,
         });
         setStatus("Generation complete — local only");
+        setProgress("उत्तर उसी पहले से loaded model से बना है।");
       }
     } catch (e) {
       if (mountedRef.current) {
-        setStatus("Generation failed");
+        setStatus("Generation failed — model remains loaded");
+        setProgress("Model download/cache को नहीं छुआ गया। नीचे generation का diagnostic है।");
         setError(String(e?.message || e));
       }
     } finally {
+      clearTimeout(generationTimer);
       if (mountedRef.current) setBusy(false);
     }
   }
@@ -291,7 +292,7 @@ export default function LocalAiRuntimePage() {
         {busy && loaded && <button onClick={stopGeneration} style={{ ...buttonStyle, background: "#a12d36", marginLeft: 8 }}>Stop</button>}
       </div>
       {output && <section aria-live="polite" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", border: "1px solid #d8deea", borderRadius: 12, padding: 16, marginTop: 18 }}>{output}</section>}
-      {metrics && <p>First token: {metrics.firstTokenMs ?? "N/A"} ms · Total: {metrics.totalMs} ms · Output: {metrics.characters} characters</p>}
+      {metrics && <p>First token: {metrics.firstTokenMs ?? "N/A"} ms · Total: {metrics.totalMs} ms · Output: {metrics.characters} characters · Finish: {metrics.finishReason} · Model: {metrics.model}</p>}
       {error && <pre role="alert" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", color: "#a12d36", background: "#fff1f1", padding: 12, borderRadius: 10 }}>{error}</pre>}
       <p style={{ marginTop: 22, fontSize: 13, color: "#596579" }}>Privacy boundary: this page does not call the DHARM AI chat API, Groq, or any paid inference endpoint. Initial model/runtime files are downloaded from their public hosts and model artifacts are cached in browser IndexedDB; prompts and generated text stay in the browser runtime. Local mode has no web search, agent tools, or hosted fallback.</p>
       <p style={{ fontSize: 13, color: "#596579" }}>A successful load is not yet a device PASS. Repeat Hindi and English prompts, close and reopen the page, test airplane mode after the first load, and run several prompts to check stability. This 1.5B model remains experimental; better decoding can reduce repetition but cannot guarantee fluent Hindi for every prompt.</p>
