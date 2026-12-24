@@ -4,21 +4,21 @@
 
 - Route: `/dharm/local-ai`
 - Runtime: WebLLM `0.2.89`, loaded lazily from the pinned `https://esm.run` URL after explicit user action.
-- Model: `Qwen2.5-0.5B-Instruct-q4f16_1-MLC`, catalogue estimate ~945 MB GPU memory; additional runtime memory is required.
+- Model: `Qwen2.5-1.5B-Instruct-q4f16_1-MLC`, catalogue estimate ~1.6 GB GPU memory; additional runtime memory is required. Keep this model ID stable; do not switch models during troubleshooting.
 - Compute: WebLLM `CreateMLCEngine` on the page thread. The external module worker was removed after Android reported `module load/worker execution failed`. This avoids that worker-loading path but can make the UI less responsive during model load or generation.
-- Generation: streamed browser-local chat completions; no DHARM chat API, Groq API, server inference, agent tools, or paid fallback. Hindi-focused system instructions and conservative WebLLM decoding controls are applied (`temperature: 0.25`, `top_p: 0.85`, `repetition_penalty: 1.12`, `frequency_penalty: 0.35`, `presence_penalty: 0.05`, `max_tokens: 192`). WebLLM 0.2.89 documents these generation fields. They are mitigation, not a guarantee of fluent Hindi from a 0.5B model.
-- Cache: WebLLM default Cache API backend; browser cache persistence and offline availability must be physically tested.
+- Generation: non-streaming browser-local chat completions; no DHARM chat API, Groq API, server inference, agent tools, or paid fallback. Hindi-focused system instructions and decoding controls are applied (`temperature: 0.65`, `top_p: 0.9`, `repetition_penalty: 1.08`, `max_tokens: 192`). These controls are mitigation, not a guarantee of fluent Hindi.
+- Cache: WebLLM IndexedDB backend. The app never clears this cache. Successfully stored model shards should be reused after reload; only missing or failed shard requests should need network access. Browser storage eviction remains possible.
 - CSP: includes the pinned runtime CDN and the Hugging Face/Xet regional model-download hosts currently identified by the project.
-- Failure handling: runtime import timeout 60 seconds, model progress stall timeout 90 seconds after progress begins, and total model initialization timeout 8 minutes. These timeouts surface failures to the UI; they do not guarantee cancellation of the underlying browser fetch/WebGPU initialization promise. Reload the page after a stalled initialization to release page-owned resources.
+- Failure handling: runtime import timeout 60 seconds, model progress stall timeout 5 minutes after progress begins, and total model initialization timeout 20 minutes. Transient fetch failures are retried up to four times with backoff. No cache is cleared. A stalled initialization may leave an underlying browser request active until the page is closed.
 
 ## User-facing test
 
 1. Open the Preview URL plus `/dharm/local-ai` in Chrome on Android over HTTPS.
 2. Tap **Load local model** once and keep the page open on Wi-Fi.
-3. Observe the live progress text. If the runtime CDN does not respond within 60 seconds, no model progress arrives for 90 seconds after progress has begun, or total initialization exceeds 8 minutes, the page must show a diagnostic error.
+3. Observe the live progress text. If the runtime CDN does not respond within 60 seconds, no model progress arrives for 5 minutes after progress has begun, or total initialization exceeds 20 minutes, the page must show a diagnostic error.
 4. If the model reports ready, generate at least one Hindi and one English response.
 5. Record first-token latency and total generation time.
-6. Close the tab, reopen it, and verify model reuse from browser cache.
+6. Close the tab, reopen it, and verify model reuse from IndexedDB; previously downloaded shards must not be fetched again.
 7. After a successful first load, enable airplane mode and try another prompt.
 8. Run at least five prompts in sequence; check for tab reload, overheating, slowdown, or browser crash.
 9. Test Stop and Unload. Stop applies to generation; it does not cancel model initialization.
