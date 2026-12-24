@@ -112,7 +112,7 @@ test("local inference runs one completion and exposes empty-response diagnostics
   assert.ok(localRuntimeSource.includes("finish_reason="));
   assert.ok(localRuntimeSource.includes("response_model="));
   assert.ok(localRuntimeSource.includes("Generation 120 सेकंड से अधिक चली"));
-  assert.ok(localRuntimeSource.includes("Model remains loaded"));
+  assert.ok(localRuntimeSource.includes("Generation failed — model remains loaded"));
   assert.ok(localRuntimeSource.includes("function trimRepeatedSentences(text)"));
   assert.doesNotMatch(localRuntimeSource, /A one-character punctuation token is not a valid answer/);
 });
@@ -130,7 +130,7 @@ test("local model downloads retry transient failures without clearing cached sha
   assert.ok(localRuntimeSource.includes("response.status !== 429"));
   assert.ok(localRuntimeSource.includes("restoreFetch = () =>"));
   assert.ok(localRuntimeSource.includes("restoreFetch?.()"));
-  assert.ok(localRuntimeSource.includes("पहले से cached files अगली बार दोबारा डाउनलोड नहीं होंगी"));
+  assert.ok(localRuntimeSource.includes("सफलतापूर्वक cached files अगली बार दोबारा डाउनलोड नहीं होंगी"));
   assert.ok(localRuntimeSource.includes("MODEL_STALL_TIMEOUT_MS = 5 * 60_000"));
   assert.ok(localRuntimeSource.includes("MODEL_LOAD_TIMEOUT_MS = 20 * 60_000"));
 });
