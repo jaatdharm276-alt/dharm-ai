@@ -111,6 +111,14 @@ test("local inference trims repeated Hindi sentences and stops duplicate streami
   assert.ok(localRuntimeSource.includes("सामान्य प्रश्न का उत्तर अधिकतम 2 छोटे वाक्यों में दो"));
 });
 
+test("local inference rejects empty streams instead of reporting a successful blank answer", () => {
+  assert.ok(localRuntimeSource.includes("let receivedChunks = 0"));
+  assert.ok(localRuntimeSource.includes("if (!full.trim())"));
+  assert.ok(localRuntimeSource.includes("मॉडल ने stream समाप्त की"));
+  assert.ok(localRuntimeSource.includes("Model को Unload करके दोबारा Load करें"));
+  assert.ok(localRuntimeSource.includes("Array.isArray(rawContent)"));
+});
+
 test("proxy forwards nonce-bearing CSP to Next rendering and browser", () => {
   assert.match(proxySource, /requestHeaders\.set\("Content-Security-Policy", csp\)/);
   assert.match(proxySource, /requestHeaders\.set\("x-nonce", nonce\)/);
