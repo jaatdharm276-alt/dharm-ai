@@ -20,20 +20,31 @@ const GENERATION_OPTIONS = Object.freeze({
 const SYSTEM_PROMPT = `तुम DHARM AI हो। उपयोगकर्ता की भाषा में सीधा, सही और स्वाभाविक उत्तर दो। हिंदी में पूछे जाने पर सरल हिंदी में जवाब दो। प्रश्न का उत्तर 2-4 छोटे वाक्यों में दो। कोई शब्द या वाक्य न दोहराओ। अधूरी या अर्थहीन बात मत लिखो। जानकारी निश्चित न हो तो साफ बताओ। तुम Qwen पर आधारित स्थानीय मॉडल हो; पहले से लोड होने के बाद बिना इंटरनेट डिवाइस पर जवाब बनाते हो। इस mode में web search या online tools उपलब्ध नहीं हैं।`;
 
 function trimRepeatedSentences(text) {
-  const parts = text.split(/(?<=[.!?।])\\s+/u);
+  const parts = [];
+  let current = "";
+  for (const character of text) {
+    current += character;
+    if (".!?।".includes(character)) {
+      parts.push(current.trim());
+      current = "";
+    }
+  }
+  if (current.trim()) parts.push(current.trim());
+
   const seen = new Set();
   const clean = [];
   for (const part of parts) {
-    const key = part.toLocaleLowerCase("hi")
-      .replace(/[.,!?।;:"'()[\\]{}\\s]+/gu, "")
-      .trim();
+    const key = Array.from(part.toLocaleLowerCase("hi"))
+      .filter((character) => !character.trim() && character !== "")
+      .length === part.length ? part : Array.from(part.toLocaleLowerCase("hi"))
+        .filter((character) => !" \t\n.,!?।;:\"'()[]{}".includes(character))
+        .join("");
     if (key.length >= 18 && seen.has(key)) break;
     if (key.length >= 18) seen.add(key);
     clean.push(part);
   }
   return clean.join(" ").trim();
 }
-
 export default function LocalAiRuntimePage() {
   const engineRef = useRef(null);
   const mountedRef = useRef(false);
