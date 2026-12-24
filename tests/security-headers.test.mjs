@@ -78,13 +78,13 @@ test("local inference keeps Hindi instructions and bounded WebLLM decoding contr
   // Check durable intent, not exact prose, so harmless copy edits do not break CI.
   for (const concept of [
     "DHARM AI",
-    "उपयोगकर्ता की भाषा",
+    "उपयोगकर्ता की भाषा में",
     "हिंदी",
-    "केवल उसी का उत्तर",
-    "एक बात केवल एक बार",
-    "दोहराना मना है",
-    "पक्की जानकारी नहीं है",
-    "web search, tools और internet access नहीं हैं",
+    "सीधा, सही और स्वाभाविक उत्तर",
+    "कोई शब्द या वाक्य न दोहराओ",
+    "न दोहराओ",
+    "जानकारी निश्चित न हो तो साफ बताओ",
+    "web search या online tools उपलब्ध नहीं हैं",
   ]) {
     assert.ok(systemPrompt.includes(concept), `missing system-prompt requirement: ${concept}`);
   }
