@@ -70,7 +70,7 @@ test("local model initialization uses Android-compatible engine with bounded loa
 test("local inference applies Hindi-focused instructions and WebLLM repetition controls", () => {
   for (const source of [
     "तुम DHARM AI हो।",
-    "सरल, स्वाभाविक और सही हिंदी में ही जवाब दो।",
+    "हिंदी प्रश्न का उत्तर सरल, स्वाभाविक हिंदी में दो।",
     "एक ही वाक्य, शब्द-समूह या विचार दोबारा मत लिखो।",
     "temperature: 0.25",
     "top_p: 0.85",
