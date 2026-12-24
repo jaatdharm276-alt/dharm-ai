@@ -9,7 +9,7 @@
 - Generation: streamed browser-worker chat completions; no DHARM chat API, Groq API, server inference, agent tools, or paid fallback.
 - Cache: WebLLM default Cache API backend; browser cache persistence and offline availability must be physically tested.
 - CSP: includes Hugging Face's documented US/EU Xet and CDN model-download hosts plus the pinned runtime CDN.
-- Failure handling: runtime import timeout 60 seconds, model progress stall timeout 90 seconds after progress begins, total model initialization timeout 8 minutes, worker error/messageerror reporting. A stalled load now terminates the worker and surfaces a diagnostic instead of spinning forever.
+- Failure handling: runtime import timeout 60 seconds, model progress stall timeout 90 seconds after progress begins, total model initialization timeout 8 minutes, model-load rejection and explicit runtime/progress/total timeouts. A stalled load now terminates the worker and surfaces a diagnostic instead of spinning forever.
 
 ## User-facing test
 
@@ -21,7 +21,7 @@
 6. Close the tab, reopen it, and verify model reuse from browser cache.
 7. After a successful first load, enable airplane mode and try another prompt.
 8. Run at least five prompts in sequence; check for tab reload, overheating, slowdown, or browser crash.
-9. Test Stop and Unload.
+9. Test Stop and Unload. If a timeout appears, reload the page once to release any in-flight initialization before retrying.
 
 ## Important limitations
 
