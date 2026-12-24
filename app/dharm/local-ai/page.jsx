@@ -3,14 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 
 const MODEL_ID = "Qwen2.5-0.5B-Instruct-q4f16_1-MLC";
-const WORKER_URL = "/local-ai-webllm-worker.js";
 const RUNTIME_TIMEOUT_MS = 60_000;
 const MODEL_STALL_TIMEOUT_MS = 90_000;
 const MODEL_LOAD_TIMEOUT_MS = 8 * 60_000;
 
 export default function LocalAiRuntimePage() {
   const engineRef = useRef(null);
-  const workerRef = useRef(null);
   const mountedRef = useRef(false);
   const [status, setStatus] = useState("Not loaded");
   const [progress, setProgress] = useState("");
@@ -26,7 +24,6 @@ export default function LocalAiRuntimePage() {
     return () => {
       mountedRef.current = false;
       try { engineRef.current?.unload?.(); } catch {}
-      try { workerRef.current?.terminate?.(); } catch {}
     };
   }, []);
 
@@ -36,7 +33,6 @@ export default function LocalAiRuntimePage() {
     setError("");
     setStatus("Checking WebGPU…");
     setProgress("Checking secure context and GPU capability.");
-    let worker = null;
     let stallTimer = null;
     let loadTimer = null;
     let runtimeTimer = null;
@@ -57,48 +53,34 @@ export default function LocalAiRuntimePage() {
       const webllm = await Promise.race([
         runtimePromise,
         new Promise((_, reject) => {
-          runtimeTimer = setTimeout(() => reject(new Error("WebLLM runtime CDN से 60 सेकंड में response नहीं मिला। नेटवर्क/CDN या browser module loading में रुकावट है।")), RUNTIME_TIMEOUT_MS);
+          runtimeTimer = setTimeout(() => reject(new Error("WebLLM runtime CDN से 60 सेकंड में response नहीं मिला।")), RUNTIME_TIMEOUT_MS);
         }),
       ]);
       clearTimeout(runtimeTimer);
       runtimeTimer = null;
 
-      worker = new Worker(WORKER_URL, { type: "module", name: "dharm-local-ai" });
-      workerRef.current = worker;
-      setStatus("Starting model worker…");
-      setProgress("Worker शुरू हो गया है। Model metadata और files की पहली progress का इंतजार है…");
-
-      let rejectWorkerFailure;
-      const workerFailure = new Promise((_, reject) => { rejectWorkerFailure = reject; });
-      worker.addEventListener("error", (event) => {
-        event.preventDefault?.();
-        rejectWorkerFailure(new Error(`Local AI worker error: ${event.message || "module load/worker execution failed"}`));
-      }, { once: true });
-      worker.addEventListener("messageerror", () => {
-        rejectWorkerFailure(new Error("Local AI worker से message पढ़ा नहीं जा सका।"));
-      }, { once: true });
-
+      if (typeof webllm.CreateMLCEngine !== "function") {
+        throw new Error("WebLLM CDN bundle में CreateMLCEngine API उपलब्ध नहीं है।");
+      }
       setStatus("Downloading model assets…");
-      setProgress("Hugging Face से model files डाउनलोड हो रही हैं। Progress न आने पर 90 सेकंड में स्पष्ट error मिलेगा।");
-      const initPromise = webllm.CreateWebWorkerMLCEngine(worker, MODEL_ID, {
+      setProgress("Model browser के WebGPU runtime में लोड होगा। पहली बार Hugging Face से लगभग 945 MB model assets डाउनलोड होंगे।");
+      const initPromise = webllm.CreateMLCEngine(MODEL_ID, {
         initProgressCallback: (report) => {
           if (!mountedRef.current) return;
           clearTimeout(stallTimer);
-          const message = report?.text || "Model initialization आगे बढ़ रही है…";
-          setProgress(message);
+          setProgress(report?.text || "Model initialization आगे बढ़ रही है…");
           setStatus("Downloading / loading model…");
           stallTimer = setTimeout(() => {
-            rejectWorkerFailure(new Error("Model download में 90 सेकंड से कोई progress नहीं आई। संभवतः Hugging Face storage/CDN request अटकी है या browser ने request रोक दी है।"));
+            setError("90 सेकंड से model progress नहीं आई। CDN/network request अटक सकती है।");
           }, MODEL_STALL_TIMEOUT_MS);
         },
       });
       const timeoutPromise = new Promise((_, reject) => {
-        loadTimer = setTimeout(() => reject(new Error("Model load ने 8 मिनट की सीमा पार कर दी। कोई अनंत loading नहीं चलेगी; नेटवर्क/CDN या device memory की जाँच जरूरी है।")), MODEL_LOAD_TIMEOUT_MS);
+        loadTimer = setTimeout(() => reject(new Error("Model load ने 8 मिनट की सीमा पार कर दी। Browser tab या device memory की सीमा हो सकती है।")), MODEL_LOAD_TIMEOUT_MS);
       });
-      const engine = await Promise.race([initPromise, workerFailure, timeoutPromise]);
+      const engine = await Promise.race([initPromise, timeoutPromise]);
       if (!mountedRef.current) {
         await engine.unload?.();
-        worker.terminate();
         return;
       }
       engineRef.current = engine;
@@ -106,8 +88,6 @@ export default function LocalAiRuntimePage() {
       setStatus("Model ready — on-device");
       setProgress("Model पूरी तरह लोड हो गया है। अब Generate on this device दबाएँ।");
     } catch (e) {
-      worker?.terminate?.();
-      if (workerRef.current === worker) workerRef.current = null;
       setStatus("Load failed");
       setError(String(e?.message || e));
     } finally {
@@ -168,8 +148,6 @@ export default function LocalAiRuntimePage() {
     setBusy(true);
     try { await engineRef.current?.unload?.(); } catch {}
     engineRef.current = null;
-    workerRef.current?.terminate?.();
-    workerRef.current = null;
     setLoaded(false); setBusy(false); setStatus("Model unloaded"); setProgress("");
   }
 
@@ -180,7 +158,7 @@ export default function LocalAiRuntimePage() {
       <section style={{ border: "1px solid #d8deea", borderRadius: 14, padding: 16, margin: "18px 0" }}>
         <strong>Status: {status}</strong>
         {progress && <p aria-live="polite">{progress}</p>}
-        <p style={{ fontSize: 13, color: "#596579" }}>First load downloads model assets. Keep this page open, use Wi-Fi, and ensure sufficient free storage. Runtime CDN timeout: 60 seconds; stalled model progress: 90 seconds; total model load limit: 8 minutes. A timeout now reports an error instead of spinning forever.</p>
+        <p style={{ fontSize: 13, color: "#596579" }}>First load downloads model assets. Keep this page open, use Wi-Fi, and ensure sufficient free storage. Runtime CDN timeout: 60 seconds; model progress watchdog: 90 seconds; total model load limit: 8 minutes. This compatibility mode runs WebLLM on the page thread because Android failed to load the external worker module; the page may become less responsive during generation.</p>
         <button onClick={loadModel} disabled={busy || loaded} style={buttonStyle}>{busy && !loaded ? "Please wait…" : "Load local model"}</button>
         {loaded && <button onClick={unloadModel} disabled={busy} style={{ ...buttonStyle, background: "#5b6472", marginLeft: 8 }}>Unload model</button>}
       </section>
@@ -193,7 +171,7 @@ export default function LocalAiRuntimePage() {
       {output && <section aria-live="polite" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", border: "1px solid #d8deea", borderRadius: 12, padding: 16, marginTop: 18 }}>{output}</section>}
       {metrics && <p>First token: {metrics.firstTokenMs ?? "N/A"} ms · Total: {metrics.totalMs} ms · Output: {metrics.characters} characters</p>}
       {error && <pre role="alert" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", color: "#a12d36", background: "#fff1f1", padding: 12, borderRadius: 10 }}>{error}</pre>}
-      <p style={{ marginTop: 22, fontSize: 13, color: "#596579" }}>Privacy boundary: this page does not call the DHARM AI chat API, Groq, or any paid inference endpoint. Initial model/runtime files are downloaded from their public hosts; prompts and generated text stay in the browser worker. Local mode has no web search, agent tools, or hosted fallback.</p>
+      <p style={{ marginTop: 22, fontSize: 13, color: "#596579" }}>Privacy boundary: this page does not call the DHARM AI chat API, Groq, or any paid inference endpoint. Initial model/runtime files are downloaded from their public hosts; prompts and generated text stay in the browser runtime. Local mode has no web search, agent tools, or hosted fallback.</p>
       <p style={{ fontSize: 13, color: "#596579" }}>A successful load is not yet a device PASS. Repeat Hindi and English prompts, close and reopen the page, test airplane mode after the first load, and run several prompts to check stability.</p>
       <a href="/dharm/local-ai-check">Open device preflight report</a>
     </main>
