@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from "react";
 
 const MODEL_ID = "Qwen2.5-0.5B-Instruct-q4f16_1-MLC";
 const WORKER_URL = "/local-ai-webllm-worker.js";
+const RUNTIME_TIMEOUT_MS = 60_000;
+const MODEL_STALL_TIMEOUT_MS = 90_000;
+const MODEL_LOAD_TIMEOUT_MS = 8 * 60_000;
 
 export default function LocalAiRuntimePage() {
   const engineRef = useRef(null);
@@ -29,7 +32,14 @@ export default function LocalAiRuntimePage() {
 
   async function loadModel() {
     if (busy || loaded) return;
-    setBusy(true); setError(""); setStatus("Checking WebGPU…"); setProgress("");
+    setBusy(true);
+    setError("");
+    setStatus("Checking WebGPU…");
+    setProgress("Checking secure context and GPU capability.");
+    let worker = null;
+    let stallTimer = null;
+    let loadTimer = null;
+    let runtimeTimer = null;
     try {
       if (!window.isSecureContext || !navigator.gpu) {
         throw new Error("HTTPS और WebGPU support वाला browser (पहले Chrome Android) जरूरी है।");
@@ -42,18 +52,50 @@ export default function LocalAiRuntimePage() {
       if (!maxBuffer) throw new Error("GPU storage-buffer capability पढ़ी नहीं जा सकी।");
 
       setStatus("Loading WebLLM runtime…");
-      // Keep the large inference engine out of the initial application bundle.
-      const webllm = await import(/* webpackIgnore: true */ "https://esm.run/@mlc-ai/web-llm@0.2.89");
-      const worker = new Worker(WORKER_URL, { type: "module", name: "dharm-local-ai" });
+      setProgress("Runtime CDN से JavaScript लोड हो रही है…");
+      const runtimePromise = import(/* webpackIgnore: true */ "https://esm.run/@mlc-ai/web-llm@0.2.89");
+      const webllm = await Promise.race([
+        runtimePromise,
+        new Promise((_, reject) => {
+          runtimeTimer = setTimeout(() => reject(new Error("WebLLM runtime CDN से 60 सेकंड में response नहीं मिला। नेटवर्क/CDN या browser module loading में रुकावट है।")), RUNTIME_TIMEOUT_MS);
+        }),
+      ]);
+      clearTimeout(runtimeTimer);
+      runtimeTimer = null;
+
+      worker = new Worker(WORKER_URL, { type: "module", name: "dharm-local-ai" });
       workerRef.current = worker;
-      setStatus("Downloading / loading model…");
-      const engine = await webllm.CreateWebWorkerMLCEngine(worker, MODEL_ID, {
+      setStatus("Starting model worker…");
+      setProgress("Worker शुरू हो गया है। Model metadata और files की पहली progress का इंतजार है…");
+
+      let rejectWorkerFailure;
+      const workerFailure = new Promise((_, reject) => { rejectWorkerFailure = reject; });
+      worker.addEventListener("error", (event) => {
+        event.preventDefault?.();
+        rejectWorkerFailure(new Error(`Local AI worker error: ${event.message || "module load/worker execution failed"}`));
+      }, { once: true });
+      worker.addEventListener("messageerror", () => {
+        rejectWorkerFailure(new Error("Local AI worker से message पढ़ा नहीं जा सका।"));
+      }, { once: true });
+
+      setStatus("Downloading model assets…");
+      setProgress("Hugging Face से model files डाउनलोड हो रही हैं। Progress न आने पर 90 सेकंड में स्पष्ट error मिलेगा।");
+      const initPromise = webllm.CreateWebWorkerMLCEngine(worker, MODEL_ID, {
         initProgressCallback: (report) => {
           if (!mountedRef.current) return;
-          setProgress(report?.text || "Preparing model…");
-          setStatus("Loading model…");
+          clearTimeout(stallTimer);
+          const message = report?.text || "Model initialization आगे बढ़ रही है…";
+          setProgress(message);
+          setStatus("Downloading / loading model…");
+          stallTimer = setTimeout(() => {
+            rejectWorkerFailure(new Error("Model download में 90 सेकंड से कोई progress नहीं आई। संभवतः Hugging Face storage/CDN request अटकी है या browser ने request रोक दी है।"));
+          }, MODEL_STALL_TIMEOUT_MS);
         },
       });
+      const timeoutPromise = new Promise((_, reject) => {
+        loadTimer = setTimeout(() => reject(new Error("Model load ने 8 मिनट की सीमा पार कर दी। कोई अनंत loading नहीं चलेगी; नेटवर्क/CDN या device memory की जाँच जरूरी है।")), MODEL_LOAD_TIMEOUT_MS);
+      });
+      const engine = await Promise.race([initPromise, workerFailure, timeoutPromise]);
       if (!mountedRef.current) {
         await engine.unload?.();
         worker.terminate();
@@ -62,13 +104,16 @@ export default function LocalAiRuntimePage() {
       engineRef.current = engine;
       setLoaded(true);
       setStatus("Model ready — on-device");
-      setProgress("Model is loaded in this browser. First download may take several minutes.");
+      setProgress("Model पूरी तरह लोड हो गया है। अब Generate on this device दबाएँ।");
     } catch (e) {
-      workerRef.current?.terminate?.();
-      workerRef.current = null;
+      worker?.terminate?.();
+      if (workerRef.current === worker) workerRef.current = null;
       setStatus("Load failed");
       setError(String(e?.message || e));
     } finally {
+      clearTimeout(stallTimer);
+      clearTimeout(loadTimer);
+      clearTimeout(runtimeTimer);
       if (mountedRef.current) setBusy(false);
     }
   }
@@ -100,11 +145,7 @@ export default function LocalAiRuntimePage() {
       }
       const ended = performance.now();
       if (mountedRef.current) {
-        setMetrics({
-          firstTokenMs: firstTokenAt === null ? null : Math.round(firstTokenAt - started),
-          totalMs: Math.round(ended - started),
-          characters: full.length,
-        });
+        setMetrics({ firstTokenMs: firstTokenAt === null ? null : Math.round(firstTokenAt - started), totalMs: Math.round(ended - started), characters: full.length });
         setStatus("Generation complete — local only");
       }
     } catch (e) {
@@ -139,7 +180,7 @@ export default function LocalAiRuntimePage() {
       <section style={{ border: "1px solid #d8deea", borderRadius: 14, padding: 16, margin: "18px 0" }}>
         <strong>Status: {status}</strong>
         {progress && <p aria-live="polite">{progress}</p>}
-        <p style={{ fontSize: 13, color: "#596579" }}>First load downloads model assets. Keep this page open, use Wi-Fi, and ensure sufficient free storage. The browser may close the tab if Android runs out of memory.</p>
+        <p style={{ fontSize: 13, color: "#596579" }}>First load downloads model assets. Keep this page open, use Wi-Fi, and ensure sufficient free storage. Runtime CDN timeout: 60 seconds; stalled model progress: 90 seconds; total model load limit: 8 minutes. A timeout now reports an error instead of spinning forever.</p>
         <button onClick={loadModel} disabled={busy || loaded} style={buttonStyle}>{busy && !loaded ? "Please wait…" : "Load local model"}</button>
         {loaded && <button onClick={unloadModel} disabled={busy} style={{ ...buttonStyle, background: "#5b6472", marginLeft: 8 }}>Unload model</button>}
       </section>
