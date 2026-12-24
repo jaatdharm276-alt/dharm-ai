@@ -35,17 +35,14 @@ function trimRepeatedSentences(text) {
   const clean = [];
   for (const part of parts) {
     const key = Array.from(part.toLocaleLowerCase("hi"))
-      .filter((character) => !character.trim() && character !== "")
-      .length === part.length ? part : Array.from(part.toLocaleLowerCase("hi"))
-        .filter((character) => !" \t\n.,!?।;:\"'()[]{}".includes(character))
-        .join("");
+      .filter((character) => character.trim() && !".,!?।;:\"'()[]{}".includes(character))
+      .join("");
     if (key.length >= 18 && seen.has(key)) break;
     if (key.length >= 18) seen.add(key);
     clean.push(part);
   }
   return clean.join(" ").trim();
-}
-export default function LocalAiRuntimePage() {
+}export default function LocalAiRuntimePage() {
   const engineRef = useRef(null);
   const mountedRef = useRef(false);
   const [status, setStatus] = useState("Not loaded");
