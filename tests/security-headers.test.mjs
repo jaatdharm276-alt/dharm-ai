@@ -33,6 +33,21 @@ test("unsafe-eval is development-only", () => {
   assert.doesNotMatch(buildCsp("bm9uY2U=", false), /'unsafe-eval'/);
 });
 
+test("Hugging Face model storage and Xet redirect hosts are allowed for local inference", () => {
+  const policy = buildCsp("bm9uY2U=", false);
+  for (const host of [
+    "https://huggingface.co",
+    "https://cas-bridge.xethub.hf.co",
+    "https://cas-server.xethub.hf.co",
+    "https://transfer.xethub.hf.co",
+    "https://us.aws.cdn.hf.co",
+    "https://us.gcp.cdn.hf.co",
+    "https://cdn-lfs-us-1.hf.co",
+  ]) {
+    assert.ok(policy.includes(host), host);
+  }
+});
+
 test("proxy forwards nonce-bearing CSP to Next rendering and browser", () => {
   assert.match(proxySource, /requestHeaders\.set\("Content-Security-Policy", csp\)/);
   assert.match(proxySource, /requestHeaders\.set\("x-nonce", nonce\)/);
