@@ -115,6 +115,13 @@ test("local inference uses supported 1.5B model and rejects unusable completions
   assert.doesNotMatch(localRuntimeSource, /for await \\(const chunk of stream\\)/);
 });
 
+test("Android WebLLM model artifacts use IndexedDB instead of Cache API", () => {
+  assert.ok(localRuntimeSource.includes("...webllm.prebuiltAppConfig"));
+  assert.ok(localRuntimeSource.includes('cacheBackend: "indexeddb"'));
+  assert.ok(localRuntimeSource.includes("appConfig,"));
+  assert.ok(localRuntimeSource.includes("browser IndexedDB"));
+});
+
 test("proxy forwards nonce-bearing CSP to Next rendering and browser", () => {
   assert.match(proxySource, /requestHeaders\.set\("Content-Security-Policy", csp\)/);
   assert.match(proxySource, /requestHeaders\.set\("x-nonce", nonce\)/);
