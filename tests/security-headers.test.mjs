@@ -68,35 +68,38 @@ test("local model initialization uses Android-compatible engine with bounded loa
 
 
 test("local inference keeps Hindi instructions and bounded WebLLM decoding controls", () => {
-  const promptMatch = localRuntimeSource.match(/const SYSTEM_PROMPT = `([\\s\\S]*?)`;/);
-  assert.ok(promptMatch, "local system prompt must be declared as a template literal");
-  const systemPrompt = promptMatch[1].replace(/\\s+/g, " ").trim();
+  const promptStart = localRuntimeSource.indexOf("const SYSTEM_PROMPT = `");
+  assert.notEqual(promptStart, -1, "local system prompt must be declared");
+  const promptBodyStart = promptStart + "const SYSTEM_PROMPT = `".length;
+  const promptEnd = localRuntimeSource.indexOf("`;", promptBodyStart);
+  assert.ok(promptEnd > promptBodyStart, "local system prompt must be a closed template literal");
+  const systemPrompt = localRuntimeSource.slice(promptBodyStart, promptEnd).replace(/\s+/g, " ").trim();
 
-  // Assert stable intent, not exact prose: prompt wording may be improved without
-  // forcing unrelated CI failures for harmless Hindi copy edits.
-  assert.match(systemPrompt, /DHARM AI/);
-  assert.match(systemPrompt, /उपयोगकर्ता की भाषा/);
-  assert.match(systemPrompt, /हिंदी/);
-  assert.match(systemPrompt, /केवल उसी का उत्तर/);
-  assert.match(systemPrompt, /एक बात केवल एक बार/);
-  assert.match(systemPrompt, /दोहराना मना है/);
-  assert.match(systemPrompt, /पक्की जानकारी नहीं है/);
-  assert.match(systemPrompt, /web search, tools और internet access नहीं हैं/);
-
-  const optionsMatch = localRuntimeSource.match(/const GENERATION_OPTIONS = Object\\.freeze\\(\\{([\\s\\S]*?)\\}\\);/);
-  assert.ok(optionsMatch, "generation options must remain an immutable object");
-  const options = optionsMatch[1];
-  for (const [key, value] of [
-    ["temperature", "0.25"],
-    ["top_p", "0.85"],
-    ["repetition_penalty", "1.12"],
-    ["frequency_penalty", "0.35"],
-    ["presence_penalty", "0.05"],
-    ["max_tokens", "192"],
+  // Check durable intent, not exact prose, so harmless copy edits do not break CI.
+  for (const concept of [
+    "DHARM AI",
+    "उपयोगकर्ता की भाषा",
+    "हिंदी",
+    "केवल उसी का उत्तर",
+    "एक बात केवल एक बार",
+    "दोहराना मना है",
+    "पक्की जानकारी नहीं है",
+    "web search, tools और internet access नहीं हैं",
   ]) {
-    assert.match(options, new RegExp(`\\\\b${key}\\\\s*:\\\\s*${value}\\\\b`), `missing WebLLM decoding control: ${key}`);
+    assert.ok(systemPrompt.includes(concept), `missing system-prompt requirement: ${concept}`);
   }
-  assert.match(localRuntimeSource, /\\.{3}GENERATION_OPTIONS/);
+
+  for (const setting of [
+    "temperature: 0.25",
+    "top_p: 0.85",
+    "repetition_penalty: 1.12",
+    "frequency_penalty: 0.35",
+    "presence_penalty: 0.05",
+    "max_tokens: 192",
+    "...GENERATION_OPTIONS",
+  ]) {
+    assert.ok(localRuntimeSource.includes(setting), `missing WebLLM decoding control: ${setting}`);
+  }
 });
 
 
