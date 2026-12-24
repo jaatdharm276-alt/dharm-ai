@@ -152,9 +152,17 @@ export default function LocalAiRuntimePage() {
       });
       let full = "";
       let repetitionStopped = false;
+      let receivedChunks = 0;
       for await (const chunk of stream) {
-        const token = chunk.choices?.[0]?.delta?.content || "";
-        if (token) {
+        receivedChunks += 1;
+        const delta = chunk?.choices?.[0]?.delta;
+        const rawContent = delta?.content;
+        const token = typeof rawContent === "string"
+          ? rawContent
+          : Array.isArray(rawContent)
+            ? rawContent.map((part) => typeof part?.text === "string" ? part.text : "").join("")
+            : "";
+        if (token.length > 0) {
           if (firstTokenAt === null) firstTokenAt = performance.now();
           full += token;
           const cleaned = trimRepeatedSentences(full);
@@ -169,6 +177,12 @@ export default function LocalAiRuntimePage() {
         }
       }
       const ended = performance.now();
+      if (!full.trim()) {
+        const detail = receivedChunks === 0
+          ? "मॉडल ने कोई response chunk नहीं भेजा।"
+          : "मॉडल ने stream समाप्त की, लेकिन उसमें पढ़ने योग्य text नहीं आया।";
+        throw new Error(`${detail} Model को Unload करके दोबारा Load करें। यदि समस्या बनी रहे तो इस local model/runtime की generation compatibility ठीक करनी होगी।`);
+      }
       if (mountedRef.current) {
         setMetrics({ firstTokenMs: firstTokenAt === null ? null : Math.round(firstTokenAt - started), totalMs: Math.round(ended - started), characters: full.length });
         setStatus(repetitionStopped ? "Stopped repeated output — local only" : "Generation complete — local only");
