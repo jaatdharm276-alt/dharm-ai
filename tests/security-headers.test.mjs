@@ -103,18 +103,18 @@ test("local inference keeps Hindi instructions and bounded WebLLM decoding contr
 });
 
 
-test("local inference uses supported 1.5B model and rejects unusable completions", () => {
+test("local inference runs one completion and exposes empty-response diagnostics", () => {
   assert.ok(localRuntimeSource.includes("Qwen2.5-1.5B-Instruct-q4f16_1-MLC"));
+  assert.ok(localRuntimeSource.includes("engine.chat.completions.create(request)"));
   assert.ok(localRuntimeSource.includes("stream: false"));
-  assert.ok(localRuntimeSource.includes("response?.choices?.[0]?.message?.content"));
-  assert.ok(localRuntimeSource.includes("isUsableAnswer"));
-  assert.ok(localRuntimeSource.includes("value.trim().length >= 8"));
-  assert.ok(localRuntimeSource.includes("दो कोशिशों के बाद भी पढ़ने योग्य उत्तर नहीं दिया"));
-  assert.ok(localRuntimeSource.includes("temperature: 0.75"));
+  assert.ok(localRuntimeSource.includes("response?.choices?.[0]"));
+  assert.ok(localRuntimeSource.includes("message?.content"));
+  assert.ok(localRuntimeSource.includes("finish_reason="));
+  assert.ok(localRuntimeSource.includes("response_model="));
+  assert.ok(localRuntimeSource.includes("Generation 120 सेकंड से अधिक चली"));
+  assert.ok(localRuntimeSource.includes("Model remains loaded"));
   assert.ok(localRuntimeSource.includes("function trimRepeatedSentences(text)"));
-  assert.ok(localRuntimeSource.includes('".!?।".includes(character)'));
-  assert.ok(localRuntimeSource.includes('character.trim() && !".,!?।;:\\\"\'()[]{}".includes(character)'));
-  assert.doesNotMatch(localRuntimeSource, /for await \\(const chunk of stream\\)/);
+  assert.doesNotMatch(localRuntimeSource, /A one-character punctuation token is not a valid answer/);
 });
 
 test("Android WebLLM model artifacts use IndexedDB instead of Cache API", () => {
