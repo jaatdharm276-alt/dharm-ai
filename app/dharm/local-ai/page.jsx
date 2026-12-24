@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 
 const MODEL_ID = "Qwen2.5-1.5B-Instruct-q4f16_1-MLC";
 const RUNTIME_TIMEOUT_MS = 60_000;
-const MODEL_STALL_TIMEOUT_MS = 90_000;
-const MODEL_LOAD_TIMEOUT_MS = 8 * 60_000;
+const MODEL_STALL_TIMEOUT_MS = 5 * 60_000;
+const MODEL_LOAD_TIMEOUT_MS = 20 * 60_000;
 
 // Balanced decoding for the larger 1.5B instruction model.
 const GENERATION_OPTIONS = Object.freeze({
@@ -100,7 +100,7 @@ export default function LocalAiRuntimePage() {
         throw new Error("WebLLM CDN bundle में CreateMLCEngine API उपलब्ध नहीं है।");
       }
       setStatus("Downloading model assets…");
-      setProgress("Model browser के WebGPU runtime में लोड होगा। पहली बार Hugging Face से लगभग 1.6 GB model assets डाउनलोड होंगे।");
+      setProgress("Model browser के WebGPU runtime में लोड होगा। पहली बार लगभग 1.6 GB model assets डाउनलोड होंगे। सफलतापूर्वक cached files अगली बार दोबारा डाउनलोड नहीं होंगी; network failure पर केवल failed request retry होगी।");
       let rejectStall;
       const stallPromise = new Promise((_, reject) => { rejectStall = reject; });
       if (!webllm.prebuiltAppConfig) {
@@ -115,20 +115,51 @@ export default function LocalAiRuntimePage() {
         cacheBackend: "indexeddb",
       };
 
-      const initPromise = webllm.CreateMLCEngine(MODEL_ID, {
-        appConfig,
-        initProgressCallback: (report) => {
-          if (!mountedRef.current) return;
-          clearTimeout(stallTimer);
-          setProgress(report?.text || "Model initialization आगे बढ़ रही है…");
-          setStatus("Downloading / loading model…");
-          stallTimer = setTimeout(() => {
-            rejectStall(new Error("90 सेकंड से model progress नहीं आई। CDN/network request अटक सकती है; model load रोक दिया गया।"));
-          }, MODEL_STALL_TIMEOUT_MS);
-        },
-      });
+      // Retry transient CDN/Hugging Face fetch failures. WebLLM's IndexedDB
+      // cache remains enabled, so successfully stored shards are reused; only a
+      // failed network request is retried. Never clear or recreate the cache.
+      const originalFetch = window.fetch.bind(window);
+      const retryingFetch = async (...args) => {
+        let lastError;
+        for (let attempt = 0; attempt < 4; attempt += 1) {
+          try {
+            const response = await originalFetch(...args);
+            if (response.ok || response.status < 500 && response.status !== 429) return response;
+            lastError = new Error(`Download HTTP ${response.status}`);
+          } catch (fetchError) {
+            lastError = fetchError;
+          }
+          if (attempt < 3) {
+            const delayMs = Math.min(1500 * (2 ** attempt), 12000);
+            setProgress(`Network hiccup — उसी model file को retry कर रहे हैं (${attempt + 2}/4)। पहले से cached files सुरक्षित रहेंगी।`);
+            await new Promise((resolve) => setTimeout(resolve, delayMs));
+          }
+        }
+        throw lastError || new Error("Model file download failed after retries.");
+      };
+
+      window.fetch = retryingFetch;
+      let initPromise;
+      try {
+        initPromise = webllm.CreateMLCEngine(MODEL_ID, {
+          appConfig,
+          initProgressCallback: (report) => {
+            if (!mountedRef.current) return;
+            clearTimeout(stallTimer);
+            setProgress(report?.text || "Model initialization आगे बढ़ रही है…");
+            setStatus("Downloading / loading model…");
+            stallTimer = setTimeout(() => {
+              rejectStall(new Error("5 मिनट से model progress नहीं आई। पहले से cached model files सुरक्षित हैं; नेटवर्क स्थिर होने पर केवल missing file retry होगी।"));
+            }, MODEL_STALL_TIMEOUT_MS);
+          },
+        });
+      } finally {
+        // Restore the page fetch as soon as WebLLM has synchronously started its
+        // initialization; fetch calls already created keep the retry wrapper.
+        window.fetch = originalFetch;
+      }
       const timeoutPromise = new Promise((_, reject) => {
-        loadTimer = setTimeout(() => reject(new Error("Model load ने 8 मिनट की सीमा पार कर दी। Browser tab या device memory की सीमा हो सकती है।")), MODEL_LOAD_TIMEOUT_MS);
+        loadTimer = setTimeout(() => reject(new Error("Model load ने 20 मिनट की सीमा पार कर दी। पहले से cached files नहीं हटाई गईं; नेटवर्क या device memory की सीमा हो सकती है।")), MODEL_LOAD_TIMEOUT_MS);
       });
       const engine = await Promise.race([initPromise, stallPromise, timeoutPromise]);
       if (!mountedRef.current) {
@@ -253,7 +284,7 @@ export default function LocalAiRuntimePage() {
       <section style={{ border: "1px solid #d8deea", borderRadius: 14, padding: 16, margin: "18px 0" }}>
         <strong>Status: {status}</strong>
         {progress && <p aria-live="polite">{progress}</p>}
-        <p style={{ fontSize: 13, color: "#596579" }}>First load downloads model assets. Keep this page open, use Wi-Fi, and ensure sufficient free storage. Runtime CDN timeout: 60 seconds; model progress watchdog: 90 seconds; total model load limit: 8 minutes. Android compatibility mode uses WebLLM on the page thread. Model files are cached in browser IndexedDB to avoid Cache API Cache.add failures; first download still requires a stable connection.</p>
+        <p style={{ fontSize: 13, color: "#596579" }}>First load downloads model assets. Keep this page open, use Wi-Fi, and ensure sufficient free storage. Runtime CDN timeout: 60 seconds; model progress watchdog: 5 minutes; total model load limit: 20 minutes. Android compatibility mode uses WebLLM on the page thread. Model files are cached in browser IndexedDB to avoid Cache API Cache.add failures; first download still requires a stable connection.</p>
         <button onClick={loadModel} disabled={busy || loaded} style={buttonStyle}>{busy && !loaded ? "Please wait…" : "Load local model"}</button>
         {loaded && <button onClick={unloadModel} disabled={busy} style={{ ...buttonStyle, background: "#5b6472", marginLeft: 8 }}>Unload model</button>}
       </section>
