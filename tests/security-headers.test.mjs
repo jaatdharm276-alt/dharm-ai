@@ -52,15 +52,15 @@ test("Hugging Face current regional model download hosts are allowed", () => {
   }
 });
 
-test("local model initialization has bounded runtime, stalled-progress, and total-load failures", () => {
+test("local model initialization uses Android-compatible engine with bounded loading", () => {
   assert.match(localRuntimeSource, /RUNTIME_TIMEOUT_MS = 60_000/);
   assert.match(localRuntimeSource, /MODEL_STALL_TIMEOUT_MS = 90_000/);
-  assert.match(localRuntimeSource, /MODEL_LOAD_TIMEOUT_MS = 8 \* 60_000/);
-  assert.match(localRuntimeSource, /worker\.addEventListener\("error"/);
-  assert.match(localRuntimeSource, /worker\.addEventListener\("messageerror"/);
-  assert.match(localRuntimeSource, /Promise\.race\(\[initPromise, workerFailure, timeoutPromise\]\)/);
+  assert.match(localRuntimeSource, /MODEL_LOAD_TIMEOUT_MS = 8 \\* 60_000/);
+  assert.match(localRuntimeSource, /webllm\\.CreateMLCEngine\\(MODEL_ID/);
+  assert.doesNotMatch(localRuntimeSource, /new Worker\\(/);
+  assert.match(localRuntimeSource, /Promise\\.race\\(\\[initPromise, stallPromise, timeoutPromise\\]\\)/);
+  assert.match(localRuntimeSource, /rejectStall\\(new Error/);
 });
-
 test("proxy forwards nonce-bearing CSP to Next rendering and browser", () => {
   assert.match(proxySource, /requestHeaders\.set\("Content-Security-Policy", csp\)/);
   assert.match(proxySource, /requestHeaders\.set\("x-nonce", nonce\)/);
