@@ -55,8 +55,8 @@ test("Hugging Face current regional model download hosts are allowed", () => {
 test("local model initialization uses Android-compatible engine with bounded loading", () => {
   for (const source of [
     "const RUNTIME_TIMEOUT_MS = 60_000;",
-    "const MODEL_STALL_TIMEOUT_MS = 90_000;",
-    "const MODEL_LOAD_TIMEOUT_MS = 8 * 60_000;",
+    "const MODEL_STALL_TIMEOUT_MS = 5 * 60_000;",
+    "const MODEL_LOAD_TIMEOUT_MS = 20 * 60_000;",
     "webllm.CreateMLCEngine(MODEL_ID,",
     "Promise.race([initPromise, stallPromise, timeoutPromise])",
     "rejectStall(new Error(",
