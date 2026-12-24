@@ -42,7 +42,9 @@ function trimRepeatedSentences(text) {
     clean.push(part);
   }
   return clean.join(" ").trim();
-}export default function LocalAiRuntimePage() {
+}
+
+export default function LocalAiRuntimePage() {
   const engineRef = useRef(null);
   const mountedRef = useRef(false);
   const [status, setStatus] = useState("Not loaded");
