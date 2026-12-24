@@ -2,32 +2,22 @@
 
 import { useEffect, useRef, useState } from "react";
 
-const MODEL_ID = "Qwen2.5-0.5B-Instruct-q4f16_1-MLC";
+const MODEL_ID = "Qwen2.5-1.5B-Instruct-q4f16_1-MLC";
 const RUNTIME_TIMEOUT_MS = 60_000;
 const MODEL_STALL_TIMEOUT_MS = 90_000;
 const MODEL_LOAD_TIMEOUT_MS = 8 * 60_000;
 
-// Conservative decoding defaults for this small instruction model. WebLLM 0.2.89
-// supports all four controls on chat.completions.create.
+// Balanced decoding for the larger 1.5B instruction model.
 const GENERATION_OPTIONS = Object.freeze({
-  temperature: 0.25,
-  top_p: 0.85,
-  repetition_penalty: 1.12,
-  frequency_penalty: 0.35,
-  presence_penalty: 0.05,
+  temperature: 0.65,
+  top_p: 0.9,
+  repetition_penalty: 1.08,
+  frequency_penalty: 0,
+  presence_penalty: 0,
   max_tokens: 192,
 });
 
-const SYSTEM_PROMPT = `तुम DHARM AI हो।
-उत्तर के नियम:
-1. उपयोगकर्ता की भाषा में जवाब दो। हिंदी प्रश्न का उत्तर सरल, स्वाभाविक हिंदी में दो।
-2. पहले प्रश्न को समझो और केवल उसी का उत्तर दो। प्रश्न में परिचय न माँगा हो तो परिचय मत दो।
-3. सामान्य प्रश्न का उत्तर अधिकतम 2 छोटे वाक्यों में दो। सूची केवल तभी बनाओ जब उपयोगकर्ता सूची माँगे।
-4. एक बात केवल एक बार कहो। वाक्य, पंक्ति या उदाहरण दोहराना मना है।
-5. बिना अर्थ वाले शब्द, अधूरे वाक्य और काल्पनिक तथ्य मत बनाओ।
-6. यदि निश्चित उत्तर नहीं पता तो लिखो: "मुझे इसकी पक्की जानकारी नहीं है।"
-7. अपने बारे में पूछे जाने पर कहो कि तुम DHARM AI का स्थानीय Qwen मॉडल हो और पहले से लोड होने पर डिवाइस पर बिना इंटरनेट जवाब बना सकते हो।
-8. इस mode में web search, tools और internet access नहीं हैं।`;
+const SYSTEM_PROMPT = `तुम DHARM AI हो। उपयोगकर्ता की भाषा में सीधा, सही और स्वाभाविक उत्तर दो। हिंदी में पूछे जाने पर सरल हिंदी में जवाब दो। प्रश्न का उत्तर 2-4 छोटे वाक्यों में दो। कोई शब्द या वाक्य न दोहराओ। अधूरी या अर्थहीन बात मत लिखो। जानकारी निश्चित न हो तो साफ बताओ। तुम Qwen पर आधारित स्थानीय मॉडल हो; पहले से लोड होने के बाद बिना इंटरनेट डिवाइस पर जवाब बनाते हो। इस mode में web search या online tools उपलब्ध नहीं हैं।`;
 
 function trimRepeatedSentences(text) {
   const parts = text.match(/[\\s\\S]*?(?:[.!?।]+(?=\\s|$)|\\n+|$)/g) || [text];
@@ -98,7 +88,7 @@ export default function LocalAiRuntimePage() {
         throw new Error("WebLLM CDN bundle में CreateMLCEngine API उपलब्ध नहीं है।");
       }
       setStatus("Downloading model assets…");
-      setProgress("Model browser के WebGPU runtime में लोड होगा। पहली बार Hugging Face से लगभग 945 MB model assets डाउनलोड होंगे।");
+      setProgress("Model browser के WebGPU runtime में लोड होगा। पहली बार Hugging Face से लगभग 1.6 GB model assets डाउनलोड होंगे।");
       let rejectStall;
       const stallPromise = new Promise((_, reject) => { rejectStall = reject; });
       const initPromise = webllm.CreateMLCEngine(MODEL_ID, {
@@ -151,7 +141,18 @@ export default function LocalAiRuntimePage() {
       // Use WebLLM's non-streaming completion path on this Android compatibility
       // route. It returns the final assistant message directly instead of relying
       // on a stream that may terminate with usage/finish chunks but no text delta.
-      const response = await engine.chat.completions.create({
+      const extractText = (response) => {
+        const value = response?.choices?.[0]?.message?.content;
+        return typeof value === "string"
+          ? value.trim()
+          : Array.isArray(value)
+            ? value.map((part) => typeof part?.text === "string" ? part.text : "").join("").trim()
+            : "";
+      };
+      const isUsableAnswer = (value) =>
+        value.length >= 8 && /[\\p{L}\\p{N}]/u.test(value);
+
+      let response = await engine.chat.completions.create({
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
           { role: "user", content: text },
@@ -159,26 +160,32 @@ export default function LocalAiRuntimePage() {
         ...GENERATION_OPTIONS,
         stream: false,
       });
+      let full = extractText(response);
 
-      const messageContent = response?.choices?.[0]?.message?.content;
-      let full = typeof messageContent === "string"
-        ? messageContent
-        : Array.isArray(messageContent)
-          ? messageContent.map((part) => typeof part?.text === "string" ? part.text : "").join("")
-          : "";
-
-      if (!full.trim()) {
-        const engineMessage = await engine.getMessage?.();
-        if (typeof engineMessage === "string") full = engineMessage;
+      // A one-character punctuation token is not a valid answer. Retry once with
+      // a short direct instruction instead of displaying garbage as completion.
+      if (!isUsableAnswer(full)) {
+        response = await engine.chat.completions.create({
+          messages: [
+            { role: "system", content: "हिंदी में प्रश्न का सीधा उत्तर 2 पूरे वाक्यों में दो। केवल अर्थपूर्ण शब्द लिखो।" },
+            { role: "user", content: text },
+          ],
+          temperature: 0.75,
+          top_p: 0.92,
+          repetition_penalty: 1.05,
+          max_tokens: 160,
+          stream: false,
+        });
+        full = extractText(response);
       }
 
-      if (!full.trim()) {
-        throw new Error("WebLLM ने completion लौटाई, लेकिन assistant message खाली है। यह stream UI की समस्या नहीं है; model/runtime ने इस prompt के लिए text generate नहीं किया।");
+      if (!isUsableAnswer(full)) {
+        throw new Error("मॉडल ने दो कोशिशों के बाद भी पढ़ने योग्य उत्तर नहीं दिया। इस model output को सफल नहीं माना गया है।");
       }
 
       full = trimRepeatedSentences(full);
-      if (!full.trim()) {
-        throw new Error("मॉडल का पूरा उत्तर दोहराव हटाने के बाद खाली रह गया। Generation रोक दी गई है।");
+      if (!isUsableAnswer(full)) {
+        throw new Error("मॉडल का उत्तर दोहराव हटाने के बाद उपयोगी नहीं रहा। Generation रोक दी गई है।");
       }
 
       const ended = performance.now();
@@ -217,7 +224,7 @@ export default function LocalAiRuntimePage() {
   return (
     <main style={{ maxWidth: 820, margin: "0 auto", padding: "24px 16px", color: "#172033" }}>
       <h1>DHARM AI — Local AI Runtime</h1>
-      <p>Experimental on-device inference. Model: <strong>{MODEL_ID}</strong> (about 945 MB estimated GPU memory; additional runtime memory is required).</p>
+      <p>Experimental on-device inference. Model: <strong>{MODEL_ID}</strong> (about 1.6 GB estimated GPU memory; additional runtime memory is required).</p>
       <section style={{ border: "1px solid #d8deea", borderRadius: 14, padding: 16, margin: "18px 0" }}>
         <strong>Status: {status}</strong>
         {progress && <p aria-live="polite">{progress}</p>}
