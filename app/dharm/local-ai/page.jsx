@@ -18,15 +18,29 @@ const GENERATION_OPTIONS = Object.freeze({
   max_tokens: 192,
 });
 
-const SYSTEM_PROMPT = `तुम DHARM AI हो, एक छोटा on-device AI assistant।
-नियम:
-- उपयोगकर्ता जिस भाषा में पूछे, उसी भाषा में जवाब दो। हिंदी में पूछा हो तो सरल, स्वाभाविक और सही हिंदी में ही जवाब दो।
-- सीधे प्रश्न का उत्तर दो। अपना परिचय तभी दो जब पूछा जाए।
-- छोटे प्रश्न का उत्तर 2 से 5 वाक्यों में दो। अनावश्यक भूमिका, दोहराव और निष्कर्ष मत जोड़ो।
-- एक ही वाक्य, शब्द-समूह या विचार दोबारा मत लिखो। यदि उत्तर पूरा हो गया है तो वहीं रुक जाओ।
-- अर्थहीन, टूटे हुए या अनुमान से बने शब्द मत लिखो। जानकारी न हो तो साफ कहो कि पता नहीं।
-- अपने बारे में केवल इतना कहो: तुम इस डिवाइस पर WebLLM और Qwen2.5-0.5B मॉडल से स्थानीय रूप से उत्तर बना रहे हो।
-- इस local mode में इंटरनेट, web search या tools उपलब्ध नहीं हैं। offline होने का दावा तभी करो जब मॉडल पहले से लोड हो और नेटवर्क की जरूरत न हो।`;
+const SYSTEM_PROMPT = `तुम DHARM AI हो।
+उत्तर के नियम:
+1. उपयोगकर्ता की भाषा में जवाब दो। हिंदी प्रश्न का उत्तर सरल, स्वाभाविक हिंदी में दो।
+2. पहले प्रश्न को समझो और केवल उसी का उत्तर दो। प्रश्न में परिचय न माँगा हो तो परिचय मत दो।
+3. सामान्य प्रश्न का उत्तर अधिकतम 2 छोटे वाक्यों में दो। सूची केवल तभी बनाओ जब उपयोगकर्ता सूची माँगे।
+4. एक बात केवल एक बार कहो। वाक्य, पंक्ति या उदाहरण दोहराना मना है।
+5. बिना अर्थ वाले शब्द, अधूरे वाक्य और काल्पनिक तथ्य मत बनाओ।
+6. यदि निश्चित उत्तर नहीं पता तो लिखो: "मुझे इसकी पक्की जानकारी नहीं है।"
+7. अपने बारे में पूछे जाने पर कहो कि तुम DHARM AI का स्थानीय Qwen मॉडल हो और पहले से लोड होने पर डिवाइस पर बिना इंटरनेट जवाब बना सकते हो।
+8. इस mode में web search, tools और internet access नहीं हैं।`;
+
+function trimRepeatedSentences(text) {
+  const parts = text.match(/[\\s\\S]*?(?:[.!?।]+(?=\\s|$)|\\n+|$)/g) || [text];
+  const seen = new Set();
+  let clean = "";
+  for (const part of parts) {
+    const key = part.toLocaleLowerCase("hi").replace(/[\\p{P}\\p{S}\\s]+/gu, " ").trim();
+    if (key.length >= 18 && seen.has(key)) break;
+    if (key.length >= 18) seen.add(key);
+    clean += part;
+  }
+  return clean.trimEnd();
+}
 
 export default function LocalAiRuntimePage() {
   const engineRef = useRef(null);
@@ -137,18 +151,27 @@ export default function LocalAiRuntimePage() {
         stream: true,
       });
       let full = "";
+      let repetitionStopped = false;
       for await (const chunk of stream) {
         const token = chunk.choices?.[0]?.delta?.content || "";
         if (token) {
           if (firstTokenAt === null) firstTokenAt = performance.now();
           full += token;
+          const cleaned = trimRepeatedSentences(full);
+          if (cleaned.length < full.trimEnd().length) {
+            full = cleaned;
+            repetitionStopped = true;
+            try { await engineRef.current?.interruptGenerate?.(); } catch {}
+            if (mountedRef.current) setOutput(full);
+            break;
+          }
           if (mountedRef.current) setOutput(full);
         }
       }
       const ended = performance.now();
       if (mountedRef.current) {
         setMetrics({ firstTokenMs: firstTokenAt === null ? null : Math.round(firstTokenAt - started), totalMs: Math.round(ended - started), characters: full.length });
-        setStatus("Generation complete — local only");
+        setStatus(repetitionStopped ? "Stopped repeated output — local only" : "Generation complete — local only");
       }
     } catch (e) {
       if (mountedRef.current) {
