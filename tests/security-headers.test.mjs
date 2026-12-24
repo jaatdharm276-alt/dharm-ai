@@ -84,6 +84,15 @@ test("local inference applies Hindi-focused instructions and WebLLM repetition c
   }
 });
 
+
+test("local inference trims repeated Hindi sentences and stops duplicate streaming output", () => {
+  assert.ok(localRuntimeSource.includes("function trimRepeatedSentences(text)"));
+  assert.ok(localRuntimeSource.includes("const cleaned = trimRepeatedSentences(full)"));
+  assert.ok(localRuntimeSource.includes("interruptGenerate?.()"));
+  assert.ok(localRuntimeSource.includes("Stopped repeated output — local only"));
+  assert.ok(localRuntimeSource.includes("सामान्य प्रश्न का उत्तर अधिकतम 2 छोटे वाक्यों में दो"));
+});
+
 test("proxy forwards nonce-bearing CSP to Next rendering and browser", () => {
   assert.match(proxySource, /requestHeaders\.set\("Content-Security-Policy", csp\)/);
   assert.match(proxySource, /requestHeaders\.set\("x-nonce", nonce\)/);
