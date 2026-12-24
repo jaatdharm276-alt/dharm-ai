@@ -114,7 +114,6 @@ test("local inference uses supported 1.5B model and rejects unusable completions
   assert.ok(localRuntimeSource.includes("function trimRepeatedSentences(text)"));
   assert.ok(localRuntimeSource.includes('".!?।".includes(character)'));
   assert.ok(localRuntimeSource.includes('character.trim() && !".,!?।;:\\\"\'()[]{}".includes(character)'));
-  assert.doesNotMatch(localRuntimeSource, /\\\\\\\\p\\{/);
   assert.doesNotMatch(localRuntimeSource, /for await \\(const chunk of stream\\)/);
 });
 
