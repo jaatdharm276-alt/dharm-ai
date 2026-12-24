@@ -73,6 +73,7 @@ export default function LocalAiRuntimePage() {
     let stallTimer = null;
     let loadTimer = null;
     let runtimeTimer = null;
+    let restoreFetch = null;
     try {
       if (!window.isSecureContext || !navigator.gpu) {
         throw new Error("HTTPS और WebGPU support वाला browser (पहले Chrome Android) जरूरी है।");
@@ -139,25 +140,19 @@ export default function LocalAiRuntimePage() {
       };
 
       window.fetch = retryingFetch;
-      let initPromise;
-      try {
-        initPromise = webllm.CreateMLCEngine(MODEL_ID, {
-          appConfig,
-          initProgressCallback: (report) => {
-            if (!mountedRef.current) return;
-            clearTimeout(stallTimer);
-            setProgress(report?.text || "Model initialization आगे बढ़ रही है…");
-            setStatus("Downloading / loading model…");
-            stallTimer = setTimeout(() => {
-              rejectStall(new Error("5 मिनट से model progress नहीं आई। पहले से cached model files सुरक्षित हैं; नेटवर्क स्थिर होने पर केवल missing file retry होगी।"));
-            }, MODEL_STALL_TIMEOUT_MS);
-          },
-        });
-      } finally {
-        // Restore the page fetch as soon as WebLLM has synchronously started its
-        // initialization; fetch calls already created keep the retry wrapper.
-        window.fetch = originalFetch;
-      }
+      restoreFetch = () => { window.fetch = originalFetch; };
+      const initPromise = webllm.CreateMLCEngine(MODEL_ID, {
+        appConfig,
+        initProgressCallback: (report) => {
+          if (!mountedRef.current) return;
+          clearTimeout(stallTimer);
+          setProgress(report?.text || "Model initialization आगे बढ़ रही है…");
+          setStatus("Downloading / loading model…");
+          stallTimer = setTimeout(() => {
+            rejectStall(new Error("5 मिनट से model progress नहीं आई। पहले से cached model files सुरक्षित हैं; नेटवर्क स्थिर होने पर केवल missing file retry होगी।"));
+          }, MODEL_STALL_TIMEOUT_MS);
+        },
+      });
       const timeoutPromise = new Promise((_, reject) => {
         loadTimer = setTimeout(() => reject(new Error("Model load ने 20 मिनट की सीमा पार कर दी। पहले से cached files नहीं हटाई गईं; नेटवर्क या device memory की सीमा हो सकती है।")), MODEL_LOAD_TIMEOUT_MS);
       });
@@ -177,6 +172,7 @@ export default function LocalAiRuntimePage() {
       clearTimeout(stallTimer);
       clearTimeout(loadTimer);
       clearTimeout(runtimeTimer);
+      restoreFetch?.();
       if (mountedRef.current) setBusy(false);
     }
   }
