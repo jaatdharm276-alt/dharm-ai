@@ -66,6 +66,24 @@ test("local model initialization uses Android-compatible engine with bounded loa
   assert.ok(!localRuntimeSource.includes("new Worker("), "runtime should not use the failing external module worker");
 });
 
+
+test("local inference applies Hindi-focused instructions and WebLLM repetition controls", () => {
+  for (const source of [
+    "तुम DHARM AI हो, एक छोटा on-device AI assistant।",
+    "सरल, स्वाभाविक और सही हिंदी में ही जवाब दो।",
+    "एक ही वाक्य, शब्द-समूह या विचार दोबारा मत लिखो।",
+    "temperature: 0.25",
+    "top_p: 0.85",
+    "repetition_penalty: 1.12",
+    "frequency_penalty: 0.35",
+    "presence_penalty: 0.05",
+    "max_tokens: 192",
+    "...GENERATION_OPTIONS",
+  ]) {
+    assert.ok(localRuntimeSource.includes(source), `missing Hindi quality control: ${source}`);
+  }
+});
+
 test("proxy forwards nonce-bearing CSP to Next rendering and browser", () => {
   assert.match(proxySource, /requestHeaders\.set\("Content-Security-Policy", csp\)/);
   assert.match(proxySource, /requestHeaders\.set\("x-nonce", nonce\)/);
