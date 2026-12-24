@@ -6,6 +6,7 @@ import { buildCsp } from "../lib/csp.mjs";
 
 const proxySource = await readFile(new URL("../proxy.js", import.meta.url), "utf8");
 const rootLayout = await readFile(new URL("../app/layout.js", import.meta.url), "utf8");
+const localRuntimeSource = await readFile(new URL("../app/dharm/local-ai/page.jsx", import.meta.url), "utf8");
 
 test("baseline security headers remain enforced without duplicate static CSP", async () => {
   const rules = await nextConfig.headers();
@@ -33,19 +34,31 @@ test("unsafe-eval is development-only", () => {
   assert.doesNotMatch(buildCsp("bm9uY2U=", false), /'unsafe-eval'/);
 });
 
-test("Hugging Face model storage and Xet redirect hosts are allowed for local inference", () => {
+test("Hugging Face current regional model download hosts are allowed", () => {
   const policy = buildCsp("bm9uY2U=", false);
   for (const host of [
     "https://huggingface.co",
-    "https://cas-bridge.xethub.hf.co",
+    "https://hf.co",
     "https://cas-server.xethub.hf.co",
+    "https://cas-server.xethub-eu.hf.co",
     "https://transfer.xethub.hf.co",
+    "https://transfer.xethub-eu.hf.co",
     "https://us.aws.cdn.hf.co",
     "https://us.gcp.cdn.hf.co",
     "https://cdn-lfs-us-1.hf.co",
+    "https://cdn-lfs-eu-1.hf.co",
   ]) {
     assert.ok(policy.includes(host), host);
   }
+});
+
+test("local model initialization has bounded runtime, stalled-progress, and total-load failures", () => {
+  assert.match(localRuntimeSource, /RUNTIME_TIMEOUT_MS = 60_000/);
+  assert.match(localRuntimeSource, /MODEL_STALL_TIMEOUT_MS = 90_000/);
+  assert.match(localRuntimeSource, /MODEL_LOAD_TIMEOUT_MS = 8 \* 60_000/);
+  assert.match(localRuntimeSource, /worker\.addEventListener\("error"/);
+  assert.match(localRuntimeSource, /worker\.addEventListener\("messageerror"/);
+  assert.match(localRuntimeSource, /Promise\.race\(\[initPromise, workerFailure, timeoutPromise\]\)/);
 });
 
 test("proxy forwards nonce-bearing CSP to Next rendering and browser", () => {
