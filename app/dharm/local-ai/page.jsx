@@ -20,16 +20,18 @@ const GENERATION_OPTIONS = Object.freeze({
 const SYSTEM_PROMPT = `तुम DHARM AI हो। उपयोगकर्ता की भाषा में सीधा, सही और स्वाभाविक उत्तर दो। हिंदी में पूछे जाने पर सरल हिंदी में जवाब दो। प्रश्न का उत्तर 2-4 छोटे वाक्यों में दो। कोई शब्द या वाक्य न दोहराओ। अधूरी या अर्थहीन बात मत लिखो। जानकारी निश्चित न हो तो साफ बताओ। तुम Qwen पर आधारित स्थानीय मॉडल हो; पहले से लोड होने के बाद बिना इंटरनेट डिवाइस पर जवाब बनाते हो। इस mode में web search या online tools उपलब्ध नहीं हैं।`;
 
 function trimRepeatedSentences(text) {
-  const parts = text.match(/[\\s\\S]*?(?:[.!?।]+(?=\\s|$)|\\n+|$)/g) || [text];
+  const parts = text.split(/(?<=[.!?।])\\s+/u);
   const seen = new Set();
-  let clean = "";
+  const clean = [];
   for (const part of parts) {
-    const key = part.toLocaleLowerCase("hi").replace(/[\\p{P}\\p{S}\\s]+/gu, " ").trim();
+    const key = part.toLocaleLowerCase("hi")
+      .replace(/[.,!?।;:"'()[\\]{}\\s]+/gu, "")
+      .trim();
     if (key.length >= 18 && seen.has(key)) break;
     if (key.length >= 18) seen.add(key);
-    clean += part;
+    clean.push(part);
   }
-  return clean.trimEnd();
+  return clean.join(" ").trim();
 }
 
 export default function LocalAiRuntimePage() {
@@ -163,7 +165,7 @@ export default function LocalAiRuntimePage() {
             : "";
       };
       const isUsableAnswer = (value) =>
-        value.length >= 8 && /[\\p{L}\\p{N}]/u.test(value);
+        typeof value === "string" && value.trim().length >= 8;
 
       let response = await engine.chat.completions.create({
         messages: [
