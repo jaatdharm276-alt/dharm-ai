@@ -90,11 +90,11 @@ test("local inference keeps Hindi instructions and bounded WebLLM decoding contr
   }
 
   for (const setting of [
-    "temperature: 0.25",
-    "top_p: 0.85",
-    "repetition_penalty: 1.12",
-    "frequency_penalty: 0.35",
-    "presence_penalty: 0.05",
+    "temperature: 0.65",
+    "top_p: 0.9",
+    "repetition_penalty: 1.08",
+    "frequency_penalty: 0",
+    "presence_penalty: 0",
     "max_tokens: 192",
     "...GENERATION_OPTIONS",
   ]) {
@@ -103,14 +103,15 @@ test("local inference keeps Hindi instructions and bounded WebLLM decoding contr
 });
 
 
-test("local inference uses final WebLLM completion content and rejects blank answers", () => {
+test("local inference uses supported 1.5B model and rejects unusable completions", () => {
+  assert.ok(localRuntimeSource.includes("Qwen2.5-1.5B-Instruct-q4f16_1-MLC"));
   assert.ok(localRuntimeSource.includes("stream: false"));
   assert.ok(localRuntimeSource.includes("response?.choices?.[0]?.message?.content"));
-  assert.ok(localRuntimeSource.includes("engine.getMessage?.()"));
-  assert.ok(localRuntimeSource.includes("if (!full.trim())"));
-  assert.ok(localRuntimeSource.includes("assistant message खाली है"));
+  assert.ok(localRuntimeSource.includes("isUsableAnswer"));
+  assert.ok(localRuntimeSource.includes("value.length >= 8"));
+  assert.ok(localRuntimeSource.includes("दो कोशिशों के बाद भी पढ़ने योग्य उत्तर नहीं दिया"));
+  assert.ok(localRuntimeSource.includes("temperature: 0.75"));
   assert.ok(localRuntimeSource.includes("function trimRepeatedSentences(text)"));
-  assert.ok(localRuntimeSource.includes("सामान्य प्रश्न का उत्तर अधिकतम 2 छोटे वाक्यों में दो"));
   assert.doesNotMatch(localRuntimeSource, /for await \\(const chunk of stream\\)/);
 });
 
