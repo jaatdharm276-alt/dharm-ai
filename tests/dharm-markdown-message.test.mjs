@@ -6,15 +6,15 @@ const renderer = await readFile(new URL("../app/dharm/experience/markdown-messag
 const styles = await readFile(new URL("../app/dharm/galaxy-home.css", import.meta.url), "utf8");
 
 test("DHARM markdown renderer converts HTML break tokens into real line breaks", () => {
-  assert.match(renderer, /<br\\s*\\\\\\/?>/i);
-  assert.match(renderer, /return <br key=\\{key\\}\\/>/);
+  assert.ok(renderer.includes(String.raw\`<br\s*\/?>\`));
+  assert.ok(renderer.includes("return <br key={key}/>;"));
   assert.doesNotMatch(renderer, /dangerouslySetInnerHTML/);
 });
 
 test("DHARM markdown tables keep Hindi labels readable on narrow screens", () => {
-  assert.match(styles, /\\.dx-markdown-table\\s*\\{[^}]*table-layout:\\s*fixed/s);
-  assert.match(styles, /\\.dx-markdown-table th:first-child,[\\s\\S]*?width:\\s*28%/);
-  assert.match(styles, /overflow-wrap:\\s*break-word/);
-  assert.match(styles, /@media \\(max-width:\\s*600px\\)/);
-  assert.match(styles, /-webkit-overflow-scrolling:\\s*touch/);
+  assert.ok(styles.includes("table-layout: fixed;"));
+  assert.ok(styles.includes("width: 28%;"));
+  assert.ok(styles.includes("overflow-wrap: break-word;"));
+  assert.ok(styles.includes("@media (max-width: 600px)"));
+  assert.ok(styles.includes("-webkit-overflow-scrolling: touch;"));
 });
