@@ -48,7 +48,7 @@ export default function MarkdownMessage({ content }) {
       i += 2;
       const rows = [];
       while (i < lines.length && lines[i].includes("|") && lines[i].trim()) rows.push(cells(lines[i++]));
-      blocks.push(<div className="dx-table-wrap" key={"table-" + i}><table className="dx-markdown-table"><thead><tr>{headers.map((cell, n) => <th key={n}>{renderInline(cell, "th-" + n)}</th>)}</tr></thead><tbody>{rows.map((row, r) => <tr key={r}>{headers.map((_, n) => <td key={n}>{renderInline(row[n] || "", "td-" + r + "-" + n)}</td>)}</tr>)}</tbody></table></div>);
+      blocks.push(<div className="dx-table-wrap" key={"table-" + i}><table className={"dx-markdown-table dx-markdown-table-cols-" + headers.length}><thead><tr>{headers.map((cell, n) => <th key={n}>{renderInline(cell, "th-" + n)}</th>)}</tr></thead><tbody>{rows.map((row, r) => <tr key={r}>{headers.map((_, n) => <td key={n}>{renderInline(row[n] || "", "td-" + r + "-" + n)}</td>)}</tr>)}</tbody></table></div>);
       continue;
     }
 

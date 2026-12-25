@@ -68,3 +68,16 @@ test("DHARM markdown renderer keeps explicit breaks and responsive table sizing"
   assert.ok(styles.includes("table-layout: fixed;"));
   assert.ok(styles.includes("width: 28%;"));
 });
+
+
+test("DHARM markdown tables use column-count-specific widths on mobile", async () => {
+  const renderer = await readFile(new URL("../app/dharm/experience/markdown-message.jsx", import.meta.url), "utf8");
+  const styles = await readFile(new URL("../app/dharm/galaxy-home.css", import.meta.url), "utf8");
+  assert.ok(renderer.includes('dx-markdown-table-cols-" + headers.length'));
+  assert.ok(styles.includes("min-width: 520px;"));
+  assert.ok(styles.includes("dx-markdown-table-cols-3"));
+  assert.ok(styles.includes("width: 25%;"));
+  assert.ok(styles.includes("width: 22%;"));
+  assert.ok(styles.includes("width: 53%;"));
+  assert.ok(styles.includes("overflow-y: hidden;"));
+});
