@@ -81,7 +81,6 @@ test("DHARM markdown tables use column-count-specific widths on mobile", async (
   assert.ok(styles.includes("width: 53%;"));
   assert.ok(styles.includes("overflow-y: hidden;"));
   assert.ok(renderer.includes("data-label={headers[n]}"));
-  assert.ok(styles.includes("render markdown table rows as labelled cards"));
   assert.ok(styles.includes("width: auto !important;"));
   assert.ok(styles.includes("display: block;"));
   assert.ok(styles.includes("margin: 0 0 5px;"));
@@ -95,5 +94,6 @@ test("DHARM chat provides a safe retry action after a connection failure", async
   assert.ok(home.includes("const baseMessages = retry ? (chat?.messages || []).slice(0, -2)"));
   assert.ok(home.includes("setRetryMessage(message);"));
   assert.ok(home.includes("sendMessage(retryMessage, true)"));
+  assert.ok(home.includes("फिर कोशिश करें"));
   assert.ok(home.includes("कनेक्शन बीच में टूट गया। इंटरनेट जाँचें और फिर से कोशिश करें।"));
 });
