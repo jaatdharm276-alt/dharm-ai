@@ -25,6 +25,7 @@ export default function DharmGalaxyHome() {
   const [indiaClock, setIndiaClock] = useState("");
   const [indiaDate, setIndiaDate] = useState("");
   const [error, setError] = useState("");
+  const [retryMessage, setRetryMessage] = useState("");
   const [voiceSupported, setVoiceSupported] = useState(false);
   const [listening, setListening] = useState(false);
   const [ready, setReady] = useState(false);
@@ -124,7 +125,7 @@ export default function DharmGalaxyHome() {
     const id = makeId();
     setChats(old => [{ id, title: "नई बातचीत", messages: [], updatedAt: Date.now(), pinned: false, archived: false, projectId: null }, ...old]);
     setActiveId(id);
-    setInput(""); setError(""); setNotice(""); setBusy(false); setStatus("Ready");
+    setInput(""); setError(""); setRetryMessage(""); setNotice(""); setBusy(false); setStatus("Ready");
     setDrawerOpen(false); setChatMenuOpen(false); setSearchOpen(false);
     stickToBottom.current = true;
   }
@@ -132,10 +133,10 @@ export default function DharmGalaxyHome() {
   function selectChat(id) {
     if (busy) readerRef.current?.cancel?.().catch?.(() => {});
     setActiveId(id); setDrawerOpen(false); setChatMenuOpen(false); setSearchOpen(false);
-    setError(""); setBusy(false); stickToBottom.current = true;
+    setError(""); setRetryMessage(""); setBusy(false); stickToBottom.current = true;
   }
 
-  const sendMessage = useCallback(async (raw = input) => {
+  const sendMessage = useCallback(async (raw = input, retry = false) => {
     const message = String(raw || "").trim();
     if (!message || busy) return;
     let chatId = activeId;
@@ -145,8 +146,9 @@ export default function DharmGalaxyHome() {
       setChats(old => [{ id: chatId, title: message.slice(0, 48), messages: [], updatedAt: Date.now(), pinned: false, archived: false, projectId: null }, ...old]);
     }
     const chat = chats.find(c => c.id === chatId);
-    const prior = (chat?.messages || []).slice(-20).map(({ role, content }) => ({ role, content }));
-    const initial = [...(chat?.messages || []), { role: "user", content: message }, { role: "assistant", content: "" }];
+    const baseMessages = retry ? (chat?.messages || []).slice(0, -2) : (chat?.messages || []);
+    const prior = baseMessages.slice(-20).map(({ role, content }) => ({ role, content }));
+    const initial = [...baseMessages, { role: "user", content: message }, { role: "assistant", content: "" }];
     setChats(old => {
       const exists = old.some(c => c.id === chatId);
       const next = exists
@@ -154,7 +156,7 @@ export default function DharmGalaxyHome() {
         : [{ id: chatId, title: message.slice(0, 48), messages: initial, updatedAt: Date.now(), pinned: false, archived: false, projectId: null }, ...old];
       return next;
     });
-    setInput(""); setError(""); setNotice(""); setBusy(true);
+    setInput(""); setError(""); setRetryMessage(""); setNotice(""); setBusy(true);
     const selectedMode = selectDharmTaskMode(message);
     setStatus(selectedMode === "agent" ? "Agent is working" : "Thinking");
     stickToBottom.current = true;
@@ -186,8 +188,11 @@ export default function DharmGalaxyHome() {
       parseFrames(decoder.decode() + "\n\n");
       if (!full.trim()) append("इस बार उपयोगी जवाब प्राप्त नहीं हुआ। कृपया दोबारा प्रयास करें।");
       setStatus("Ready");
+      setRetryMessage("");
     } catch (cause) {
-      setError(cause?.message || "Request पूरा नहीं हो पाया। कृपया दोबारा प्रयास करें।");
+      const networkFailure = cause?.name === "TypeError" || /failed to fetch|networkerror|load failed/i.test(String(cause?.message || ""));
+      setError(networkFailure ? "कनेक्शन बीच में टूट गया। इंटरनेट जाँचें और फिर से कोशिश करें।" : (cause?.message || "Request पूरा नहीं हो पाया। कृपया दोबारा प्रयास करें।"));
+      setRetryMessage(message);
       setChats(old => old.map(c => c.id === chatId ? { ...c, messages: c.messages.map((m, i) => i === c.messages.length - 1 && !m.content ? { ...m, content: "माफ़ कीजिए, अभी जवाब प्राप्त नहीं हो पाया। कृपया थोड़ी देर बाद दोबारा प्रयास करें।" } : m) } : c));
       setStatus("Connection issue");
     } finally { setBusy(false); readerRef.current = null; textareaRef.current?.focus(); }
@@ -319,7 +324,7 @@ export default function DharmGalaxyHome() {
         </div>
         <div className="dc-compose-area">
           {notice && <div className="dc-notice" role="status"><span>{notice}</span><button type="button" onClick={() => setNotice("")} aria-label="Dismiss">×</button></div>}
-          {error && <p className="dc-error" role="alert">{error}</p>}
+          {error && <div className="dc-error" role="alert"><span>{error}</span>{retryMessage && <button type="button" onClick={() => sendMessage(retryMessage, true)} disabled={busy}>फिर कोशिश करें</button>}</div>}
           <form className="dc-composer" onSubmit={e => { e.preventDefault(); sendMessage(); }}>
             <textarea ref={textareaRef} value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }} placeholder="DHARM AI से कुछ भी पूछें" aria-label="Message DHARM AI" rows={1} maxLength={12000} disabled={busy} />
             <button type="button" className={"dc-icon-button dc-mic " + (listening ? "listening" : "")} onClick={toggleMic} aria-label={listening ? "Stop voice input" : "Start voice input"} disabled={!voiceSupported || busy}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg></button>
