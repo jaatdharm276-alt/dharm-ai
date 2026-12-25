@@ -18,7 +18,7 @@ import { getCreatorAnswer } from "../../../lib/orion-identity.mjs";
 import { getDharmProjectFactsAnswer } from "../../../lib/dharm-project-facts.mjs";
 import { getHanumanChalisaResponse } from "../../../lib/orion-hanuman-chalisa.mjs";
 import { validateAgentToolArgs, summarizeToolResult } from "../../../lib/orion-agent-guardrails.mjs";
-import { appendRelevantSourceCitations, buildAgentEvidenceAnswer, buildNewsDigestAnswer, buildObjectiveSearchQuery, enrichThenFilterAgentSources, filterRelevantAgentSources, isCurrentNewsObjective } from "../../../lib/orion-agent-evidence.mjs";
+import { appendRelevantSourceCitations, buildAgentEvidenceAnswer, buildCurrentNewsFallbackAnswer, buildNewsDigestAnswer, buildObjectiveSearchQuery, enrichThenFilterAgentSources, filterRelevantAgentSources, isCurrentNewsObjective } from "../../../lib/orion-agent-evidence.mjs";
 import { fetchEditorialNewsSources } from "../../../lib/orion-news-fallback.mjs";
 import { buildVerifierEvidenceSummary, parseVerifierOutput, runVerifierWithRetry } from "../../../lib/orion-agent-verifier.mjs";
 import { getAvailableAgentTools } from "../../../lib/orion-agent-tools.mjs";
@@ -1365,7 +1365,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
         code: String(error?.code || "UNKNOWN").slice(0, 80),
         status: error?.providerStatus || error?.status || null,
       });
-      const newsDigest = buildNewsDigestAnswer({ toolResults: collectedToolResults, objective: context.searchResults?.searchObjective || message });
+      const newsDigest = buildCurrentNewsFallbackAnswer({ toolResults: collectedToolResults, searchObjective: context.searchResults?.searchObjective, message });
       if (newsDigest) return { answer: newsDigest, partial: false, diagnostic: { kind: "grounded_news_digest", verifierUnavailable: true } };
       return {
         answer: buildPartialRecoveryAnswer({ draft, toolResults: collectedToolResults, failureStage: "verification", brand, objective: context.searchResults?.searchObjective || message, verificationDiagnostic: { kind: "provider_error", code: String(error?.code || "UNKNOWN").slice(0, 80), status: error?.providerStatus || error?.status || null } }),
@@ -1377,15 +1377,13 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
     const output = String(verification.findings || "").trim();
     const { verdict, answer } = parseVerifierOutput(output);
     if (verdict === "PASS" && answer) return { answer: appendRelevantSourceCitations(answer, collectedToolResults, message), partial: false };
-    // Search planning expands short Hinglish requests (for example, "Aaj ki
-    // live news batao") into a topical objective. Use that same objective for
-    // relevance filtering here; filtering only against the short chat message
-    // drops valid headlines and incorrectly exposes the raw partial-recovery
-    // dump, even though usable news sources were already collected.
-    const newsObjective = context.searchResults?.searchObjective || message;
-    const newsDigest = buildNewsDigestAnswer({
+    // Use the expanded search objective for source relevance filtering. Short
+    // Hinglish prompts such as "Aaj ki live news batao" otherwise drop valid
+    // headlines and leak the raw partial-recovery evidence dump.
+    const newsDigest = buildCurrentNewsFallbackAnswer({
       toolResults: collectedToolResults,
-      objective: newsObjective,
+      searchObjective: context.searchResults?.searchObjective,
+      message,
     });
     if (newsDigest) {
       return {
