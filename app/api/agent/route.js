@@ -1322,11 +1322,12 @@ async function runAgent(body, request, brand = "ORION AI") {
       .slice(0, 10);
     const compactEvidence = buildVerifierEvidenceSummary(searchResults, 14_000);
     const newsVerifierGuidance = isCurrentNewsObjective(message)
-      ? "\\nCURRENT-NEWS OUTPUT RULES: Answer in natural Hindi/Hinglish matching the user's wording. Translate English headlines into concise, accurate Hindi instead of copying raw English titles. Give 5–8 distinct headlines when the evidence supports them; never pad the list. For each item, write one short factual summary grounded only in its supplied title/snippet, then show publisher and publication time converted to Asia/Kolkata (IST). Use a clean numbered list and markdown links with the exact supplied URLs. Do not expose labels like 'स्रोत-अंश', raw metadata, or long copied snippets. State briefly that headlines are publisher reports and have not been independently fact-checked.\\n"
+      ? "\nCURRENT-NEWS OUTPUT RULES: Answer in natural Hindi/Hinglish matching the user's wording. Translate English headlines into concise, accurate Hindi instead of copying raw English titles. Give 5–8 distinct headlines when the evidence supports them; never pad the list. For each item, write one short factual summary grounded only in its supplied title/snippet, then show publisher and publication time converted to Asia/Kolkata (IST). Use a clean numbered list and markdown links with the exact supplied URLs. Do not expose labels like 'स्रोत-अंश', raw metadata, or long copied snippets. State briefly that headlines are publisher reports and have not been independently fact-checked.\n"
       : "";
     let verification;
     try {
-      verification = await runVerifierWithRetry(() => runSpecialist(        "verifier",
+      verification = await runVerifierWithRetry(() => runSpecialist(
+        "verifier",
         `SOURCE EVIDENCE (use exact URLs below; do not invent or alter them):
 ${compactEvidence}
 
@@ -1346,7 +1347,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
           // Avoid optional reasoning/JSON-mode fields that can trigger HTTP
           // 400 on provider/model combinations.
           temperature: 0.2,
-          max_tokens: 700,
+          max_tokens: isCurrentNewsObjective(message) ? 1400 : 700,
         },
         brand
       ), {
