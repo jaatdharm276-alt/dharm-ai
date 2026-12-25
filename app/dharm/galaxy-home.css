@@ -80,7 +80,7 @@
 .dc-read-aloud { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
 .dc-read-aloud input { accent-color: #333; }
 .dc-hint { margin-left: auto; }
-.dc-error { margin: 0 0 7px; padding: 8px 11px; border-radius: 8px; background: #fff4f2; color: #a33425; font-size: 12px; }
+.dc-error { display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 7px;padding:8px 11px;border-radius:8px;background:#fff4f2;color:#a33425;font-size:12px; }\n.dc-error button { flex:0 0 auto;border:1px solid #dca59e;border-radius:999px;padding:6px 11px;background:#fff;color:#8f2e22;font:inherit;font-weight:700;cursor:pointer; }\n.dc-error button:disabled { opacity:.55;cursor:wait; }
 .dc-footer { padding: 8px 16px 14px; color: #85858c; text-align: center; font-size: 11px; }
 @media (min-width: 900px) {
   .dc-messages { padding-top: 36px; }
