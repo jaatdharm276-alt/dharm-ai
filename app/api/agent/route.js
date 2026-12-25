@@ -1367,6 +1367,8 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
       });
       // Keep the deterministic fallback in the same Markdown shape rendered by
     // the chat client: bold publisher headline plus a separate source link.
+    // Publisher diversity and story-count wording are assembled by the
+    // deterministic news digest helper, then returned only from retrieved evidence.
     const newsDigest = buildCurrentNewsFallbackAnswer({ toolResults: collectedToolResults, searchObjective: context.searchResults?.searchObjective, message });
       if (newsDigest) return { answer: newsDigest, partial: false, diagnostic: { kind: "grounded_news_digest", verifierUnavailable: true } };
       return {
