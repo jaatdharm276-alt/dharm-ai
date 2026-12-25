@@ -540,7 +540,8 @@ test("builds a complete grounded live-news digest when verifier is unavailable",
       toolResults: [{ name: "search_web", result: { results: [source, { ...source }] } }],
     });
     assert.match(answer, /Supreme Court gets two new judges/);
-    assert.match(answer, /\[Supreme Court gets two new judges/);
+    assert.match(answer, /\*\*Supreme Court gets two new judges[^\n]*\*\* — \[मूल खबर पढ़ें\]\(https:\/\/www\.thehindu\.com/);
+    assert.doesNotMatch(answer, /\*\*\[Supreme Court gets two new judges/);
     assert.match(answer, /https:\/\/www\.thehindu\.com/);
     assert.match(answer, /IST/);
     assert.doesNotMatch(answer, /स्रोत-अंश|appointments were notified by the government today/);
@@ -612,7 +613,8 @@ test("builds up to ten distinct clean news headlines and removes publisher page 
       toolResults: [{ name: "search_web", result: { results: sources } }],
     });
     assert.match(answer, /10 उपलब्ध स्रोत/);
-    assert.equal((answer.match(/\*\*\[India government announces national infrastructure update/g) || []).length, 10);
+    assert.equal((answer.match(/\*\*India government announces national infrastructure update[^\n]*\*\* — \[मूल खबर पढ़ें\]/g) || []).length, 10);
+    assert.doesNotMatch(answer, /\*\*\[India government announces national infrastructure update/);
     assert.doesNotMatch(answer, /You are logged in|Loading|LOGOUT|Active Subscription|Subscribe now/);
     assert.doesNotMatch(answer, /आंशिक परिणाम|verdict PARTIAL/i);
   } finally {

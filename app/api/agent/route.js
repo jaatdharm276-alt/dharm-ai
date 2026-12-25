@@ -1365,7 +1365,9 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
         code: String(error?.code || "UNKNOWN").slice(0, 80),
         status: error?.providerStatus || error?.status || null,
       });
-      const newsDigest = buildCurrentNewsFallbackAnswer({ toolResults: collectedToolResults, searchObjective: context.searchResults?.searchObjective, message });
+      // Keep the deterministic fallback in the same Markdown shape rendered by
+    // the chat client: bold publisher headline plus a separate source link.
+    const newsDigest = buildCurrentNewsFallbackAnswer({ toolResults: collectedToolResults, searchObjective: context.searchResults?.searchObjective, message });
       if (newsDigest) return { answer: newsDigest, partial: false, diagnostic: { kind: "grounded_news_digest", verifierUnavailable: true } };
       return {
         answer: buildPartialRecoveryAnswer({ draft, toolResults: collectedToolResults, failureStage: "verification", brand, objective: context.searchResults?.searchObjective || message, verificationDiagnostic: { kind: "provider_error", code: String(error?.code || "UNKNOWN").slice(0, 80), status: error?.providerStatus || error?.status || null } }),
