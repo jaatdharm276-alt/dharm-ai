@@ -615,7 +615,7 @@ test("builds up to ten distinct clean news headlines and removes publisher page 
     assert.match(answer, /10 खबरें मिलीं/);
     assert.match(answer, /सभी 10 खबरें एक ही प्रकाशक \(The Hindu — National\) से मिली हैं/);
     assert.match(answer, /शीर्षक publisher की मूल भाषा में हैं/);
-    assert.equal((answer.match(/\*\*\[राष्ट्रीय\] India government announces national infrastructure update[^\n]*\*\* — \[मूल खबर पढ़ें\]/g) || []).length, 10);
+    assert.equal((answer.match(/\*\*\[राजनीति\] India government announces national infrastructure update[^\n]*\*\* — \[मूल खबर पढ़ें\]/g) || []).length, 10);
     assert.match(answer, /प्रकाशक का संक्षिप्त विवरण \(मूल भाषा\):/);
     assert.doesNotMatch(answer, /\*\*\[India government announces national infrastructure update/);
     assert.doesNotMatch(answer, /You are logged in|Loading|LOGOUT|Active Subscription|Subscribe now/);
