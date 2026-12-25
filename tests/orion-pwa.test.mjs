@@ -80,4 +80,8 @@ test("DHARM markdown tables use column-count-specific widths on mobile", async (
   assert.ok(styles.includes("width: 22%;"));
   assert.ok(styles.includes("width: 53%;"));
   assert.ok(styles.includes("overflow-y: hidden;"));
+  assert.ok(renderer.includes("data-label={headers[n]}"));
+  assert.ok(styles.includes("render markdown table rows as labelled cards"));
+  assert.ok(styles.includes("grid-template-columns: minmax(92px, 34%) minmax(0, 1fr);"));
+  assert.ok(styles.includes("overflow: visible;"));
 });
