@@ -1394,7 +1394,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
         diagnostic: {
           kind: "grounded_news_digest",
           verifierVerdict: String(verdict || "MISSING"),
-          sourceCount: (newsDigest.match(/^\\- \\*\\*\\[/gm) || []).length,
+          sourceCount: newsDigest.split("\n").filter((line) => line.startsWith("- **[")).length,
         },
       };
     }
