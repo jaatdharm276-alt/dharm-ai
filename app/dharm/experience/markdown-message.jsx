@@ -3,8 +3,9 @@
 import React from "react";
 
 function renderInline(source, keyPrefix) {
-  const pattern = /(\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|\*[^*\n]+\*|_[^_\n]+_|\[[^\]]+\]\(https?:\/\/[^\s)]+\))/g;
+  const pattern = /(<br\s*\/?>|\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|\*[^*\n]+\*|_[^_\n]+_|\[[^\]]+\]\(https?:\/\/[^\s)]+\))/gi;
   const parts = String(source).split(pattern);
+    if (/^<br\s*\/?>$/i.test(part)) return <br key={key}/>;
   return parts.map((part, index) => {
     const key = keyPrefix + "-" + index;
     if (/^\*\*[^*]+\*\*$/.test(part) || /^__[^_]+__$/.test(part)) return <strong key={key}>{part.slice(2, -2)}</strong>;
