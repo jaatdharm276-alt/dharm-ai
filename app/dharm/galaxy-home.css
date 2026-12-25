@@ -505,8 +505,9 @@
 }
 
 
-/* On narrow phones, render markdown table rows as labelled cards.
-   This keeps every column visible without requiring horizontal scrolling. */
+/* Mobile markdown tables: stack each cell vertically inside its row card.
+   Explicitly clear desktop column widths so Hindi text cannot collapse into
+   one-character columns on narrow screens. */
 @media (max-width: 600px) {
   .dc-assistant-content .dx-table-wrap {
     overflow: visible;
@@ -541,10 +542,8 @@
     overflow: hidden;
   }
   .dc-assistant-content .dx-markdown-table tbody td {
-    display: grid;
-    grid-template-columns: minmax(92px, 34%) minmax(0, 1fr);
-    gap: 10px;
-    width: 100%;
+    display: block;
+    width: auto !important;
     min-width: 0;
     padding: 10px 12px;
     border: 0;
@@ -559,9 +558,10 @@
   }
   .dc-assistant-content .dx-markdown-table tbody td::before {
     content: attr(data-label);
-    min-width: 0;
-    font-weight: 700;
+    display: block;
+    margin: 0 0 5px;
     color: #334155;
+    font-weight: 700;
     overflow-wrap: anywhere;
     white-space: normal;
   }
