@@ -540,7 +540,7 @@ test("builds a complete grounded live-news digest when verifier is unavailable",
       toolResults: [{ name: "search_web", result: { results: [source, { ...source }] } }],
     });
     assert.match(answer, /Supreme Court gets two new judges/);
-    assert.match(answer, /\*\*Supreme Court gets two new judges[^\n]*\*\* — \[मूल खबर पढ़ें\]\(https:\/\/www\.thehindu\.com/);
+    assert.match(answer, /\*\*\[राजनीति\] Supreme Court gets two new judges[^\n]*\*\* — \[मूल खबर पढ़ें\]\(https:\/\/www\.thehindu\.com/);
     assert.doesNotMatch(answer, /\*\*\[Supreme Court gets two new judges/);
     assert.match(answer, /https:\/\/www\.thehindu\.com/);
     assert.match(answer, /IST/);
@@ -640,7 +640,7 @@ test("balances headlines across publishers and assigns Hindi topic categories", 
       })),
       ...Array.from({ length: 4 }, (_, index) => ({
         title: "Rajasthan Jaipur state government development project " + index,
-        content: "Rajasthan state officials announced a Jaipur development project and public infrastructure update.",
+        content: "India Rajasthan state officials announced a Jaipur development project and public infrastructure update.",
         url: "https://www.amarujala.com/rajasthan/jaipur/project-" + index,
         provider: "Amar Ujala",
         language: "hi",
