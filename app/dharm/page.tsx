@@ -1,5 +1,5 @@
 import './dharm-home.css';
-import DharmHome from '@/components/dharm/DharmHome';
+import DharmHome from '@/components/dharm/DharmHome.jsx';
 
 export default function DharmPage() {
   return (
