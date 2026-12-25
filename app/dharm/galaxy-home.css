@@ -455,3 +455,37 @@
 @media (prefers-reduced-motion: reduce) {
   .dc-welcome:before { animation:none; }
 }
+
+
+/* Markdown rendering: readable Hindi tables and safe explicit line breaks. */
+.dc-assistant-content .dx-markdown-table {
+  table-layout: fixed;
+  width: 100%;
+  min-width: 0;
+}
+.dc-assistant-content .dx-markdown-table th,
+.dc-assistant-content .dx-markdown-table td {
+  min-width: 0;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: auto;
+}
+.dc-assistant-content .dx-markdown-table th:first-child,
+.dc-assistant-content .dx-markdown-table td:first-child {
+  width: 28%;
+}
+.dc-assistant-content .dx-markdown-table th:not(:first-child),
+.dc-assistant-content .dx-markdown-table td:not(:first-child) {
+  width: 72%;
+}
+@media (max-width: 600px) {
+  .dc-assistant-content .dx-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .dc-assistant-content .dx-markdown-table { font-size: 13px; }
+  .dc-assistant-content .dx-markdown-table th,
+  .dc-assistant-content .dx-markdown-table td { padding: 8px 9px; }
+}
