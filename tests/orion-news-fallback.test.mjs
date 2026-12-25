@@ -10,7 +10,7 @@ test("prioritizes concurrent Indian publisher feeds and returns fresh relevant h
   const now = new Date().toUTCString();
   const body = "<rss><channel>" + rssItem({
     title: "Union Cabinet approves major public transport programme for Indian states",
-    url: "https://pib.gov.in/PressReleasePage.aspx?PRID=123456",
+    url: "https://www.thehindu.com/news/national/union-cabinet-public-transport/article123456.ece",
     description: "The Union Cabinet approved a new public transport programme to support infrastructure and mobility projects across several Indian states.",
     publishedAt: now,
   }) + "</channel></rss>";
