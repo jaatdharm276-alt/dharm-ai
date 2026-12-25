@@ -18,7 +18,7 @@ import { getCreatorAnswer } from "../../../lib/orion-identity.mjs";
 import { getDharmProjectFactsAnswer } from "../../../lib/dharm-project-facts.mjs";
 import { getHanumanChalisaResponse } from "../../../lib/orion-hanuman-chalisa.mjs";
 import { validateAgentToolArgs, summarizeToolResult } from "../../../lib/orion-agent-guardrails.mjs";
-import { appendRelevantSourceCitations, buildAgentEvidenceAnswer, buildCurrentNewsFallbackAnswer, buildNewsDigestAnswer, buildObjectiveSearchQuery, enrichThenFilterAgentSources, filterRelevantAgentSources, isCurrentNewsObjective } from "../../../lib/orion-agent-evidence.mjs";
+import { appendRelevantSourceCitations, buildAgentEvidenceAnswer, buildCurrentNewsFallbackAnswer, buildObjectiveSearchQuery, enrichThenFilterAgentSources, filterRelevantAgentSources, isCurrentNewsObjective } from "../../../lib/orion-agent-evidence.mjs";
 import { fetchEditorialNewsSources } from "../../../lib/orion-news-fallback.mjs";
 import { buildVerifierEvidenceSummary, parseVerifierOutput, runVerifierWithRetry } from "../../../lib/orion-agent-verifier.mjs";
 import { getAvailableAgentTools } from "../../../lib/orion-agent-tools.mjs";
