@@ -586,7 +586,7 @@ test("builds up to ten distinct clean news headlines and removes publisher page 
       toolResults: [{ name: "search_web", result: { results: sources } }],
     });
     assert.match(answer, /उपलब्ध ताज़ा खबरें \(10\)/);
-    assert.equal((answer.match(/• India government announces national infrastructure update/g) || []).length, 10);
+    assert.equal((answer.match(/\*\*\[India government announces national infrastructure update/g) || []).length, 10);
     assert.doesNotMatch(answer, /You are logged in|Loading|LOGOUT|Active Subscription|Subscribe now/);
     assert.doesNotMatch(answer, /आंशिक परिणाम|verdict PARTIAL/i);
   } finally {
