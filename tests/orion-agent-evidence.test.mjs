@@ -612,7 +612,9 @@ test("builds up to ten distinct clean news headlines and removes publisher page 
       objective: "mujhe aaj India ki top 10 news batao live",
       toolResults: [{ name: "search_web", result: { results: sources } }],
     });
-    assert.match(answer, /10 उपलब्ध स्रोत/);
+    assert.match(answer, /10 खबरें मिलीं/);
+    assert.match(answer, /सभी 10 खबरें एक ही प्रकाशक \(The Hindu — National\) से मिली हैं/);
+    assert.match(answer, /शीर्षक publisher की मूल भाषा में हैं/);
     assert.equal((answer.match(/\*\*India government announces national infrastructure update[^\n]*\*\* — \[मूल खबर पढ़ें\]/g) || []).length, 10);
     assert.doesNotMatch(answer, /\*\*\[India government announces national infrastructure update/);
     assert.doesNotMatch(answer, /You are logged in|Loading|LOGOUT|Active Subscription|Subscribe now/);
