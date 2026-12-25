@@ -540,7 +540,8 @@ test("builds a complete grounded live-news digest when verifier is unavailable",
       toolResults: [{ name: "search_web", result: { results: [source, { ...source }] } }],
     });
     assert.match(answer, /Supreme Court gets two new judges/);
-    assert.match(answer, /\[Supreme Court gets two new judges/);
+    assert.match(answer, /\*\*Supreme Court gets two new judges[^\n]*\*\* — \[मूल खबर पढ़ें\]\(https:\/\/www\.thehindu\.com/);
+    assert.doesNotMatch(answer, /\*\*\[Supreme Court gets two new judges/);
     assert.match(answer, /https:\/\/www\.thehindu\.com/);
     assert.match(answer, /IST/);
     assert.doesNotMatch(answer, /स्रोत-अंश|appointments were notified by the government today/);
