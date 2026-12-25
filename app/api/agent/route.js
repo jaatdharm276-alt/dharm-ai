@@ -378,26 +378,42 @@ async function searchWeb(query, signal, objective = "", sourceObjective = object
     }
   }
 
-  // Give live-news requests a bounded, independent publisher-feed path first.
-  // General search providers can be slow or rate-limited; they must not consume
-  // the request budget before the dedicated news fallback gets a chance to run.
+  // Fetch publisher feeds first, but keep them as candidates. Do not return early:
+  // combine them with independent search-index results for broader news coverage.
   const priorityNewsText = String(query) + " " + String(sourceObjective);
   const priorityIsNewsQuery = /(?:\b(?:news|latest|live|today|breaking|headlines?|current affairs|samachar|khabar)\b|खबर|समाचार|न्यूज़|न्यूज|ताज़ा|आज की)/i.test(priorityNewsText);
+  let priorityNewsResult = null;
   if (priorityIsNewsQuery) {
     try {
-      const priorityNews = await fetchEditorialNewsSources({
+      priorityNewsResult = await fetchEditorialNewsSources({
         objective: sourceObjective || objective || query,
         signal,
         timeoutMs: 6500,
         limit: SEARCH_POLICY.maxResults,
       });
-      if (priorityNews?.results?.length) return priorityNews;
     } catch (error) {
       if (error?.name === "AbortError" || signal?.aborted) throw error;
       console.info("DHARM priority editorial news fallback unavailable.");
     }
   }
 
+  const mergeNewsCandidates = (...groups) => {
+    const unique = new Map();
+    for (const source of groups.flat()) {
+      if (!source?.url || !isUsableSearchResultUrl(source.url)) continue;
+      try {
+        const parsed = new URL(source.url);
+        parsed.hash = "";
+        for (const key of [...parsed.searchParams.keys()]) {
+          if (/^(?:utm_.+|fbclid|gclid|ref|source)$/i.test(key)) parsed.searchParams.delete(key);
+        }
+        const key = parsed.toString();
+        if (!unique.has(key)) unique.set(key, source);
+      } catch {}
+    }
+    return filterRelevantAgentSources([...unique.values()], sourceObjective || objective || query)
+      .slice(0, SEARCH_POLICY.maxResults);
+  };
   let tavilyFailure = null;
   try {
     const request = buildTavilySearchRequest({
@@ -424,8 +440,14 @@ async function searchWeb(query, signal, objective = "", sourceObjective = object
       });
       const eligibleResults = filterExplicitlyRequestedHosts(upgradeExplicitHostUrls(normalized.results, objective).filter((source) => isUsableSearchResultUrl(source?.url)), objective);
       const relevantResults = await enrichThenFilterAgentSources(eligibleResults, objective, (candidates) => enrichSearchResultsWithPageContent(candidates, signal));
-      if (relevantResults.length) {
-        return { ...normalized, results: relevantResults };
+      if (relevantResults.length || priorityNewsResult?.results?.length) {
+        const combined = mergeNewsCandidates(priorityNewsResult?.results || [], relevantResults);
+        return {
+          ...normalized,
+          results: combined,
+          provider: [priorityNewsResult?.provider, normalized.provider].filter(Boolean).join(" + "),
+          accessMode: priorityNewsResult ? "combined-editorial-and-search" : normalized.accessMode,
+        };
       }
       tavilyFailure = normalized.results.length
         ? "Tavily returned no topic-relevant sources."
@@ -499,8 +521,13 @@ async function searchWeb(query, signal, objective = "", sourceObjective = object
           });
       const eligibleResults = filterExplicitlyRequestedHosts(upgradeExplicitHostUrls(fallback.results, objective).filter((source) => isUsableSearchResultUrl(source?.url)), objective);
       const relevantResults = await enrichThenFilterAgentSources(eligibleResults, objective, (candidates) => enrichSearchResultsWithPageContent(candidates, signal));
-      if (relevantResults.length) {
-        return { ...fallback, results: relevantResults, fallbackReason: tavilyFailure };
+      if (relevantResults.length || priorityNewsResult?.results?.length) {
+        return {
+          ...fallback,
+          results: mergeNewsCandidates(priorityNewsResult?.results || [], relevantResults),
+          provider: [priorityNewsResult?.provider, fallback.provider || provider.name].filter(Boolean).join(" + "),
+          fallbackReason: tavilyFailure,
+        };
       }
       fallbackFailures.push(provider.name + (fallback.results.length
         ? " returned no topic-relevant sources"
@@ -509,6 +536,13 @@ async function searchWeb(query, signal, objective = "", sourceObjective = object
       if (error?.name === "AbortError" || signal?.aborted) throw error;
       fallbackFailures.push(provider.name + " request failed");
     }
+  }
+  if (priorityNewsResult?.results?.length) {
+    return {
+      ...priorityNewsResult,
+      results: mergeNewsCandidates(priorityNewsResult.results),
+      fallbackReason: tavilyFailure || fallbackFailures.join("; "),
+    };
   }
   // News-specific editorial RSS fallback. Search indexes can be rate-limit or
   // block serverless traffic; these publisher feeds provide dated, attributable
