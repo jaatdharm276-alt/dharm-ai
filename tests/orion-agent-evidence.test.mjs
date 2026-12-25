@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   appendRelevantSourceCitations,
   buildAgentEvidenceAnswer,
+  buildCurrentNewsFallbackAnswer,
   buildNewsDigestAnswer,
   buildObjectiveSearchQuery,
   isRelevantAgentSource,
