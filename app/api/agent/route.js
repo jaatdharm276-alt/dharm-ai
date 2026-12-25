@@ -19,6 +19,7 @@ import { getDharmProjectFactsAnswer } from "../../../lib/dharm-project-facts.mjs
 import { getHanumanChalisaResponse } from "../../../lib/orion-hanuman-chalisa.mjs";
 import { validateAgentToolArgs, summarizeToolResult } from "../../../lib/orion-agent-guardrails.mjs";
 import { appendRelevantSourceCitations, buildAgentEvidenceAnswer, buildNewsDigestAnswer, buildObjectiveSearchQuery, enrichThenFilterAgentSources, filterRelevantAgentSources, isCurrentNewsObjective } from "../../../lib/orion-agent-evidence.mjs";
+import { fetchEditorialNewsSources } from "../../../lib/orion-news-fallback.mjs";
 import { buildVerifierEvidenceSummary, parseVerifierOutput, runVerifierWithRetry } from "../../../lib/orion-agent-verifier.mjs";
 import { getAvailableAgentTools } from "../../../lib/orion-agent-tools.mjs";
 import { callDharmExternalConnector, executeDharmCode } from "../../../lib/dharm-capabilities.mjs";
@@ -374,6 +375,26 @@ async function searchWeb(query, signal, objective = "", sourceObjective = object
         if (error?.name === "AbortError" || signal?.aborted) throw error;
         // Continue with ordinary search providers if direct extraction fails.
       }
+    }
+  }
+
+  // Give live-news requests a bounded, independent publisher-feed path first.
+  // General search providers can be slow or rate-limited; they must not consume
+  // the request budget before the dedicated news fallback gets a chance to run.
+  const priorityNewsText = String(query) + " " + String(sourceObjective);
+  const priorityIsNewsQuery = /(?:\b(?:news|latest|live|today|breaking|headlines?|current affairs|samachar|khabar)\b|खबर|समाचार|न्यूज़|न्यूज|ताज़ा|आज की)/i.test(priorityNewsText);
+  if (priorityIsNewsQuery) {
+    try {
+      const priorityNews = await fetchEditorialNewsSources({
+        objective: sourceObjective || objective || query,
+        signal,
+        timeoutMs: 6500,
+        limit: SEARCH_POLICY.maxResults,
+      });
+      if (priorityNews?.results?.length) return priorityNews;
+    } catch (error) {
+      if (error?.name === "AbortError" || signal?.aborted) throw error;
+      console.info("DHARM priority editorial news fallback unavailable.");
     }
   }
 
