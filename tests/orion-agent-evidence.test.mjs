@@ -613,7 +613,7 @@ test("builds up to ten distinct clean news headlines and removes publisher page 
       toolResults: [{ name: "search_web", result: { results: sources } }],
     });
     assert.match(answer, /10 खबरें मिलीं/);
-    assert.match(answer, /सभी 10 खबरें एक ही प्रकाशक \(The Hindu — National\) से मिली हैं/);
+    assert.match(answer, /सभी 10 खबरें एक ही प्रकाशक \(The Hindu\) से मिली हैं/);
     assert.match(answer, /अंग्रेज़ी स्रोतों का हिन्दी अनुवाद\/सारांश इस सुरक्षित fallback में उपलब्ध नहीं है/);
     assert.equal((answer.match(/\*\*\[राजनीति\] India government announces national infrastructure update[^\n]*\*\* — \[मूल खबर पढ़ें\]/g) || []).length, 10);
     assert.doesNotMatch(answer, /Officials released details about the programme/);
