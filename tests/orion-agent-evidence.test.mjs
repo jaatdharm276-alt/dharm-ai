@@ -614,9 +614,9 @@ test("builds up to ten distinct clean news headlines and removes publisher page 
     });
     assert.match(answer, /10 खबरें मिलीं/);
     assert.match(answer, /सभी 10 खबरें एक ही प्रकाशक \(The Hindu — National\) से मिली हैं/);
-    assert.match(answer, /शीर्षक publisher की मूल भाषा में हैं/);
+    assert.match(answer, /अंग्रेज़ी स्रोतों का हिन्दी अनुवाद\/सारांश इस सुरक्षित fallback में उपलब्ध नहीं है/);
     assert.equal((answer.match(/\*\*\[राजनीति\] India government announces national infrastructure update[^\n]*\*\* — \[मूल खबर पढ़ें\]/g) || []).length, 10);
-    assert.match(answer, /प्रकाशक का संक्षिप्त विवरण \(मूल भाषा\):/);
+    assert.doesNotMatch(answer, /Officials released details about the programme/);
     assert.doesNotMatch(answer, /\*\*\[India government announces national infrastructure update/);
     assert.doesNotMatch(answer, /You are logged in|Loading|LOGOUT|Active Subscription|Subscribe now/);
     assert.doesNotMatch(answer, /आंशिक परिणाम|verdict PARTIAL/i);
@@ -632,31 +632,31 @@ test("balances headlines across publishers and assigns Hindi topic categories", 
   try {
     const sources = [
       ...Array.from({ length: 4 }, (_, index) => ({
-        title: "Government announces new Parliament policy update " + index,
-        content: "The government announced a new Parliament policy update with implementation details for the coming session.",
-        url: "https://www.thehindu.com/news/national/policy-" + index + "/article.ece",
-        provider: "The Hindu — National",
+        title: "Jaipur officials announce new city policy update " + index,
+        content: "Jaipur Rajasthan officials announced a new city policy update with implementation details for residents across the district.",
+        url: "https://www.amarujala.com/rajasthan/jaipur/policy-" + index,
+        provider: "Amar Ujala — Jaipur",
         publishedAt: new Date(fixedNow - (index + 1) * 60_000).toISOString(),
       })),
       ...Array.from({ length: 4 }, (_, index) => ({
-        title: "Rajasthan Jaipur state government development project " + index,
-        content: "India Rajasthan state officials announced a Jaipur development project and public infrastructure update.",
-        url: "https://www.amarujala.com/rajasthan/jaipur/project-" + index,
-        provider: "Amar Ujala — Jaipur",
+        title: "Jaipur Rajasthan officials announce public development project " + index,
+        content: "Jaipur Rajasthan officials announced a public development project and infrastructure update for the city.",
+        url: "https://api.livehindustan.com/feeds/rss/rajasthan/jaipur/project-" + index,
+        provider: "Live Hindustan — Jaipur",
         language: "hi",
         publishedAt: new Date(fixedNow - (index + 5) * 60_000).toISOString(),
       })),
     ];
     const answer = buildNewsDigestAnswer({
-      objective: "India latest news today",
+      objective: "Rajasthan Jaipur latest news today",
       toolResults: [{ name: "search_web", result: { results: sources } }],
     });
-    assert.match(answer, /प्रकाशक: The Hindu — National, Amar Ujala — Jaipur/);
+    assert.match(answer, /प्रकाशक: Amar Ujala — Jaipur, Live Hindustan — Jaipur/);
     assert.match(answer, /\[राजस्थान\]/);
-    const hinduCount = (answer.match(/The Hindu — National/g) || []).length;
     const amarCount = (answer.match(/Amar Ujala — Jaipur/g) || []).length;
-    assert.ok(hinduCount > 0 && amarCount > 0);
-    assert.ok(Math.abs(hinduCount - amarCount) <= 1);
+    const liveHindustanCount = (answer.match(/Live Hindustan — Jaipur/g) || []).length;
+    assert.ok(amarCount > 0 && liveHindustanCount > 0);
+    assert.ok(Math.abs(amarCount - liveHindustanCount) <= 1);
   } finally {
     Date.now = originalNow;
   }
