@@ -540,7 +540,7 @@ test("builds a complete grounded live-news digest when verifier is unavailable",
       toolResults: [{ name: "search_web", result: { results: [source, { ...source }] } }],
     });
     assert.match(answer, /Supreme Court gets two new judges/);
-    assert.match(answer, /\*\*Supreme Court gets two new judges[^\n]*\*\* — \[मूल खबर पढ़ें\]\(https:\/\/www\.thehindu\.com/);
+    assert.match(answer, /\*\*\[राजनीति\] Supreme Court gets two new judges[^\n]*\*\* — \[मूल खबर पढ़ें\]\(https:\/\/www\.thehindu\.com/);
     assert.doesNotMatch(answer, /\*\*\[Supreme Court gets two new judges/);
     assert.match(answer, /https:\/\/www\.thehindu\.com/);
     assert.match(answer, /IST/);
@@ -612,11 +612,51 @@ test("builds up to ten distinct clean news headlines and removes publisher page 
       objective: "mujhe aaj India ki top 10 news batao live",
       toolResults: [{ name: "search_web", result: { results: sources } }],
     });
-    assert.match(answer, /10 उपलब्ध स्रोत/);
-    assert.equal((answer.match(/\*\*India government announces national infrastructure update[^\n]*\*\* — \[मूल खबर पढ़ें\]/g) || []).length, 10);
+    assert.match(answer, /10 खबरें मिलीं/);
+    assert.match(answer, /सभी 10 खबरें एक ही प्रकाशक \(The Hindu\) से मिली हैं/);
+    assert.match(answer, /अंग्रेज़ी स्रोतों का हिन्दी अनुवाद\/सारांश इस सुरक्षित fallback में उपलब्ध नहीं है/);
+    assert.equal((answer.match(/\*\*\[राजनीति\] India government announces national infrastructure update[^\n]*\*\* — \[मूल खबर पढ़ें\]/g) || []).length, 10);
+    assert.doesNotMatch(answer, /Officials released details about the programme/);
     assert.doesNotMatch(answer, /\*\*\[India government announces national infrastructure update/);
     assert.doesNotMatch(answer, /You are logged in|Loading|LOGOUT|Active Subscription|Subscribe now/);
     assert.doesNotMatch(answer, /आंशिक परिणाम|verdict PARTIAL/i);
+  } finally {
+    Date.now = originalNow;
+  }
+});
+
+test("balances headlines across publishers and assigns Hindi topic categories", () => {
+  const fixedNow = Date.parse("2026-12-22T07:00:00Z");
+  const originalNow = Date.now;
+  Date.now = () => fixedNow;
+  try {
+    const sources = [
+      ...Array.from({ length: 4 }, (_, index) => ({
+        title: "Jaipur officials announce new city policy update " + index,
+        content: "Jaipur Rajasthan officials announced a new city policy update with implementation details for residents across the district.",
+        url: "https://www.amarujala.com/rajasthan/jaipur/policy-" + index,
+        provider: "Amar Ujala — Jaipur",
+        publishedAt: new Date(fixedNow - (index + 1) * 60_000).toISOString(),
+      })),
+      ...Array.from({ length: 4 }, (_, index) => ({
+        title: "Jaipur Rajasthan officials announce public development project " + index,
+        content: "Jaipur Rajasthan officials announced a public development project and infrastructure update for the city.",
+        url: "https://api.livehindustan.com/feeds/rss/rajasthan/jaipur/project-" + index,
+        provider: "Live Hindustan — Jaipur",
+        language: "hi",
+        publishedAt: new Date(fixedNow - (index + 5) * 60_000).toISOString(),
+      })),
+    ];
+    const answer = buildNewsDigestAnswer({
+      objective: "Rajasthan Jaipur latest news today",
+      toolResults: [{ name: "search_web", result: { results: sources } }],
+    });
+    assert.match(answer, /प्रकाशक: Amar Ujala, Live Hindustan/);
+    assert.match(answer, /\[राजस्थान\]/);
+    const amarCount = (answer.match(/Amar Ujala — Jaipur/g) || []).length;
+    const liveHindustanCount = (answer.match(/Live Hindustan — Jaipur/g) || []).length;
+    assert.ok(amarCount > 0 && liveHindustanCount > 0);
+    assert.ok(Math.abs(amarCount - liveHindustanCount) <= 1);
   } finally {
     Date.now = originalNow;
   }

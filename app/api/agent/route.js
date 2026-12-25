@@ -1320,9 +1320,9 @@ async function runAgent(body, request, brand = "ORION AI") {
       .flatMap((item) => Array.isArray(item?.result?.results) ? item.result.results : [])
       .filter((source) => filterRelevantAgentSources([source], context.searchResults?.searchObjective || message).length > 0)
       .slice(0, 10);
-    const compactEvidence = buildVerifierEvidenceSummary(searchResults, 14_000);
+    const compactEvidence = buildVerifierEvidenceSummary(searchResults, 17_000);
     const newsVerifierGuidance = isCurrentNewsObjective(message)
-      ? "\nCURRENT-NEWS OUTPUT RULES: Answer in natural Hindi/Hinglish matching the user's wording. Translate English headlines into concise, accurate Hindi instead of copying raw English titles. Give 5–8 distinct headlines when the evidence supports them; never pad the list. For each item, write one short factual summary grounded only in its supplied title/snippet, then show publisher and publication time converted to Asia/Kolkata (IST). Use a clean numbered list and markdown links with the exact supplied URLs. Do not expose labels like 'स्रोत-अंश', raw metadata, or long copied snippets. State briefly that headlines are publisher reports and have not been independently fact-checked.\n"
+      ? "\nCURRENT-NEWS OUTPUT RULES: Answer in natural Hindi/Hinglish matching the user's wording. Translate every English headline into concise, accurate Hindi; do not merely repeat the English title. Give 5–8 distinct, relevant headlines only when evidence supports them; never pad the list. For every item include (1) a short Hindi headline, (2) a 1–2 sentence Hindi summary strictly supported by the supplied evidence text, (3) a clear Hindi category such as राष्ट्रीय, राजस्थान, अंतरराष्ट्रीय, राजनीति, अर्थव्यवस्था, तकनीक or खेल, and (4) publisher plus publication time converted to Asia/Kolkata (IST) when supplied. Prefer coverage from different publishers and avoid repeating the same event; never claim independent corroboration unless the evidence actually establishes it. Use a clean numbered list and markdown links with the exact supplied URLs. End with a final 'स्रोत:' line listing the exact URLs used (the same URLs linked in the items); do not invent, shorten or alter URLs. Do not expose raw metadata or long copied snippets. State briefly that these are publisher reports and have not been independently fact-checked. If a source has no useful evidence beyond its headline, do not invent a summary.\n"
       : "";
     let verification;
     try {
@@ -1347,7 +1347,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
           // Avoid optional reasoning/JSON-mode fields that can trigger HTTP
           // 400 on provider/model combinations.
           temperature: 0.2,
-          max_tokens: isCurrentNewsObjective(message) ? 1400 : 700,
+          max_tokens: isCurrentNewsObjective(message) ? 1800 : 700,
         },
         brand
       ), {
@@ -1367,6 +1367,8 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
       });
       // Keep the deterministic fallback in the same Markdown shape rendered by
     // the chat client: bold publisher headline plus a separate source link.
+    // Publisher diversity and story-count wording are assembled by the
+    // deterministic news digest helper, then returned only from retrieved evidence.
     const newsDigest = buildCurrentNewsFallbackAnswer({ toolResults: collectedToolResults, searchObjective: context.searchResults?.searchObjective, message });
       if (newsDigest) return { answer: newsDigest, partial: false, diagnostic: { kind: "grounded_news_digest", verifierUnavailable: true } };
       return {

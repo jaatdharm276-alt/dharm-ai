@@ -10,7 +10,7 @@ test("prioritizes concurrent Indian publisher feeds and returns fresh relevant h
   const now = new Date().toUTCString();
   const body = "<rss><channel>" + rssItem({
     title: "Union Cabinet approves major public transport programme for Indian states",
-    url: "https://pib.gov.in/PressReleasePage.aspx?PRID=123456",
+    url: "https://www.thehindu.com/news/national/union-cabinet-public-transport/article123456.ece",
     description: "The Union Cabinet approved a new public transport programme to support infrastructure and mobility projects across several Indian states.",
     publishedAt: now,
   }) + "</channel></rss>";
@@ -22,12 +22,12 @@ test("prioritizes concurrent Indian publisher feeds and returns fresh relevant h
       return { ok: true, text: async () => body };
     },
   });
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 7);
   assert.equal(result.provider, "Indian publisher and government RSS feeds");
   assert.equal(result.accessMode, "priority-editorial-rss");
   assert.equal(result.results.length, 1);
   assert.match(result.results[0].title, /Union Cabinet approves/);
-  assert.ok(["The Hindu — National", "The Indian Express — India", "Press Information Bureau"].includes(result.results[0].provider));
+  assert.ok(["The Hindu — National", "The Indian Express — India", "Hindustan Times — India", "BBC Hindi", "Live Hindustan — National", "Aaj Tak", "Press Information Bureau"].includes(result.results[0].provider));
 });
 
 test("rejects stale, undated and irrelevant editorial feed items", async () => {
@@ -63,7 +63,7 @@ test("uses Rajasthan-specific publisher feeds for regional news requests", async
     },
   });
   assert.equal(result, null);
-  assert.equal(urls.length, 4);
+  assert.equal(urls.length, 6);
   assert.ok(urls.some((url) => url.includes("rajasthan")));
   assert.ok(urls.some((url) => url.includes("jaipur")));
 });
