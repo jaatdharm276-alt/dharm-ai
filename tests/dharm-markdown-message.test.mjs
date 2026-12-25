@@ -6,7 +6,7 @@ const renderer = await readFile(new URL("../app/dharm/experience/markdown-messag
 const styles = await readFile(new URL("../app/dharm/galaxy-home.css", import.meta.url), "utf8");
 
 test("DHARM markdown renderer converts HTML break tokens into real line breaks", () => {
-  assert.ok(renderer.includes(String.raw\`<br\s*\/?>\`));
+  assert.ok(renderer.includes("<br\\s*\\/?>"));
   assert.ok(renderer.includes("return <br key={key}/>;"));
   assert.doesNotMatch(renderer, /dangerouslySetInnerHTML/);
 });
