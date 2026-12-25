@@ -22,6 +22,8 @@ export default function DharmGalaxyHome() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("Ready");
+  const [indiaClock, setIndiaClock] = useState("");
+  const [indiaDate, setIndiaDate] = useState("");
   const [error, setError] = useState("");
   const [voiceSupported, setVoiceSupported] = useState(false);
   const [listening, setListening] = useState(false);
@@ -39,6 +41,17 @@ export default function DharmGalaxyHome() {
   const messagePaneRef = useRef(null);
   const stickToBottom = useRef(true);
   const textareaRef = useRef(null);
+
+  useEffect(() => {
+    const updateIndiaTime = () => {
+      const now = new Date();
+      setIndiaClock(new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true }).format(now));
+      setIndiaDate(new Intl.DateTimeFormat("hi-IN", { timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(now));
+    };
+    updateIndiaTime();
+    const timer = window.setInterval(updateIndiaTime, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     let saved = readStored(STORAGE_KEY, null);
@@ -255,6 +268,7 @@ export default function DharmGalaxyHome() {
       <header className="dc-header">
         <button type="button" className="dc-header-icon" aria-label="Open sidebar" onClick={() => setDrawerOpen(true)}>☰</button>
         <a className="dc-brand" href="/dharm/" aria-label="DHARM AI home"><span className="dc-brand-mark">D</span><span>DHARM AI</span></a>
+        <div className="dc-time-card" aria-label="India date and time"><b>{indiaClock || "भारत का समय"}</b><span>{indiaDate}</span></div>
         <div className="dc-header-actions">
           <span className="dc-status" aria-live="polite">{busy ? status : "Online"}</span>
           <button type="button" className="dc-new-chat" onClick={createNewChat}>＋ <span>New chat</span></button>
@@ -314,7 +328,7 @@ export default function DharmGalaxyHome() {
 
         </div>
       </section>
-      <footer className="dc-footer">Powered by Dharm AI</footer>
+      <footer className="dc-footer">Powered by <strong>Dharm AI</strong><span> · Dharmraj Jat</span></footer>
 
       {dialog && <div className="dc-dialog-backdrop" onClick={() => setDialog("")}><section className="dc-dialog" role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
         <div className="dc-dialog-head"><h2>{dialog === "find" ? "Find in chat" : dialog === "projects" ? "Projects" : dialog === "explore" ? "Explore DHARM AI" : dialog === "customize" ? "Customize" : dialog === "remote" ? "Remote" : "Images"}</h2><button type="button" onClick={() => setDialog("")} aria-label="Close">×</button></div>
