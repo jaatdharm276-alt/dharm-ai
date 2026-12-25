@@ -1377,8 +1377,27 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
     const output = String(verification.findings || "").trim();
     const { verdict, answer } = parseVerifierOutput(output);
     if (verdict === "PASS" && answer) return { answer: appendRelevantSourceCitations(answer, collectedToolResults, message), partial: false };
-    const newsDigest = buildNewsDigestAnswer({ toolResults: collectedToolResults, objective: message });
-    if (newsDigest) return { answer: newsDigest, partial: false, diagnostic: { kind: "grounded_news_digest", verifierVerdict: String(verdict || "MISSING") } };
+    // Search planning expands short Hinglish requests (for example, "Aaj ki
+    // live news batao") into a topical objective. Use that same objective for
+    // relevance filtering here; filtering only against the short chat message
+    // drops valid headlines and incorrectly exposes the raw partial-recovery
+    // dump, even though usable news sources were already collected.
+    const newsObjective = context.searchResults?.searchObjective || message;
+    const newsDigest = buildNewsDigestAnswer({
+      toolResults: collectedToolResults,
+      objective: newsObjective,
+    });
+    if (newsDigest) {
+      return {
+        answer: newsDigest,
+        partial: false,
+        diagnostic: {
+          kind: "grounded_news_digest",
+          verifierVerdict: String(verdict || "MISSING"),
+          sourceCount: (newsDigest.match(/^\\- \\*\\*\\[/gm) || []).length,
+        },
+      };
+    }
     return {
       diagnostic: { kind: "verdict", verdict: String(verdict || "MISSING"), findings: output.slice(0, 320) },
       answer: buildPartialRecoveryAnswer({
