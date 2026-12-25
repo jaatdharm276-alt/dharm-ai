@@ -382,7 +382,7 @@ async function searchWeb(query, signal, objective = "", sourceObjective = object
   // General search providers can be slow or rate-limited; they must not consume
   // the request budget before the dedicated news fallback gets a chance to run.
   const priorityNewsText = String(query) + " " + String(sourceObjective);
-  const priorityIsNewsQuery = /(?:\\b(?:news|latest|live|today|breaking|headlines?|current affairs|samachar|khabar)\\b|खबर|समाचार|न्यूज़|न्यूज|ताज़ा|आज की)/i.test(priorityNewsText);
+  const priorityIsNewsQuery = /(?:\b(?:news|latest|live|today|breaking|headlines?|current affairs|samachar|khabar)\b|खबर|समाचार|न्यूज़|न्यूज|ताज़ा|आज की)/i.test(priorityNewsText);
   if (priorityIsNewsQuery) {
     try {
       const priorityNews = await fetchEditorialNewsSources({
