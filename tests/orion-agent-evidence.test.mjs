@@ -615,10 +615,48 @@ test("builds up to ten distinct clean news headlines and removes publisher page 
     assert.match(answer, /10 खबरें मिलीं/);
     assert.match(answer, /सभी 10 खबरें एक ही प्रकाशक \(The Hindu — National\) से मिली हैं/);
     assert.match(answer, /शीर्षक publisher की मूल भाषा में हैं/);
-    assert.equal((answer.match(/\*\*India government announces national infrastructure update[^\n]*\*\* — \[मूल खबर पढ़ें\]/g) || []).length, 10);
+    assert.equal((answer.match(/\*\*\[राष्ट्रीय\] India government announces national infrastructure update[^\n]*\*\* — \[मूल खबर पढ़ें\]/g) || []).length, 10);
+    assert.match(answer, /प्रकाशक का संक्षिप्त विवरण \(मूल भाषा\):/);
     assert.doesNotMatch(answer, /\*\*\[India government announces national infrastructure update/);
     assert.doesNotMatch(answer, /You are logged in|Loading|LOGOUT|Active Subscription|Subscribe now/);
     assert.doesNotMatch(answer, /आंशिक परिणाम|verdict PARTIAL/i);
+  } finally {
+    Date.now = originalNow;
+  }
+});
+
+test("balances headlines across publishers and assigns Hindi topic categories", () => {
+  const fixedNow = Date.parse("2026-12-22T07:00:00Z");
+  const originalNow = Date.now;
+  Date.now = () => fixedNow;
+  try {
+    const sources = [
+      ...Array.from({ length: 4 }, (_, index) => ({
+        title: "Government announces new Parliament policy update " + index,
+        content: "The government announced a new Parliament policy update with implementation details for the coming session.",
+        url: "https://www.thehindu.com/news/national/policy-" + index + "/article.ece",
+        provider: "The Hindu",
+        publishedAt: new Date(fixedNow - (index + 1) * 60_000).toISOString(),
+      })),
+      ...Array.from({ length: 4 }, (_, index) => ({
+        title: "Rajasthan Jaipur state government development project " + index,
+        content: "Rajasthan state officials announced a Jaipur development project and public infrastructure update.",
+        url: "https://www.amarujala.com/rajasthan/jaipur/project-" + index,
+        provider: "Amar Ujala",
+        language: "hi",
+        publishedAt: new Date(fixedNow - (index + 5) * 60_000).toISOString(),
+      })),
+    ];
+    const answer = buildNewsDigestAnswer({
+      objective: "India latest news today",
+      toolResults: [{ name: "search_web", result: { results: sources } }],
+    });
+    assert.match(answer, /प्रकाशक: The Hindu, Amar Ujala/);
+    assert.match(answer, /\[राजस्थान\]/);
+    const hinduCount = (answer.match(/The Hindu/g) || []).length;
+    const amarCount = (answer.match(/Amar Ujala/g) || []).length;
+    assert.ok(hinduCount > 0 && amarCount > 0);
+    assert.ok(Math.abs(hinduCount - amarCount) <= 1);
   } finally {
     Date.now = originalNow;
   }
