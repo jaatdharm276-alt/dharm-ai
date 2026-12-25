@@ -701,7 +701,8 @@ test("news digest removes repeated headlines, publisher branding and leaked foot
       toolResults: [{ name: "search_web", result: { results: [source] } }],
     });
     assert.equal((answer.match(/Supreme Court gets two new judges/g) || []).length, 1);
-    assert.match(answer, /appointments were notified by the government today/);
+    assert.doesNotMatch(answer, /appointments were notified by the government today|स्रोत-अंश/);
+    assert.match(answer, /IST/);
     assert.doesNotMatch(answer, /The Hindu footer|background-repeat|Indian Express/);
   } finally {
     Date.now = originalNow;
