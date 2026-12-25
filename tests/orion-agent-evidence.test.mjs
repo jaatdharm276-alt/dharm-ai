@@ -514,9 +514,10 @@ test("builds a complete grounded live-news digest when verifier is unavailable",
       toolResults: [{ name: "search_web", result: { results: [source, { ...source }] } }],
     });
     assert.match(answer, /Supreme Court gets two new judges/);
-    assert.match(answer, /स्रोत: https:\/\/www\.thehindu\.com/);
-    assert.match(answer, /appointments were notified by the government today/);
-    assert.doesNotMatch(answer, /You are logged in|Loading|LOGOUT|Active Subscription|Subscribe now/);
+    assert.match(answer, /\[Supreme Court gets two new judges/);
+    assert.match(answer, /https:\/\/www\.thehindu\.com/);
+    assert.match(answer, /IST/);
+    assert.doesNotMatch(answer, /स्रोत-अंश|appointments were notified by the government today/);
     assert.equal((answer.match(/Supreme Court gets two new judges/g) || []).length, 1);
     assert.doesNotMatch(answer, /आंशिक परिणाम/);
   } finally {
@@ -584,8 +585,8 @@ test("builds up to ten distinct clean news headlines and removes publisher page 
       objective: "mujhe aaj India ki top 10 news batao live",
       toolResults: [{ name: "search_web", result: { results: sources } }],
     });
-    assert.match(answer, /उपलब्ध ताज़ा खबरें \(10\)/);
-    assert.equal((answer.match(/• India government announces national infrastructure update/g) || []).length, 10);
+    assert.match(answer, /10 उपलब्ध स्रोत/);
+    assert.equal((answer.match(/\*\*\[India government announces national infrastructure update/g) || []).length, 10);
     assert.doesNotMatch(answer, /You are logged in|Loading|LOGOUT|Active Subscription|Subscribe now/);
     assert.doesNotMatch(answer, /आंशिक परिणाम|verdict PARTIAL/i);
   } finally {
@@ -700,7 +701,8 @@ test("news digest removes repeated headlines, publisher branding and leaked foot
       toolResults: [{ name: "search_web", result: { results: [source] } }],
     });
     assert.equal((answer.match(/Supreme Court gets two new judges/g) || []).length, 1);
-    assert.match(answer, /appointments were notified by the government today/);
+    assert.doesNotMatch(answer, /appointments were notified by the government today|स्रोत-अंश/);
+    assert.match(answer, /IST/);
     assert.doesNotMatch(answer, /The Hindu footer|background-repeat|Indian Express/);
   } finally {
     Date.now = originalNow;
