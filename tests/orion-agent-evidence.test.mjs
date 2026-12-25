@@ -635,14 +635,14 @@ test("balances headlines across publishers and assigns Hindi topic categories", 
         title: "Government announces new Parliament policy update " + index,
         content: "The government announced a new Parliament policy update with implementation details for the coming session.",
         url: "https://www.thehindu.com/news/national/policy-" + index + "/article.ece",
-        provider: "The Hindu",
+        provider: "The Hindu — National",
         publishedAt: new Date(fixedNow - (index + 1) * 60_000).toISOString(),
       })),
       ...Array.from({ length: 4 }, (_, index) => ({
         title: "Rajasthan Jaipur state government development project " + index,
         content: "India Rajasthan state officials announced a Jaipur development project and public infrastructure update.",
         url: "https://www.amarujala.com/rajasthan/jaipur/project-" + index,
-        provider: "Amar Ujala",
+        provider: "Amar Ujala — Jaipur",
         language: "hi",
         publishedAt: new Date(fixedNow - (index + 5) * 60_000).toISOString(),
       })),
@@ -651,10 +651,10 @@ test("balances headlines across publishers and assigns Hindi topic categories", 
       objective: "India latest news today",
       toolResults: [{ name: "search_web", result: { results: sources } }],
     });
-    assert.match(answer, /प्रकाशक: The Hindu, Amar Ujala/);
+    assert.match(answer, /प्रकाशक: The Hindu — National, Amar Ujala — Jaipur/);
     assert.match(answer, /\[राजस्थान\]/);
-    const hinduCount = (answer.match(/The Hindu/g) || []).length;
-    const amarCount = (answer.match(/Amar Ujala/g) || []).length;
+    const hinduCount = (answer.match(/The Hindu — National/g) || []).length;
+    const amarCount = (answer.match(/Amar Ujala — Jaipur/g) || []).length;
     assert.ok(hinduCount > 0 && amarCount > 0);
     assert.ok(Math.abs(hinduCount - amarCount) <= 1);
   } finally {
