@@ -3,10 +3,11 @@
 import React from "react";
 
 function renderInline(source, keyPrefix) {
-  const pattern = /(\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|\*[^*\n]+\*|_[^_\n]+_|\[[^\]]+\]\(https?:\/\/[^\s)]+\))/g;
+  const pattern = /(<br\s*\/?>|\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|\*[^*\n]+\*|_[^_\n]+_|\[[^\]]+\]\(https?:\/\/[^\s)]+\))/gi;
   const parts = String(source).split(pattern);
   return parts.map((part, index) => {
     const key = keyPrefix + "-" + index;
+    if (/^<br\s*\/?>$/i.test(part)) return <br key={key}/>;
     if (/^\*\*[^*]+\*\*$/.test(part) || /^__[^_]+__$/.test(part)) return <strong key={key}>{part.slice(2, -2)}</strong>;
     if (/^\*[^*\n]+\*$/.test(part) || /^_[^_\n]+_$/.test(part)) return <em key={key}>{part.slice(1, -1)}</em>;
     if (/^`[^`]+`$/.test(part)) return <code className="dx-inline-code" key={key}>{part.slice(1, -1)}</code>;
