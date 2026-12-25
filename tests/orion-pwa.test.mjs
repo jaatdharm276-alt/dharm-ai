@@ -63,8 +63,8 @@ test("DHARM home keeps the functional chat shell with responsive glass styling a
 test("DHARM markdown renderer keeps explicit breaks and responsive table sizing", async () => {
   const renderer = await readFile(new URL("../app/dharm/experience/markdown-message.jsx", import.meta.url), "utf8");
   const styles = await readFile(new URL("../app/dharm/galaxy-home.css", import.meta.url), "utf8");
-  assert.match(renderer, /<br\\s*\\/?>/i);
-  assert.match(renderer, /return <br key=\\{key\\}\\/>/);
-  assert.match(styles, /table-layout:\\s*fixed/);
-  assert.match(styles, /width:\\s*28%/);
+  assert.ok(renderer.includes("<br\\\\s*\\\\/?>"));
+  assert.ok(renderer.includes("return <br key={key}/>;"));
+  assert.ok(styles.includes("table-layout: fixed;"));
+  assert.ok(styles.includes("width: 28%;"));
 });
