@@ -18,7 +18,7 @@ import { getCreatorAnswer } from "../../../lib/orion-identity.mjs";
 import { getDharmProjectFactsAnswer } from "../../../lib/dharm-project-facts.mjs";
 import { getHanumanChalisaResponse } from "../../../lib/orion-hanuman-chalisa.mjs";
 import { validateAgentToolArgs, summarizeToolResult } from "../../../lib/orion-agent-guardrails.mjs";
-import { appendRelevantSourceCitations, buildAgentEvidenceAnswer, buildNewsDigestAnswer, buildObjectiveSearchQuery, enrichThenFilterAgentSources, filterRelevantAgentSources, isCurrentNewsObjective } from "../../../lib/orion-agent-evidence.mjs";
+import { appendRelevantSourceCitations, buildAgentEvidenceAnswer, buildCurrentNewsFallbackAnswer, buildObjectiveSearchQuery, enrichThenFilterAgentSources, filterRelevantAgentSources, isCurrentNewsObjective } from "../../../lib/orion-agent-evidence.mjs";
 import { fetchEditorialNewsSources } from "../../../lib/orion-news-fallback.mjs";
 import { buildVerifierEvidenceSummary, parseVerifierOutput, runVerifierWithRetry } from "../../../lib/orion-agent-verifier.mjs";
 import { getAvailableAgentTools } from "../../../lib/orion-agent-tools.mjs";
@@ -1365,7 +1365,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
         code: String(error?.code || "UNKNOWN").slice(0, 80),
         status: error?.providerStatus || error?.status || null,
       });
-      const newsDigest = buildNewsDigestAnswer({ toolResults: collectedToolResults, objective: context.searchResults?.searchObjective || message });
+      const newsDigest = buildCurrentNewsFallbackAnswer({ toolResults: collectedToolResults, searchObjective: context.searchResults?.searchObjective, message });
       if (newsDigest) return { answer: newsDigest, partial: false, diagnostic: { kind: "grounded_news_digest", verifierUnavailable: true } };
       return {
         answer: buildPartialRecoveryAnswer({ draft, toolResults: collectedToolResults, failureStage: "verification", brand, objective: context.searchResults?.searchObjective || message, verificationDiagnostic: { kind: "provider_error", code: String(error?.code || "UNKNOWN").slice(0, 80), status: error?.providerStatus || error?.status || null } }),
@@ -1377,8 +1377,25 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
     const output = String(verification.findings || "").trim();
     const { verdict, answer } = parseVerifierOutput(output);
     if (verdict === "PASS" && answer) return { answer: appendRelevantSourceCitations(answer, collectedToolResults, message), partial: false };
-    const newsDigest = buildNewsDigestAnswer({ toolResults: collectedToolResults, objective: message });
-    if (newsDigest) return { answer: newsDigest, partial: false, diagnostic: { kind: "grounded_news_digest", verifierVerdict: String(verdict || "MISSING") } };
+    // Use the expanded search objective for source relevance filtering. Short
+    // Hinglish prompts such as "Aaj ki live news batao" otherwise drop valid
+    // headlines and leak the raw partial-recovery evidence dump.
+    const newsDigest = buildCurrentNewsFallbackAnswer({
+      toolResults: collectedToolResults,
+      searchObjective: context.searchResults?.searchObjective,
+      message,
+    });
+    if (newsDigest) {
+      return {
+        answer: newsDigest,
+        partial: false,
+        diagnostic: {
+          kind: "grounded_news_digest",
+          verifierVerdict: String(verdict || "MISSING"),
+          sourceCount: newsDigest.split("\n").filter((line) => line.startsWith("- **[")).length,
+        },
+      };
+    }
     return {
       diagnostic: { kind: "verdict", verdict: String(verdict || "MISSING"), findings: output.slice(0, 320) },
       answer: buildPartialRecoveryAnswer({

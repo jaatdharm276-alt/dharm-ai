@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   appendRelevantSourceCitations,
   buildAgentEvidenceAnswer,
+  buildCurrentNewsFallbackAnswer,
   buildNewsDigestAnswer,
   buildObjectiveSearchQuery,
   isRelevantAgentSource,
@@ -496,6 +497,31 @@ test("rejects dated international evergreen explainers without a news event head
   assert.deepEqual(filterRelevantAgentSources([evergreen], objective), []);
 });
 
+test("uses expanded search objective when a short Hinglish news request needs fallback", () => {
+  const fixedNow = Date.parse("2026-12-25T15:40:00Z");
+  const originalNow = Date.now;
+  Date.now = () => fixedNow;
+  try {
+    const source = {
+      title: "Andhra Pradesh announces support for future space projects",
+      content: "The Chief Minister said the State would support startups and entrepreneurs in space research.",
+      url: "https://www.thehindu.com/news/national/andhra-pradesh/space-projects/article-test.ece",
+      provider: "The Hindu — National",
+      publishedAt: "2026-12-25T15:14:00Z",
+    };
+    const answer = buildCurrentNewsFallbackAnswer({
+      message: "Aaj ki live news batao",
+      searchObjective: "India latest news today",
+      toolResults: [{ name: "search_web", result: { results: [source] } }],
+    });
+    assert.match(answer, /Andhra Pradesh announces support for future space projects/);
+    assert.match(answer, /The Hindu/);
+    assert.match(answer, /IST/);
+    assert.doesNotMatch(answer, /स्रोत-अंश|Verification diagnostic/);
+  } finally {
+    Date.now = originalNow;
+  }
+});
 test("builds a complete grounded live-news digest when verifier is unavailable", () => {
   const fixedNow = Date.parse("2026-12-22T07:00:00Z");
   const originalNow = Date.now;
