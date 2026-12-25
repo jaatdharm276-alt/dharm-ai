@@ -46,3 +46,15 @@ test("PWA service worker never caches API responses", () => {
 test("application registers the service worker", () => {
   assert.match(layout, /PwaRegister/);
 });
+
+test("DHARM home keeps the functional chat shell with responsive glass styling and India time", async () => {
+  const home = await readFile(new URL("../app/dharm/galaxy-home.jsx", import.meta.url), "utf8");
+  const styles = await readFile(new URL("../app/dharm/galaxy-home.css", import.meta.url), "utf8");
+  assert.match(home, /<DharmGalaxyHome\s*\/>|export default function DharmGalaxyHome/);
+  assert.match(home, /timeZone: "Asia\/Kolkata"/);
+  assert.match(home, /dc-time-card/);
+  assert.match(home, /नमस्ते! मैं DHARM AI हूँ।/);
+  assert.match(styles, /backdrop-filter:\s*blur\(20px\)/);
+  assert.match(styles, /@media \(max-width: 760px\)/);
+  assert.match(styles, /dc-welcome:before/);
+});
