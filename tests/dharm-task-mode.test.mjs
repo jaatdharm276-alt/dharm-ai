@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { selectDharmTaskMode } from "../lib/dharm-task-mode.mjs";
+import { getDharmProjectFactsAnswer } from "../lib/dharm-project-facts.mjs";
 
 test("keeps greetings and ordinary questions in Chat mode", () => {
   for (const message of ["नमस्ते", "तुम्हारे बारे में बताओ", "पानी का रासायनिक सूत्र क्या है?", "एक छोटी कहानी सुनाओ"]) {
@@ -20,4 +21,16 @@ test("selects Agent for explicit multi-step implementation work", () => {
 
 test("does not classify an empty message", () => {
   assert.equal(selectDharmTaskMode("  "), "chat");
+});
+
+
+test("recognizes broad DHARM AI introduction requests with verified product facts", () => {
+  for (const prompt of ["DHARM AI ka pura parichay", "धर्म एआई का परिचय बताओ", "Tell me about DHARM AI", "What is DHARM AI?"]) {
+    const answer = getDharmProjectFactsAnswer(prompt);
+    assert.ok(answer, prompt);
+    assert.match(answer, /मुख्य क्षमताएँ/);
+    assert.match(answer, /exact training dataset/);
+    assert.doesNotMatch(answer, /BPE|PPO|RLHF|कई बिलियन पैरामीटर/);
+  }
+  assert.equal(getDharmProjectFactsAnswer("आज मौसम कैसा है?"), null);
 });
