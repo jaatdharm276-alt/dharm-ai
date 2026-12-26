@@ -776,3 +776,27 @@ test("news digest removes repeated headlines, publisher branding and leaked foot
     Date.now = originalNow;
   }
 });
+
+
+test("news digest never pads with multiple stories from the same canonical publisher", () => {
+  const fixedNow = Date.parse("2026-12-26T03:00:00Z");
+  const originalNow = Date.now;
+  Date.now = () => fixedNow;
+  try {
+    const stories = [
+      { title: "English headline from Hindustan Times about a new national policy", content: "The government announced a new national policy and published implementation details for Indian states.", url: "https://www.hindustantimes.com/india-news/policy-one", provider: "Hindustan Times — India", language: "en", publishedAt: "2026-12-26T02:50:00Z" },
+      { title: "हिन्दी खबर: सरकार ने नई राष्ट्रीय योजना की घोषणा की", content: "सरकार ने नई राष्ट्रीय योजना की घोषणा की। योजना के तहत राज्यों को सहायता दी जाएगी।", url: "https://www.hindustantimes.com/india-news/policy-two", provider: "Hindustan Times — India", language: "hi", publishedAt: "2026-12-26T02:55:00Z" },
+      { title: "BBC Hindi reports a new national development programme", content: "A new national development programme was announced by officials today with details for state governments.", url: "https://www.bbc.com/hindi/articles/example", provider: "BBC Hindi", language: "hi", publishedAt: "2026-12-26T02:40:00Z" },
+    ];
+    const answer = buildNewsDigestAnswer({
+      objective: "India top 5 latest news today",
+      toolResults: [{ name: "search_web", result: { results: stories } }],
+    });
+    assert.match(answer, /2 खबरें मिलीं/);
+    assert.match(answer, /Hindustan Times, BBC/);
+    assert.match(answer, /हिन्दी खबर: सरकार ने नई राष्ट्रीय योजना/);
+    assert.doesNotMatch(answer, /English headline from Hindustan Times/);
+  } finally {
+    Date.now = originalNow;
+  }
+});
