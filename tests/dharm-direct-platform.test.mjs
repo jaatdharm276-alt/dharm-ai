@@ -149,12 +149,26 @@ test("DHARM chat layout constrains wide content and scrolls tables inside the vi
 });
 
 
-test("DHARM Agent requires Groq unless Gemini fallback is explicitly enabled", async () => {
+test("DHARM Agent uses the configured server-side DeepSeek inference key and model", async () => {
   const agent = await readFile(new URL("../app/api/agent/route.js", import.meta.url), "utf8");
-  assert.match(agent, /GEMINI_FALLBACK_ENABLED === "true"/);
-  assert.match(agent, /if\s*\(!process\.env\.GROQ_API_KEY\s*&&\s*!\(/);
-  assert.match(agent, /geminiFallbackEnabled\s*&&\s*process\.env\.GEMINI_API_KEY/);
-  assert.match(agent, /geminiFallbackEnabled\s*&&\s*\[\s*"GROQ_RATE_LIMITED"/);
+  assert.match(agent, /const apiKey = process\.env\.DEEPSEEK_API_KEY/);
+  assert.match(agent, /model: process\.env\.DEEPSEEK_AGENT_MODEL \|\| "deepseek-flash"/);
+  assert.match(agent, /Authorization: `Bearer \$\{apiKey\}`/);
+  assert.match(agent, /if \(!process\.env\.DEEPSEEK_API_KEY\)/);
+  assert.doesNotMatch(agent, /GROQ_API_KEY|GEMINI_API_KEY|GEMINI_FALLBACK_ENABLED/);
+});
+
+test("DHARM Chat and Agent distinguish insufficient hosted inference balance from other provider errors", async () => {
+  const chat = await readFile(new URL("../app/api/chat/route.js", import.meta.url), "utf8");
+  const agent = await readFile(new URL("../app/api/agent/route.js", import.meta.url), "utf8");
+  assert.match(chat, /response\.status === 402/);
+  assert.match(chat, /AI_PROVIDER_INSUFFICIENT_BALANCE/);
+  assert.match(chat, /error\?\.providerStatus === 402 \? 402/);
+  assert.match(chat, /hosted inference सेवा का balance उपलब्ध नहीं है/);
+  assert.match(agent, /response\.status === 402/);
+  assert.match(agent, /AI_PROVIDER_INSUFFICIENT_BALANCE/);
+  assert.match(agent, /error\?\.providerStatus === 402/);
+  assert.match(agent, /कोई recharge अपने-आप नहीं होगा/);
 });
 
 test("DHARM broad live-news requests are scoped to current India news", async () => {
@@ -211,4 +225,15 @@ test("DHARM AI is the root entry and ORION AI remains available at /orion/", asy
   assert.match(root, /redirect\("\/dharm\/"\)/);
   assert.match(orion, /export default Home/);
   assert.match(orionLayout, /title: "ORION AI"/);
+});
+
+
+test("DHARM paid hosted inference is disabled by default and requires explicit owner opt-in", async () => {
+  const chat = await readFile(new URL("../app/api/chat/route.js", import.meta.url), "utf8");
+  const agent = await readFile(new URL("../app/api/agent/route.js", import.meta.url), "utf8");
+  const env = await readFile(new URL("../.env.example", import.meta.url), "utf8");
+  assert.match(chat, /DHARM_ENABLE_HOSTED_INFERENCE !== "true"/);
+  assert.match(agent, /DHARM_ENABLE_HOSTED_INFERENCE !== "true"/);
+  assert.match(agent, /Zero-cost local inference उपलब्ध होने तक कोई paid request नहीं भेजी जाएगी/);
+  assert.match(env, /DHARM_ENABLE_HOSTED_INFERENCE=false/);
 });
