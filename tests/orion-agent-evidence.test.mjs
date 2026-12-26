@@ -651,7 +651,7 @@ test("balances headlines across publishers and assigns Hindi topic categories", 
       objective: "Rajasthan Jaipur latest news today",
       toolResults: [{ name: "search_web", result: { results: sources } }],
     });
-    assert.match(answer, /प्रकाशक: Amar Ujala, Live Hindustan/);
+    assert.match(answer, /प्रकाशक: Live Hindustan, Amar Ujala/);
     assert.match(answer, /\[राजस्थान\]/);
     const amarCount = (answer.match(/Amar Ujala — Jaipur/g) || []).length;
     const liveHindustanCount = (answer.match(/Live Hindustan — Jaipur/g) || []).length;
