@@ -5,7 +5,7 @@ on:
     branches:
       - main
     paths:
-      - ".github/workflows/production-post-smoke.yml"
+      - ".github/workflows/**"
       - "next.config.mjs"
       - "tests/security-headers.test.mjs"
       - "tests/orion-pwa.test.mjs"
