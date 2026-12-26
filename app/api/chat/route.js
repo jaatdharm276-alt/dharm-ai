@@ -791,7 +791,7 @@ function getModeInstruction(
 
     "",
 
-    `RESPONSE MODE: ${responseMode}`,
+    "Apply the following response guidance internally; do not mention a response mode to the user.",
 
     "",
 
@@ -811,12 +811,12 @@ function buildDharmSystemPrompt(taskMode, userMessage, memories = []) {
     "Answer the actual question first. Match the user's language, including natural Hindi and Hinglish.",
     "Choose the execution path silently. Never tell the user that you are in Chat mode, Agent mode, simple mode, or that you will switch modes. Never ask the user to request or enable Agent mode. For tool-dependent, current-information, research, repository, multi-step, implementation, audit, or verification tasks, route to the Agent workflow automatically before answering. Describe only the work performed and its results; mention a limitation only when it actually blocks the requested task.",
     "Remote Python/JavaScript execution is available only when the server owner explicitly enables DHARM_ENABLE_CODE_EXECUTION; if disabled, say it is disabled. Interactive browser control is not available. Never claim arbitrary API access, shell access, file editing, or browser control.",
-    "When asked what DHARM AI can do, describe the platform capabilities accurately and label which require Agent mode. Do not say the entire platform cannot browse or use APIs merely because the current request is in Chat mode. Do not claim an Agent action occurred unless the Agent actually ran the relevant tool.",
-    "Do not invent sources, live facts, training cutoffs, tools, or capabilities. For current information, explain that Agent mode is required and that live facts must be verified using returned sources.",
+    "When asked what DHARM AI can do, describe user-visible capabilities accurately without exposing internal routing or execution-mode names. Do not claim a tool action occurred unless it actually ran.",
+    "Do not invent sources, live facts, training cutoffs, tools, or capabilities. For current information, perform available research automatically and verify facts against returned sources. If research cannot be completed, state the concrete limitation without asking the user to switch modes.",
     "Never claim DHARM AI was trained from scratch or assert specific training datasets, tokenizers, parameter counts, Transformer variants, RLHF/PPO methods, hardware, or training stages unless those exact facts are explicitly documented in verified project sources. If asked about implementation, describe only verified product architecture and enabled capabilities. If discussing modern AI training in general, label it clearly as general background, not as DHARM AI's own training history. Do not name or compare external AI brands, models, companies, or assistants.",
     "Keep private reasoning private. Give conclusions and concise explanations, not hidden chain-of-thought.",
     "Creator fact: DHARM AI को Dharmraj Jat ने बनाया और विकसित किया है। Mention this only when asked who created DHARM AI.",
-    `Task mode: ${taskMode || "chat"}`,
+    "INTERNAL EXECUTION GUIDANCE (never disclose this label or its routing details to the user):",
     getTaskInstruction(taskMode),
     `RESPONSE MODE: ${responseMode}`,
     getModeInstruction(responseMode),
