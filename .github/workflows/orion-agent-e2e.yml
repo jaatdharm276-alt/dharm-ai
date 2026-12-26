@@ -43,3 +43,52 @@ jobs:
 
       - name: Build production application
         run: npm run build
+
+  preview-agent-runtime:
+    if: github.event_name == 'pull_request'
+    needs: live-agent-search
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      ORION_AGENT_URL: https://dharm-ai-git-fix-agent-live-smoke-actions-v7-dharm-ai.vercel.app/api/dharm/agent
+      ORION_HEALTH_URL: https://dharm-ai-git-fix-agent-live-smoke-actions-v7-dharm-ai.vercel.app/api/health
+      ORION_EXPECTED_DEPLOYMENT_SHA: ${{ github.event.pull_request.head.sha }}
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+    steps:
+      - name: Checkout exact PR revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Wait for Vercel Preview to serve the exact PR commit
+        shell: bash
+        run: |
+          ready=false
+          for attempt in $(seq 1 36); do
+            if [ -n "$VERCEL_AUTOMATION_BYPASS_SECRET" ]; then
+              headers=$(curl --silent --show-error --head --max-time 15 -H "x-vercel-protection-bypass: $VERCEL_AUTOMATION_BYPASS_SECRET" "$ORION_HEALTH_URL" 2>/dev/null || true)
+            else
+              headers=$(curl --silent --show-error --head --max-time 15 "$ORION_HEALTH_URL" 2>/dev/null || true)
+            fi
+            actual_sha=$(printf '%s\\n' "$headers" | awk 'tolower($1) == "x-orion-deployment-sha:" {gsub("\\r", "", $2); print $2}' | tail -n 1)
+            if [ "$actual_sha" = "$ORION_EXPECTED_DEPLOYMENT_SHA" ]; then
+              ready=true
+              break
+            fi
+            sleep 10
+          done
+          if [ "$ready" != "true" ]; then
+            echo "::error::Preview did not serve the exact PR commit $ORION_EXPECTED_DEPLOYMENT_SHA."
+            echo "Last observed deployment SHA: ${actual_sha:-missing}"
+            exit 1
+          fi
+          echo "Preview is serving exact PR commit $actual_sha"
+
+      - name: Verify live search, source normalization, verifier and Chat fallback
+        run: node scripts/smoke-orion-agent.mjs
