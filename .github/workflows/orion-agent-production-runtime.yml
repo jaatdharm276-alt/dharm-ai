@@ -1,0 +1,42 @@
+name: ORION Agent Production Runtime Smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact 40-character Git SHA currently deployed to production
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  production-agent-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout smoke-test implementation
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Validate expected deployment SHA
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          if ! [[ "$EXPECTED_SHA" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            echo "::error::expected_sha must be an exact 40-character Git SHA."
+            exit 1
+          fi
+
+      - name: Run live Agent search, evidence, verifier and Chat fallback
+        env:
+          ORION_AGENT_URL: https://dharm-ai.vercel.app/api/dharm/agent
+          ORION_EXPECTED_DEPLOYMENT_SHA: ${{ inputs.expected_sha }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: node scripts/smoke-orion-agent.mjs
