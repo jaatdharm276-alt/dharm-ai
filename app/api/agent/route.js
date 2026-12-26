@@ -484,6 +484,12 @@ async function searchWeb(query, signal, objective = "", sourceObjective = object
       format: "rss",
     },
     {
+      name: "Google News RSS Hindi",
+      url: "https://news.google.com/rss/search?q=" + encodeURIComponent(fallbackQuery) + "&hl=hi&gl=IN&ceid=IN:hi",
+      format: "rss",
+      language: "hi",
+    },
+    {
       name: "DuckDuckGo HTML",
       url: "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(fallbackQuery),
       format: "html",
@@ -520,6 +526,9 @@ async function searchWeb(query, signal, objective = "", sourceObjective = object
             provider: provider.name,
           });
       const eligibleResults = filterExplicitlyRequestedHosts(upgradeExplicitHostUrls(fallback.results, objective).filter((source) => isUsableSearchResultUrl(source?.url)), objective);
+      if (provider.language) {
+        for (const item of fallback.results) item.language = provider.language;
+      }
       const relevantResults = await enrichThenFilterAgentSources(eligibleResults, objective, (candidates) => enrichSearchResultsWithPageContent(candidates, signal));
       if (relevantResults.length || priorityNewsResult?.results?.length) {
         return {

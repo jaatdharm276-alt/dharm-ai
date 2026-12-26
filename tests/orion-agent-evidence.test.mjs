@@ -612,10 +612,10 @@ test("builds up to ten distinct clean news headlines and removes publisher page 
       objective: "mujhe aaj India ki top 10 news batao live",
       toolResults: [{ name: "search_web", result: { results: sources } }],
     });
-    assert.match(answer, /10 खबरें मिलीं/);
-    assert.match(answer, /सभी 10 खबरें एक ही प्रकाशक \(The Hindu\) से मिली हैं/);
-    assert.match(answer, /अंग्रेज़ी स्रोतों का हिन्दी अनुवाद\/सारांश इस सुरक्षित fallback में उपलब्ध नहीं है/);
-    assert.equal((answer.match(/\*\*\[राजनीति\] India government announces national infrastructure update[^\n]*\*\* — \[मूल खबर पढ़ें\]/g) || []).length, 10);
+    assert.match(answer, /1 खबरें मिलीं/);
+    assert.match(answer, /केवल The Hindu से एक प्रासंगिक खबर मिली/);
+    assert.match(answer, /कुछ मूल शीर्षक अंग्रेज़ी में हैं/);
+    assert.equal((answer.match(/\*\*\[राजनीति\] India government announces national infrastructure update[^\n]*\*\* — \[मूल खबर पढ़ें\]/g) || []).length, 1);
     assert.doesNotMatch(answer, /Officials released details about the programme/);
     assert.doesNotMatch(answer, /\*\*\[India government announces national infrastructure update/);
     assert.doesNotMatch(answer, /You are logged in|Loading|LOGOUT|Active Subscription|Subscribe now/);
@@ -651,7 +651,7 @@ test("balances headlines across publishers and assigns Hindi topic categories", 
       objective: "Rajasthan Jaipur latest news today",
       toolResults: [{ name: "search_web", result: { results: sources } }],
     });
-    assert.match(answer, /प्रकाशक: Amar Ujala, Live Hindustan/);
+    assert.match(answer, /प्रकाशक: Live Hindustan, Amar Ujala/);
     assert.match(answer, /\[राजस्थान\]/);
     const amarCount = (answer.match(/Amar Ujala — Jaipur/g) || []).length;
     const liveHindustanCount = (answer.match(/Live Hindustan — Jaipur/g) || []).length;
@@ -772,6 +772,30 @@ test("news digest removes repeated headlines, publisher branding and leaked foot
     assert.doesNotMatch(answer, /appointments were notified by the government today|स्रोत-अंश/);
     assert.match(answer, /IST/);
     assert.doesNotMatch(answer, /The Hindu footer|background-repeat|Indian Express/);
+  } finally {
+    Date.now = originalNow;
+  }
+});
+
+
+test("news digest never pads with multiple stories from the same canonical publisher", () => {
+  const fixedNow = Date.parse("2026-12-26T03:00:00Z");
+  const originalNow = Date.now;
+  Date.now = () => fixedNow;
+  try {
+    const stories = [
+      { title: "English headline from Hindustan Times about a new national policy", content: "The government announced a new national policy and published implementation details for Indian states.", url: "https://www.hindustantimes.com/india-news/policy-one", provider: "Hindustan Times — India", language: "en", publishedAt: "2026-12-26T02:50:00Z" },
+      { title: "हिन्दी खबर: सरकार ने नई राष्ट्रीय योजना की घोषणा की", content: "सरकार ने नई राष्ट्रीय योजना की घोषणा की। योजना के तहत राज्यों को सहायता दी जाएगी।", url: "https://www.hindustantimes.com/india-news/policy-two", provider: "Hindustan Times — India", language: "hi", publishedAt: "2026-12-26T02:55:00Z" },
+      { title: "BBC Hindi reports a new national development programme", content: "India announced a new national development programme today with details for state governments across the country.", url: "https://www.bbc.com/hindi/articles/example", provider: "BBC Hindi", language: "hi", publishedAt: "2026-12-26T02:40:00Z" },
+    ];
+    const answer = buildNewsDigestAnswer({
+      objective: "India top 5 latest news today",
+      toolResults: [{ name: "search_web", result: { results: stories } }],
+    });
+    assert.match(answer, /2 खबरें मिलीं/);
+    assert.match(answer, /Hindustan Times, BBC/);
+    assert.match(answer, /हिन्दी खबर: सरकार ने नई राष्ट्रीय योजना/);
+    assert.doesNotMatch(answer, /English headline from Hindustan Times/);
   } finally {
     Date.now = originalNow;
   }
