@@ -31,9 +31,13 @@ function safeSnapshot() {
       name, rlsEnabled: true, runtimeRoleOwnsTable: false,
     })),
     migrations: [...ORION_REQUIRED_MIGRATIONS],
-    privileges: Object.fromEntries(
+    privileges: {
+      orion_security_audit_events: ["SELECT", "INSERT"],
+      orion_schema_migrations: ["SELECT"],
+      ...Object.fromEntries(
       Object.entries(ORION_ACCOUNT_TABLE_PRIVILEGES).map(([table, privileges]) => [table, [...privileges]]),
-    ),
+      ),
+    },
   };
 }
 
@@ -85,6 +89,16 @@ test("rejects superuser, BYPASSRLS, owner-owned RLS tables and missing TLS", () 
   assert.ok(result.errors.some(issue => issue.includes("BYPASSRLS")));
   assert.ok(result.errors.some(issue => issue.includes("TLS")));
   assert.ok(result.errors.some(issue => issue.includes("must not own RLS table")));
+});
+
+test("rejects runtime mutation privileges on audit history and migration ledger", () => {
+  const snapshot = safeSnapshot();
+  snapshot.privileges.orion_security_audit_events.push("UPDATE", "DELETE");
+  snapshot.privileges.orion_schema_migrations.push("INSERT");
+  const result = inspectOrionDatabaseReadiness(snapshot);
+  assert.ok(result.errors.some(issue => issue.includes("forbidden UPDATE on orion_security_audit_events")));
+  assert.ok(result.errors.some(issue => issue.includes("forbidden DELETE on orion_security_audit_events")));
+  assert.ok(result.errors.some(issue => issue.includes("forbidden INSERT on orion_schema_migrations")));
 });
 
 test("rejects incomplete migrations and missing runtime table grants", () => {
