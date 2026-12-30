@@ -77,6 +77,7 @@ try {
         "001_orion_remote_browser_control_plane.sql",
         "002_orion_auth_sessions.sql",
         "003_orion_account_memory.sql",
+        "004_orion_runtime_privilege_hardening.sql",
       ]],
     );
     const privileges = {};
