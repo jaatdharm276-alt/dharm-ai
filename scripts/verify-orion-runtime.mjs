@@ -77,12 +77,26 @@ try {
         "001_orion_remote_browser_control_plane.sql",
         "002_orion_auth_sessions.sql",
         "003_orion_account_memory.sql",
+        "004_orion_runtime_privilege_hardening.sql",
       ]],
     );
     const privileges = {};
     for (const [table, required] of Object.entries(ORION_ACCOUNT_TABLE_PRIVILEGES)) {
       privileges[table] = [];
       for (const privilege of required) {
+        const result = await client.query(
+          "SELECT has_table_privilege(current_user, $1, $2) AS allowed",
+          ["public." + table, privilege],
+        );
+        if (result.rows[0]?.allowed === true) privileges[table].push(privilege);
+      }
+    }
+    for (const [table, candidates] of Object.entries({
+      orion_security_audit_events: ["SELECT", "INSERT", "UPDATE", "DELETE"],
+      orion_schema_migrations: ["SELECT", "INSERT", "UPDATE", "DELETE"],
+    })) {
+      privileges[table] = [];
+      for (const privilege of candidates) {
         const result = await client.query(
           "SELECT has_table_privilege(current_user, $1, $2) AS allowed",
           ["public." + table, privilege],
@@ -123,8 +137,8 @@ if (snapshot) {
   } else {
     process.stdout.write("PASS: TLS enabled on runtime and migration connections.\n");
     process.stdout.write("PASS: runtime role is non-superuser, has BYPASSRLS disabled, and does not own RLS tables.\n");
-    process.stdout.write("PASS: migrations 001–003 are applied.\n");
-    process.stdout.write("PASS: required account, auth and memory table privileges are present.\n");
+    process.stdout.write("PASS: migrations 001–004 are applied.\n");
+    process.stdout.write("PASS: required account, auth and memory grants are present; audit history and migration ledger are protected from runtime mutation.\n");
     process.stdout.write("ORION production runtime readiness checks passed.\n");
   }
 }
