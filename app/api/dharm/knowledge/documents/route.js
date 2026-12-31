@@ -28,7 +28,17 @@ export async function POST(request) {
       if (file.size <= 0 || file.size > MAX_BODY_BYTES) return json({ error: "File must be between 1 byte and 12 MB." }, 413);
       sourceName = String(file.name || "uploaded-document").slice(0, 255);
       title = String(form.get("title") || sourceName).slice(0, 240);
-      mimeType = file.type || "application/octet-stream";
+      const extension = sourceName.toLowerCase().split(".").pop();
+      const inferredTypes = {
+        txt: "text/plain",
+        md: "text/markdown",
+        pdf: "application/pdf",
+        docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      };
+      mimeType = file.type && file.type !== "application/octet-stream"
+        ? file.type
+        : (inferredTypes[extension] || "application/octet-stream");
       const buffer = Buffer.from(await file.arrayBuffer());
       content = extractKnowledgeFile({ buffer, filename: sourceName, mimeType });
     } else if (contentType.includes("application/json")) {
