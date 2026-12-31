@@ -26,6 +26,8 @@ function safeSnapshot() {
     runtimeRole: { name: "orion_app", isSuperuser: false, bypassRls: false },
     migrationRole: { name: "orion_migrator", exists: true, isSuperuser: false },
     runtimeSsl: true,
+    vectorExtension: true,
+    semanticEmbeddingColumn: true,
     runtimeSchemaUsage: true,
     migrationSsl: true,
     tables: ORION_RLS_TABLES.map(name => ({
@@ -73,6 +75,15 @@ test("requires runtime read access to the migration ledger queried by db:check",
 
 test("accepts least-privilege runtime with DHARM knowledge tables, RLS and migration applied", () => {
   assert.deepEqual(inspectOrionDatabaseReadiness(safeSnapshot()).errors, []);
+});
+
+test("rejects missing vector extension and semantic embedding schema", () => {
+  const snapshot = safeSnapshot();
+  snapshot.vectorExtension = false;
+  snapshot.semanticEmbeddingColumn = false;
+  const result = inspectOrionDatabaseReadiness(snapshot);
+  assert.ok(result.errors.some(issue => issue.includes("vector extension")));
+  assert.ok(result.errors.some(issue => issue.includes("embedding column")));
 });
 
 test("rejects superuser, BYPASSRLS, owner-owned RLS tables and missing TLS", () => {
