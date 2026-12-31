@@ -12,6 +12,8 @@ CREATE TABLE IF NOT EXISTS dharm_knowledge_documents (
   uploaded_by uuid NOT NULL REFERENCES orion_users(id) ON DELETE RESTRICT,
   title text NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 240),
   source_name text NOT NULL CHECK (length(trim(source_name)) BETWEEN 1 AND 255),
+  source_blob_path text CHECK (source_blob_path IS NULL OR length(source_blob_path) BETWEEN 1 AND 512),
+  source_blob_size bigint CHECK (source_blob_size IS NULL OR source_blob_size BETWEEN 1 AND 12582912),
   mime_type text NOT NULL CHECK (length(trim(mime_type)) BETWEEN 1 AND 120),
   content_sha256 char(64) NOT NULL CHECK (content_sha256 ~ '^[a-f0-9]{64}$'),
   status text NOT NULL DEFAULT 'ready'
@@ -24,6 +26,8 @@ CREATE TABLE IF NOT EXISTS dharm_knowledge_documents (
   UNIQUE (id, tenant_id, product_id),
   CHECK ((status = 'deleted') = (deleted_at IS NOT NULL))
 );
+ALTER TABLE dharm_knowledge_documents ADD COLUMN IF NOT EXISTS source_blob_path text;
+ALTER TABLE dharm_knowledge_documents ADD COLUMN IF NOT EXISTS source_blob_size bigint;
 CREATE INDEX IF NOT EXISTS dharm_knowledge_documents_scope_idx
   ON dharm_knowledge_documents (tenant_id, product_id, created_at DESC)
   WHERE status = 'ready' AND deleted_at IS NULL;
