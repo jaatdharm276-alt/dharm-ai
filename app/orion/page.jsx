@@ -228,6 +228,7 @@ function Home() {
   const [memoryCloudSyncStatus, setMemoryCloudSyncStatus] = useState("Local device only");
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [agentActivity, setAgentActivity] = useState("");
   const [listening, setListening] = useState(false);
   const [voiceLanguage, setVoiceLanguage] = useState("hi-IN");
   const [error, setError] = useState("");
@@ -674,8 +675,8 @@ function Home() {
 
       // Live facts and navigation need retrieval tools, so route those requests
       // to the Agent engine even when the user started in ordinary Chat mode.
-      const autoAgent = !requestedTaskMode && shouldUseAgentMode(messageText);
-      const effectiveTaskMode = requestedTaskMode || (autoAgent ? "agent" : taskMode);
+      const autoAgent = shouldUseAgentMode(messageText);
+      const effectiveTaskMode = autoAgent ? "agent" : "chat";
 
       if (abortRef.current) {
         abortRef.current.abort();
@@ -684,7 +685,8 @@ function Home() {
       setError("");
       setInput("");
       setLoading(true);
-      if (requestedTaskMode || autoAgent) setTaskMode(effectiveTaskMode);
+      setTaskMode(effectiveTaskMode);
+      setAgentActivity(autoAgent ? "काम का विश्लेषण कर रहा हूँ…" : "");
       if (!activeSessionId) setActiveSessionId(createId());
 
       shouldFollowRef.current = true;
@@ -868,6 +870,9 @@ function Home() {
             try {
               const parsed =
                 JSON.parse(data);
+              if (parsed?.orion_status && typeof parsed.orion_status.detail === "string") {
+                setAgentActivity(parsed.orion_status.detail);
+              }
 
               const delta =
                 parsed?.choices?.[0]
@@ -920,6 +925,7 @@ function Home() {
                 if (!agentLine.startsWith("data:") || agentLine === "data: [DONE]") continue;
                 try {
                   const parsed = JSON.parse(agentLine.slice(5).trim());
+                  if (parsed?.orion_status && typeof parsed.orion_status.detail === "string") setAgentActivity(parsed.orion_status.detail);
                   const delta = parsed?.choices?.[0]?.delta?.content;
                   if (typeof delta === "string" && delta) {
                     agentAnswer += delta;
@@ -961,6 +967,7 @@ function Home() {
       } finally {
         abortRef.current = null;
         setLoading(false);
+        setAgentActivity("");
 
         setTimeout(() => {
           scrollToBottom(false);
@@ -1271,7 +1278,7 @@ function Home() {
           <nav className="drawer-navigation" aria-label="ORION navigation">
             <button type="button" className="active" onClick={() => { startNewChat(); setHistoryDrawerOpen(false); }}>⌂ <span>Home</span></button>
             <button type="button" onClick={() => { window.location.assign("/workspace"); }}>▦ <span>Tools</span></button>
-            <button type="button" onClick={() => { setTaskMode("agent"); setHistoryDrawerOpen(false); composerRef.current?.focus(); }}>✧ <span>Agent</span></button>
+
             <button type="button" onClick={() => { document.querySelector('[aria-label="Manage ORION memory"]')?.click(); setHistoryDrawerOpen(false); }}>◈ <span>Memory</span></button>
           </nav>
           <div className="drawer-history-title"><strong>Chat history</strong><span>{chatSessions.length}</span></div>
@@ -1338,8 +1345,8 @@ function Home() {
             <button type="button" className="feature-tile tile-search" onClick={() => { setTaskMode("chat"); composerRef.current?.focus(); }}>
               <span className="tile-icon">⌕</span><strong>Ask anything</strong><small>Answers, ideas & explanations</small><span className="tile-arrow">↗</span>
             </button>
-            <button type="button" className="feature-tile tile-agent" onClick={() => { setTaskMode("agent"); composerRef.current?.focus(); }}>
-              <span className="tile-icon">✧</span><strong>Agent mode</strong><small>Plan, tools & task execution</small><span className="tile-arrow">↗</span>
+            <button type="button" className="feature-tile tile-agent" onClick={() => { composerRef.current?.focus(); }}>
+              <span className="tile-icon">✧</span><strong>Deep tasks</strong><small>Automatic research & execution</small><span className="tile-arrow">↗</span>
             </button>
             <button type="button" className="feature-tile tile-memory" onClick={() => document.querySelector('[aria-label="Manage ORION memory"]')?.click()}>
               <span className="tile-icon">▱</span><strong>Smart memory</strong><small>Saved notes & useful context</small><span className="tile-arrow">↗</span>
@@ -1430,6 +1437,12 @@ function Home() {
                               : null}
                           </div>
                         )}
+                        {loading && message.role === "assistant" && message.id === messages[messages.length - 1]?.id && agentActivity ? (
+                          <div className="activity-feed" role="status" aria-live="polite">
+                            <div className="activity-feed-heading"><span>✧</span> ORION is working</div>
+                            <div className="activity-item"><i className="activity-mark" />{agentActivity}</div>
+                          </div>
+                        ) : null}
                         {message.content ? (
                           <>
                           <div
@@ -1505,11 +1518,7 @@ function Home() {
                     <option value="en-IN">English</option>
                   </select>
                 </label>
-                {TASK_MODES.map((mode) => (
-                  <button key={mode.id} type="button" className={taskMode === mode.id ? "active" : ""} onClick={() => { setTaskMode(mode.id); setComposerToolsOpen(false); }}>
-                    <span>{mode.icon}</span>{mode.label}
-                  </button>
-                ))}
+                <span className="composer-auto-mode-note">Automatic mode selection is on</span>
               </div>
             )}
             <form
@@ -1517,7 +1526,7 @@ function Home() {
               onSubmit={handleSubmit}
             >
               <div className="chat-composer-dock">
-                <button type="button" className="composer-plus-button" aria-label="Choose mode and voice language" aria-expanded={composerToolsOpen} onClick={() => setComposerToolsOpen((open) => !open)}>+</button>
+                <button type="button" className="composer-plus-button" aria-label="Voice language and composer options" aria-expanded={composerToolsOpen} onClick={() => setComposerToolsOpen((open) => !open)}>+</button>
                 <textarea
                   ref={composerRef}
                   className="chat-input-line"
@@ -2580,6 +2589,7 @@ const styles = `
   .back-home-button { width:30px;height:34px;flex:0 0 30px;border:0;border-radius:10px;background:transparent;color:#235a91;font-size:31px;line-height:1; }
   .composer-tools-panel { display:flex;flex-wrap:wrap;gap:7px;width:min(760px,100%);margin:0 auto 8px;padding:9px;border:1px solid #dce8f7;border-radius:15px;background:rgba(255,255,255,.96);box-shadow:0 7px 20px rgba(42,102,165,.09); }
   .composer-tools-panel button { display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid #e2ebf7;border-radius:999px;background:#fff;color:#5f748d;font-size:11px; }
+  .composer-auto-mode-note { align-self:center; padding:7px 10px; color:#66869b; font-size:11px; }
   .composer-tools-panel button.active { border-color:#a7cff2;background:#eef7ff;color:#176eb9;box-shadow:0 0 12px rgba(43,142,223,.12); }
   .composer-plus-button { width:36px;height:36px;flex:0 0 36px;border:1px solid #dce8f7;border-radius:50%;background:linear-gradient(135deg,#eef8ff,#f5f0ff);color:#187bc8;font-size:22px;line-height:1; }
   .thinking-pill { border-color:#c9dfff;background:#f1f8ff;color:#287cc5; }
