@@ -929,9 +929,13 @@ function Home() {
           )
         );
       } finally {
-        abortRef.current = null;
-        setLoading(false);
-        setAgentActivity("");
+        // An aborted request may settle after the user has already started a
+        // new one. Only the request that still owns the ref may clear UI state.
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+          setLoading(false);
+          setAgentActivity("");
+        }
 
         setTimeout(() => {
           scrollToBottom(false);
