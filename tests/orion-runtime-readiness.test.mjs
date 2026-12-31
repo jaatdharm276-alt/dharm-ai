@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   ORION_ACCOUNT_TABLE_PRIVILEGES,
   ORION_FORBIDDEN_TABLE_PRIVILEGES,
+  ORION_FORCE_RLS_TABLES,
   ORION_RLS_TABLES,
   ORION_REQUIRED_MIGRATIONS,
   ORION_REQUIRED_RUNTIME_PRIVILEGES,
@@ -32,7 +33,7 @@ function safeSnapshot() {
     runtimeSchemaUsage: true,
     migrationSsl: true,
     tables: ORION_RLS_TABLES.map(name => ({
-      name, rlsEnabled: true, runtimeRoleOwnsTable: false,
+      name, rlsEnabled: true, forceRlsEnabled: ORION_FORCE_RLS_TABLES.includes(name), runtimeRoleOwnsTable: false,
     })),
     migrations: [...ORION_REQUIRED_MIGRATIONS],
     privileges: Object.fromEntries(
@@ -76,6 +77,14 @@ test("requires runtime read access to the migration ledger queried by db:check",
 
 test("includes append-only audit history in tenant-isolated RLS checks", () => {
   assert.ok(ORION_RLS_TABLES.includes("orion_security_audit_events"));
+});
+
+test("requires FORCE RLS on knowledge and append-only audit tables", () => {
+  assert.ok(ORION_FORCE_RLS_TABLES.includes("orion_security_audit_events"));
+  const snapshot = safeSnapshot();
+  snapshot.tables.find(table => table.name === "orion_security_audit_events").forceRlsEnabled = false;
+  const result = inspectOrionDatabaseReadiness(snapshot);
+  assert.ok(result.errors.some(issue => issue.includes("orion_security_audit_events must have FORCE ROW LEVEL SECURITY enabled")));
 });
 
 test("requires read and append privileges for audit events", () => {
