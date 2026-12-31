@@ -1,6 +1,7 @@
 import { Pool } from "pg";
 import {
   ORION_FORBIDDEN_TABLE_PRIVILEGES,
+  ORION_FORCE_RLS_TABLES,
   ORION_RLS_TABLES,
   ORION_REQUIRED_RUNTIME_PRIVILEGES,
   inspectOrionDatabaseReadiness,
@@ -67,6 +68,7 @@ try {
   try {
     const tableRows = await client.query(
       `SELECT c.relname AS name, c.relrowsecurity AS rls_enabled,
+        c.relforcerowsecurity AS rls_forced,
         pg_has_role(current_user, c.relowner, 'MEMBER') AS runtime_role_owns_table
        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
        WHERE n.nspname='public' AND c.relkind='r' AND c.relname = ANY($1::text[])`,
@@ -122,6 +124,7 @@ try {
       tables: tableRows.rows.map(row => ({
         name: row.name,
         rlsEnabled: row.rls_enabled === true,
+        forceRlsEnabled: row.rls_forced === true,
         runtimeRoleOwnsTable: row.runtime_role_owns_table === true,
       })),
       migrations: migrationRows.rows.map(row => row.migration_name),
