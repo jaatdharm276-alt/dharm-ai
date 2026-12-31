@@ -32,12 +32,12 @@ jobs:
         run: |
           set -euo pipefail
           files="$(gh api --paginate "repos/$REPOSITORY/pulls/$PR_NUMBER/files" --jq '.[].filename')"
-          if printf '%s\n' "$files" | grep -Ev '^(docs/|[.]github/workflows/orion-agent-e2e[.]yml$)' >/dev/null; then
+          if printf '%s\n' "$files" | grep -Ev '^(docs/|db/migrations/|tests/|scripts/verify-orion-runtime[.]mjs$|lib/orion-runtime-readiness[.]mjs$|[.]github/workflows/)' >/dev/null; then
             echo "runtime_changed=true" >> "$GITHUB_OUTPUT"
-            echo "Runtime-affecting files changed; live preview verification is required."
+            echo "Application runtime files changed; live preview verification is required."
           else
             echo "runtime_changed=false" >> "$GITHUB_OUTPUT"
-            echo "Documentation/workflow-only change; live runtime preview is not applicable."
+            echo "Only migrations, tests, readiness verification or workflow files changed; disposable PostgreSQL CI covers this change."
           fi
 
   live-agent-search:
@@ -77,8 +77,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
-      ORION_AGENT_URL: https://dharm-ai-git-feat-dharm-integrated-ocr-dharm-ai.vercel.app/api/dharm/agent
-      ORION_HEALTH_URL: https://dharm-ai-git-feat-dharm-integrated-ocr-dharm-ai.vercel.app/api/health
       ORION_EXPECTED_DEPLOYMENT_SHA: ${{ github.event.pull_request.head.sha }}
       VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
     steps:
@@ -92,6 +90,19 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+
+      - name: Resolve branch-specific Vercel Preview URL
+        shell: bash
+        run: |
+          branch_slug="$(printf '%s' "$GITHUB_HEAD_REF" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9-]+/-/g; s/-+/-/g; s/^-|-$//g')"
+          if [ -z "$branch_slug" ]; then
+            echo "::error::Could not resolve the PR branch slug."
+            exit 1
+          fi
+          preview_host="dharm-ai-git-${branch_slug}-dharm-ai.vercel.app"
+          echo "ORION_AGENT_URL=https://${preview_host}/api/dharm/agent" >> "$GITHUB_ENV"
+          echo "ORION_HEALTH_URL=https://${preview_host}/api/health" >> "$GITHUB_ENV"
+          echo "Resolved Preview host: ${preview_host}"
 
       - name: Wait for Vercel Preview to serve the exact PR commit
         shell: bash

@@ -1,8 +1,9 @@
 import { Pool } from "pg";
 import {
-  ORION_ACCOUNT_TABLE_PRIVILEGES,
   ORION_FORBIDDEN_TABLE_PRIVILEGES,
+  ORION_FORCE_RLS_TABLES,
   ORION_RLS_TABLES,
+  ORION_REQUIRED_RUNTIME_PRIVILEGES,
   inspectOrionDatabaseReadiness,
   inspectOrionRuntimeEnvironment,
 } from "../lib/orion-runtime-readiness.mjs";
@@ -67,6 +68,7 @@ try {
   try {
     const tableRows = await client.query(
       `SELECT c.relname AS name, c.relrowsecurity AS rls_enabled,
+        c.relforcerowsecurity AS rls_forced,
         pg_has_role(current_user, c.relowner, 'MEMBER') AS runtime_role_owns_table
        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
        WHERE n.nspname='public' AND c.relkind='r' AND c.relname = ANY($1::text[])`,
@@ -80,6 +82,7 @@ try {
         "003_orion_account_memory.sql",
         "004_dharm_knowledge_foundation.sql",
         "005_dharm_semantic_retrieval.sql",
+        "006_orion_runtime_privilege_hardening.sql",
       ]],
     );
     const semantic = await client.query(
@@ -89,7 +92,7 @@ try {
           AND udt_name='vector') AS semantic_embedding_column`,
     );
     const privileges = {};
-    for (const [table, required] of Object.entries(ORION_ACCOUNT_TABLE_PRIVILEGES)) {
+    for (const [table, required] of Object.entries(ORION_REQUIRED_RUNTIME_PRIVILEGES)) {
       privileges[table] = [];
       for (const privilege of required) {
         const result = await client.query(
@@ -102,8 +105,14 @@ try {
     for (const [table, forbidden] of Object.entries(ORION_FORBIDDEN_TABLE_PRIVILEGES)) {
       privileges[table] ||= [];
       for (const privilege of forbidden) {
+        // Knowledge chunks intentionally allow column-scoped embedding UPDATE only.
+        // Column-level grants are forbidden on the append-only audit log and migration ledger.
+        const columnScoped = ["orion_security_audit_events", "orion_schema_migrations"].includes(table)
+          && ["INSERT", "UPDATE", "REFERENCES"].includes(privilege);
         const result = await client.query(
-          "SELECT has_table_privilege(current_user, $1, $2) AS allowed",
+          columnScoped
+            ? "SELECT (has_table_privilege(current_user, $1, $2) OR has_any_column_privilege(current_user, $1, $2)) AS allowed"
+            : "SELECT has_table_privilege(current_user, $1, $2) AS allowed",
           ["public." + table, privilege],
         );
         if (result.rows[0]?.allowed === true) privileges[table].push(privilege);
@@ -118,6 +127,7 @@ try {
       tables: tableRows.rows.map(row => ({
         name: row.name,
         rlsEnabled: row.rls_enabled === true,
+        forceRlsEnabled: row.rls_forced === true,
         runtimeRoleOwnsTable: row.runtime_role_owns_table === true,
       })),
       migrations: migrationRows.rows.map(row => row.migration_name),
@@ -144,8 +154,8 @@ if (snapshot) {
   } else {
     process.stdout.write("PASS: TLS enabled on runtime and migration connections.\n");
     process.stdout.write("PASS: runtime role is non-superuser, has BYPASSRLS disabled, and does not own RLS tables.\n");
-    process.stdout.write("PASS: required migrations 001–005 are applied.\n");
-    process.stdout.write("PASS: required account, auth and memory table privileges are present.\n");
+    process.stdout.write("PASS: required migrations 001–006 are applied.\n");
+    process.stdout.write("PASS: required account, auth, knowledge and append-only audit grants are present; audit history and migration ledger are protected from runtime mutation.\n");
     process.stdout.write("ORION production runtime readiness checks passed.\n");
   }
 }

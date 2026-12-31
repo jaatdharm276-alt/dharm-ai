@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import {
   ORION_ACCOUNT_TABLE_PRIVILEGES,
   ORION_FORBIDDEN_TABLE_PRIVILEGES,
+  ORION_FORCE_RLS_TABLES,
   ORION_RLS_TABLES,
   ORION_REQUIRED_MIGRATIONS,
+  ORION_REQUIRED_RUNTIME_PRIVILEGES,
   inspectOrionDatabaseReadiness,
   inspectOrionRuntimeEnvironment,
 } from "../lib/orion-runtime-readiness.mjs";
@@ -31,11 +33,11 @@ function safeSnapshot() {
     runtimeSchemaUsage: true,
     migrationSsl: true,
     tables: ORION_RLS_TABLES.map(name => ({
-      name, rlsEnabled: true, runtimeRoleOwnsTable: false,
+      name, rlsEnabled: true, forceRlsEnabled: ORION_FORCE_RLS_TABLES.includes(name), runtimeRoleOwnsTable: false,
     })),
     migrations: [...ORION_REQUIRED_MIGRATIONS],
     privileges: Object.fromEntries(
-      Object.entries(ORION_ACCOUNT_TABLE_PRIVILEGES).map(([table, privileges]) => [table, [...privileges]]),
+      Object.entries(ORION_REQUIRED_RUNTIME_PRIVILEGES).map(([table, privileges]) => [table, [...privileges]]),
     ),
   };
 }
@@ -73,6 +75,25 @@ test("requires runtime read access to the migration ledger queried by db:check",
   assert.deepEqual(ORION_ACCOUNT_TABLE_PRIVILEGES.orion_schema_migrations, ["SELECT"]);
 });
 
+test("includes append-only audit history in tenant-isolated RLS checks", () => {
+  assert.ok(ORION_RLS_TABLES.includes("orion_security_audit_events"));
+});
+
+test("requires FORCE RLS on knowledge and append-only audit tables", () => {
+  assert.ok(ORION_FORCE_RLS_TABLES.includes("orion_security_audit_events"));
+  const snapshot = safeSnapshot();
+  snapshot.tables.find(table => table.name === "orion_security_audit_events").forceRlsEnabled = false;
+  const result = inspectOrionDatabaseReadiness(snapshot);
+  assert.ok(result.errors.some(issue => issue.includes("orion_security_audit_events must have FORCE ROW LEVEL SECURITY enabled")));
+});
+
+test("requires read and append privileges for audit events", () => {
+  const snapshot = safeSnapshot();
+  snapshot.privileges.orion_security_audit_events = ["SELECT"];
+  const result = inspectOrionDatabaseReadiness(snapshot);
+  assert.ok(result.errors.some(issue => issue.includes("lacks INSERT on orion_security_audit_events")));
+});
+
 test("accepts least-privilege runtime with DHARM knowledge tables, RLS and migration applied", () => {
   assert.deepEqual(inspectOrionDatabaseReadiness(safeSnapshot()).errors, []);
 });
@@ -106,6 +127,29 @@ test("rejects missing DHARM knowledge migration and runtime grants", () => {
   const result = inspectOrionDatabaseReadiness(snapshot);
   assert.ok(result.errors.some(issue => issue.includes("004_dharm_knowledge_foundation.sql")));
   assert.ok(result.errors.some(issue => issue.includes("INSERT on dharm_knowledge_chunks")));
+});
+
+test("rejects effective column-level audit updates and migration-ledger writes", () => {
+  const snapshot = safeSnapshot();
+  // The verifier folds table- and column-level effective grants into this list.
+  snapshot.privileges.orion_security_audit_events.push("UPDATE");
+  snapshot.privileges.orion_schema_migrations.push("INSERT", "UPDATE");
+  const result = inspectOrionDatabaseReadiness(snapshot);
+  assert.ok(result.errors.some(issue => issue.includes("forbidden UPDATE on orion_security_audit_events")));
+  assert.ok(result.errors.some(issue => issue.includes("forbidden INSERT on orion_schema_migrations")));
+  assert.ok(result.errors.some(issue => issue.includes("forbidden UPDATE on orion_schema_migrations")));
+});
+
+test("rejects audit history mutation and migration ledger writes", () => {
+  const snapshot = safeSnapshot();
+  snapshot.privileges.orion_security_audit_events.push("UPDATE", "DELETE");
+  snapshot.privileges.orion_schema_migrations.push("INSERT", "UPDATE", "DELETE");
+  const result = inspectOrionDatabaseReadiness(snapshot);
+  assert.ok(result.errors.some(issue => issue.includes("forbidden UPDATE on orion_security_audit_events")));
+  assert.ok(result.errors.some(issue => issue.includes("forbidden DELETE on orion_security_audit_events")));
+  assert.ok(result.errors.some(issue => issue.includes("forbidden INSERT on orion_schema_migrations")));
+  assert.ok(result.errors.some(issue => issue.includes("forbidden UPDATE on orion_schema_migrations")));
+  assert.ok(result.errors.some(issue => issue.includes("forbidden DELETE on orion_schema_migrations")));
 });
 
 test("rejects excess write privileges on knowledge tables", () => {
