@@ -3,6 +3,9 @@ name: ORION Local API E2E (Vercel-independent)
 on:
   pull_request:
     branches: [main]
+  push:
+    branches:
+      - feat/dharm-phase2-semantic-intelligence
   workflow_dispatch:
 
 permissions:
