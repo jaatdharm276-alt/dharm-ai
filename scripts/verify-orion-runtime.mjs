@@ -79,7 +79,14 @@ try {
         "002_orion_auth_sessions.sql",
         "003_orion_account_memory.sql",
         "004_dharm_knowledge_foundation.sql",
+        "005_dharm_semantic_retrieval.sql",
       ]],
+    );
+    const semantic = await client.query(
+      `SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname='vector') AS vector_extension,
+        EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public'
+          AND table_name='dharm_knowledge_chunks' AND column_name='embedding'
+          AND udt_name='vector') AS semantic_embedding_column`,
     );
     const privileges = {};
     for (const [table, required] of Object.entries(ORION_ACCOUNT_TABLE_PRIVILEGES)) {
@@ -114,6 +121,8 @@ try {
         runtimeRoleOwnsTable: row.runtime_role_owns_table === true,
       })),
       migrations: migrationRows.rows.map(row => row.migration_name),
+      vectorExtension: semantic.rows[0]?.vector_extension === true,
+      semanticEmbeddingColumn: semantic.rows[0]?.semantic_embedding_column === true,
       privileges,
     };
   } finally {
