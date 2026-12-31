@@ -6,6 +6,7 @@ import { getCreatorAnswer } from "../../../lib/orion-identity.mjs";
 import { getDharmProjectFactsAnswer } from "../../../lib/dharm-project-facts.mjs";
 import { getOfflineQuickAnswer } from "../../../lib/orion-quick-actions.mjs";
 import { getHanumanChalisaResponse } from "../../../lib/orion-hanuman-chalisa.mjs";
+import { resolveDharmKnowledgeContext, buildDharmKnowledgeInstruction } from "../../../lib/dharm-rag-context.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -875,9 +876,17 @@ async function handleChatRequest(
     return streamResponse(createTextStream(quickAnswer));
   }
 
-  const finalSystemPrompt = brand === "DHARM AI"
+  const knowledge = brand === "DHARM AI"
+    ? await resolveDharmKnowledgeContext(request, message)
+    : { context: "", sources: [] };
+
+  const baseSystemPrompt = brand === "DHARM AI"
     ? buildDharmSystemPrompt(taskMode, message, memories)
     : buildFinalSystemPrompt(taskMode, message, memories);
+  const knowledgeInstruction = buildDharmKnowledgeInstruction(knowledge.context);
+  const finalSystemPrompt = knowledgeInstruction
+    ? baseSystemPrompt + "\\n\\n" + knowledgeInstruction
+    : baseSystemPrompt;
 
   const response =
     await callGroq({
