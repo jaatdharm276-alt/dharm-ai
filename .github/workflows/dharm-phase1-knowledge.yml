@@ -13,6 +13,7 @@ on:
       - "app/api/dharm/knowledge/**"
       - "tests/dharm-knowledge-*.test.mjs"
       - "tests/dharm-document-extract.test.mjs"
+      - "tests/dharm-knowledge-postgres.integration.test.mjs"
       - "tests/dharm-rag-context.test.mjs"
       - "tests/orion-runtime-readiness.test.mjs"
       - ".github/workflows/dharm-phase1-knowledge.yml"
@@ -80,6 +81,7 @@ jobs:
         env:
           DATABASE_URL: postgres://dharm_test:test_only_password@127.0.0.1:5432/dharm_test
           ORION_TEST_DATABASE_URL: postgres://dharm_runtime:test_only_runtime_password@127.0.0.1:5432/dharm_test
+          ORION_TEST_DATABASE_SSL: disable
         run: npm test
       - name: Verify production dependency audit
         run: npm audit --omit=dev --audit-level=high
