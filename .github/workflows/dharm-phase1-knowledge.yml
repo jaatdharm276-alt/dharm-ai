@@ -60,6 +60,11 @@ jobs:
           sudo apt-get install -y postgresql-client
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Provision migration target runtime role
+        env:
+          PGPASSWORD: test_only_password
+        run: |
+          psql -h 127.0.0.1 -U dharm_test -d dharm_test -v ON_ERROR_STOP=1 -c "CREATE ROLE orion_runtime LOGIN PASSWORD 'test_only_orion_runtime_password' NOSUPERUSER NOBYPASSRLS;"
       - name: Apply all migrations to disposable PostgreSQL
         env:
           DATABASE_URL: postgres://dharm_test:test_only_password@127.0.0.1:5432/dharm_test
