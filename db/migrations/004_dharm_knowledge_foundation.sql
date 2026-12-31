@@ -26,8 +26,8 @@ CREATE TABLE IF NOT EXISTS dharm_knowledge_documents (
   UNIQUE (id, tenant_id, product_id),
   CHECK ((status = 'deleted') = (deleted_at IS NOT NULL))
 );
-ALTER TABLE dharm_knowledge_documents ADD COLUMN IF NOT EXISTS source_blob_path text;
-ALTER TABLE dharm_knowledge_documents ADD COLUMN IF NOT EXISTS source_blob_size bigint;
+ALTER TABLE dharm_knowledge_documents ADD COLUMN IF NOT EXISTS source_blob_path text CHECK (source_blob_path IS NULL OR length(source_blob_path) BETWEEN 1 AND 512);
+ALTER TABLE dharm_knowledge_documents ADD COLUMN IF NOT EXISTS source_blob_size bigint CHECK (source_blob_size IS NULL OR source_blob_size BETWEEN 1 AND 12582912);
 CREATE INDEX IF NOT EXISTS dharm_knowledge_documents_scope_idx
   ON dharm_knowledge_documents (tenant_id, product_id, created_at DESC)
   WHERE status = 'ready' AND deleted_at IS NULL;
