@@ -72,3 +72,50 @@ test("rejects invalid identity before opening a database connection", async () =
   await assert.rejects(() => store.search({ userId: "x", tenantId: "bad" }, "policy"), /Verified DHARM/);
   assert.equal(connected, false);
 });
+
+test("lists documents using the active tenant context", async () => {
+  const calls = [];
+  const client = {
+    async query(sql, values = []) {
+      calls.push({ sql, values });
+      if (sql.includes("FROM dharm_knowledge_documents")) return { rows: [{ id: "doc-1", title: "Policy" }] };
+      return { rows: [] };
+    },
+    release() {},
+  };
+  const store = createPostgresKnowledgeStore({ pool: { async connect() { return client; } } });
+  const rows = await store.listDocuments(identity, 500);
+  assert.equal(rows.length, 1);
+  const list = calls.find(call => call.sql.includes("FROM dharm_knowledge_documents"));
+  assert.match(list.sql, /tenant_id=\$1/);
+  assert.equal(list.values[1], 100);
+});
+
+test("soft-deletes a document within the verified tenant only", async () => {
+  const calls = [];
+  const client = {
+    async query(sql, values = []) {
+      calls.push({ sql, values });
+      if (sql.includes("UPDATE dharm_knowledge_documents")) {
+        return { rowCount: 1, rows: [{ id: values[0] }] };
+      }
+      return { rows: [] };
+    },
+    release() {},
+  };
+  const store = createPostgresKnowledgeStore({ pool: { async connect() { return client; } } });
+  const id = "00000000-0000-4000-8000-000000000099";
+  const result = await store.deleteDocument(identity, id);
+  assert.equal(result.deleted, true);
+  const update = calls.find(call => call.sql.includes("UPDATE dharm_knowledge_documents"));
+  assert.match(update.sql, /tenant_id=\$2/);
+  assert.match(update.sql, /status='deleted'/);
+  assert.equal(update.values[1], identity.tenantId);
+});
+
+test("rejects invalid document identifiers before database access", async () => {
+  let connected = false;
+  const store = createPostgresKnowledgeStore({ pool: { async connect() { connected = true; return {}; } } });
+  await assert.rejects(() => store.deleteDocument(identity, "not-a-uuid"), /valid document ID/);
+  assert.equal(connected, false);
+});
