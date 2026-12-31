@@ -64,11 +64,51 @@ test("embedding client rejects malformed provider dimensions and handles provide
   }), error => error.code === "DHARM_EMBEDDING_PROVIDER_ERROR");
 });
 
-test("OCR adapter reports missing configuration without sending document bytes", async () => {
-  assert.deepEqual(getDharmOcrReadiness({}), { configured: false });
+test("OCR readiness reuses the existing server-side credential without a second OCR secret", () => {
+  assert.deepEqual(getDharmOcrReadiness({}), { configured: false, mode: null, model: null });
+  assert.deepEqual(getDharmOcrReadiness({ GEMINI_API_KEY: "server-secret" }), {
+    configured: true, mode: "native", model: "gemini-2.5-flash",
+  });
+});
+
+test("native OCR sends PDF and image bytes server-side and extracts verbatim text", async () => {
+  for (const mimeType of ["application/pdf", "image/png", "image/jpeg"]) {
+    const result = await extractScannedDocumentWithOcr({
+      buffer: Buffer.from("sample-document-bytes"), filename: "scan", mimeType,
+    }, {
+      env: { GEMINI_API_KEY: "server-secret" },
+      fetchImpl: async (url, options) => {
+        assert.match(url, /models\/gemini-2\.5-flash:generateContent$/);
+        assert.equal(options.headers["x-goog-api-key"], "server-secret");
+        assert.equal(options.headers.Authorization, undefined);
+        const body = JSON.parse(options.body);
+        assert.equal(body.contents[0].parts[0].inline_data.mime_type, mimeType);
+        assert.equal(body.contents[0].parts[0].inline_data.data, Buffer.from("sample-document-bytes").toString("base64"));
+        assert.match(body.contents[0].parts[1].text, /transcribe/i);
+        assert.equal(body.generationConfig.temperature, 0);
+        return new Response(JSON.stringify({
+          candidates: [{ finishReason: "STOP", content: { parts: [{ text: "  दस्तावेज़ की मूल सामग्री  " }] } }],
+        }), { status: 200 });
+      },
+    });
+    assert.equal(result, "दस्तावेज़ की मूल सामग्री");
+  }
+});
+
+test("native OCR rejects unsupported TIFF and truncated or empty model output", async () => {
   await assert.rejects(() => extractScannedDocumentWithOcr({
-    buffer: Buffer.from("%PDF-1.4"), filename: "scan.pdf", mimeType: "application/pdf",
-  }, { env: {}, fetchImpl: async () => { throw new Error("must not call"); } }), error => error.code === "DHARM_OCR_NOT_CONFIGURED");
+    buffer: Buffer.from("x"), filename: "scan.tiff", mimeType: "image/tiff",
+  }, { env: { GEMINI_API_KEY: "server-secret" }, fetchImpl: async () => { throw new Error("must not call"); } }),
+  error => error.code === "DHARM_OCR_UNSUPPORTED_MIME");
+  await assert.rejects(() => extractScannedDocumentWithOcr({
+    buffer: Buffer.from("x"), filename: "scan.pdf", mimeType: "application/pdf",
+  }, { env: { GEMINI_API_KEY: "server-secret" }, fetchImpl: async () => new Response(JSON.stringify({
+    candidates: [{ finishReason: "MAX_TOKENS", content: { parts: [{ text: "partial" }] } }],
+  }), { status: 200 }) }), error => error.code === "DHARM_OCR_OUTPUT_TRUNCATED");
+  await assert.rejects(() => extractScannedDocumentWithOcr({
+    buffer: Buffer.from("x"), filename: "scan.pdf", mimeType: "application/pdf",
+  }, { env: { GEMINI_API_KEY: "server-secret" }, fetchImpl: async () => new Response(JSON.stringify({ candidates: [] }), { status: 200 }) }),
+  error => error.code === "DHARM_OCR_EMPTY_RESULT");
 });
 
 test("OCR adapter validates HTTPS and extracts bounded text from configured provider", async () => {
