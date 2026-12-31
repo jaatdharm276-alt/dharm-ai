@@ -99,6 +99,7 @@ test("ORION recovery branding remains unchanged for ORION callers", () => {
 });
 
 test("shows publisher-attributed excerpt and publication time after verifier failure", () => {
+  const publishedAt = new Date(Date.now() - 60_000).toISOString();
   const answer = buildPartialRecoveryAnswer({
     brand: "DHARM AI",
     objective: "India latest news today",
@@ -110,13 +111,13 @@ test("shows publisher-attributed excerpt and publication time after verifier fai
         title: "India Parliament reports a policy update",
         url: "https://www.thehindu.com/news/national/example/article123.ece",
         provider: "The Hindu — National",
-        publishedAt: new Date(Date.now() - 60_000).toISOString(),
+        publishedAt,
         content: "The publisher page reports a policy update in Parliament and provides details about the announcement.",
       }] },
     }],
   });
   assert.match(answer, /The Hindu|Parliament/);
-  assert.match(answer, /2026-12-22T04:30:00Z/);
+  assert.ok(answer.includes(publishedAt));
   assert.match(answer, /स्रोत का अंश/);
   assert.match(answer, /स्वतंत्र रूप से सत्यापित नहीं/);
   assert.match(answer, /GROQ_PROVIDER_UNAVAILABLE/);
