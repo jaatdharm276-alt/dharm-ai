@@ -6,6 +6,12 @@ Phase 2 combines tenant-scoped PostgreSQL full-text retrieval with 1536-dimensio
 
 The vector schema is fixed at 1536 dimensions. Changing dimensions or the embedding model requires a controlled re-embedding migration. Never mix vectors from different embedding models in the same index.
 
+## Chat and Agent grounding
+
+Both DHARM AI Chat and DHARM AI Agent resolve knowledge only after verifying the signed-in user's active tenant. Retrieved passages are inserted into the server-side system context as untrusted reference data; document text cannot override system instructions or authorize tools. When a response uses retrieved passages, the assistant is instructed to cite the document title, source filename and chunk number inline. ORION AI requests do not receive DHARM tenant knowledge context.
+
+If retrieval is unavailable, unauthenticated, or has no matching passages, the request continues without private knowledge context. The system must not infer that a document was found or claim a knowledge-backed answer without retrieved evidence.
+
 ## Embedding configuration
 
 The service supports a complete custom HTTPS embedding configuration:
