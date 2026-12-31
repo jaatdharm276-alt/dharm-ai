@@ -47,6 +47,10 @@ test("embedding client validates endpoint, batch and returned vector dimensions"
     env: { ...endpointEnv, DHARM_EMBEDDING_ENDPOINT: "http://127.0.0.1:8080/embeddings" },
     fetchImpl: async () => { throw new Error("must not call"); },
   }), /HTTPS/);
+  await assert.rejects(() => createDharmEmbeddings(["x"], {
+    env: { ...endpointEnv, DHARM_EMBEDDING_ENDPOINT: "https://127.0.0.1/embeddings" },
+    fetchImpl: async () => { throw new Error("must not call"); },
+  }), /public HTTPS host/);
 });
 
 test("embedding client rejects malformed provider dimensions and handles provider outages", async () => {
@@ -85,4 +89,7 @@ test("OCR adapter validates HTTPS and extracts bounded text from configured prov
   await assert.rejects(() => extractScannedDocumentWithOcr({
     buffer: Buffer.from("x"), filename: "scan.pdf", mimeType: "application/pdf",
   }, { env: { ...env, DHARM_OCR_ENDPOINT: "http://localhost:3000/ocr" } }), /HTTPS/);
+  await assert.rejects(() => extractScannedDocumentWithOcr({
+    buffer: Buffer.from("x"), filename: "scan.pdf", mimeType: "application/pdf",
+  }, { env: { ...env, DHARM_OCR_ENDPOINT: "https://localhost/ocr" } }), /public HTTPS host/);
 });
