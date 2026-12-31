@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   ORION_ACCOUNT_TABLE_PRIVILEGES,
+  ORION_FORBIDDEN_TABLE_PRIVILEGES,
   ORION_RLS_TABLES,
   ORION_REQUIRED_MIGRATIONS,
   inspectOrionDatabaseReadiness,
@@ -95,4 +96,14 @@ test("rejects missing DHARM knowledge migration and runtime grants", () => {
   assert.ok(result.errors.some(issue => issue.includes("004_dharm_knowledge_foundation.sql")));
   assert.ok(result.errors.some(issue => issue.includes("INSERT on dharm_knowledge_chunks")));
   assert.ok(result.errors.some(issue => issue.includes("DELETE on dharm_knowledge_chunks")));
+});
+
+test("rejects excess write privileges on knowledge tables", () => {
+  const snapshot = safeSnapshot();
+  snapshot.privileges.dharm_knowledge_documents.push("DELETE");
+  snapshot.privileges.dharm_knowledge_chunks.push("UPDATE");
+  const result = inspectOrionDatabaseReadiness(snapshot);
+  assert.ok(result.errors.some(issue => issue.includes("forbidden DELETE on dharm_knowledge_documents")));
+  assert.ok(result.errors.some(issue => issue.includes("forbidden UPDATE on dharm_knowledge_chunks")));
+  assert.deepEqual(ORION_FORBIDDEN_TABLE_PRIVILEGES.dharm_knowledge_chunks, ["UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"]);
 });
