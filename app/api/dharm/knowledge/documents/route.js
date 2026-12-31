@@ -63,10 +63,28 @@ export async function GET(request) {
     if (ctx.response) return ctx.response;
     const url = new URL(request.url);
     const query = url.searchParams.get("q") || "";
+    if (!query.trim()) {
+      const documents = await ctx.store.listDocuments(ctx.identity, Number(url.searchParams.get("limit") || 50));
+      return json({ documents, count: documents.length });
+    }
     const results = await ctx.store.search(ctx.identity, query, Number(url.searchParams.get("limit") || 6));
     return json({ results, count: results.length });
   } catch (error) {
     if (error instanceof TypeError || error instanceof RangeError) return json({ error: error.message }, 400);
     return json({ error: "DHARM Knowledge retrieval is temporarily unavailable." }, 503);
+  }
+}
+
+export async function DELETE(request) {
+  try {
+    const ctx = await context(request);
+    if (ctx.response) return ctx.response;
+    if (!["owner", "admin"].includes(ctx.identity.role)) return json({ error: "Only tenant owners and admins can delete knowledge documents." }, 403);
+    const documentId = new URL(request.url).searchParams.get("id") || "";
+    const result = await ctx.store.deleteDocument(ctx.identity, documentId);
+    return result.deleted ? json(result) : json({ error: "Document not found." }, 404);
+  } catch (error) {
+    if (error instanceof TypeError || error instanceof RangeError) return json({ error: error.message }, 400);
+    return json({ error: "DHARM Knowledge deletion is temporarily unavailable." }, 503);
   }
 }
