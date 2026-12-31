@@ -50,6 +50,9 @@ test("PostgreSQL RLS blocks cross-tenant knowledge reads and writes", { skip: !e
         [documentId, testVector],
       );
 
+      // Commit the fixture before using the store. The store opens its own
+      // pooled connection, so an uncommitted fixture would be invisible to it.
+      await client.query("COMMIT");
       // Exercise the real store against PostgreSQL with embeddings unavailable:
       // lexical fallback must return the tenant's document and source attribution.
       const { createPostgresKnowledgeStore } = await import("../lib/dharm-knowledge-store.mjs");
@@ -63,6 +66,9 @@ test("PostgreSQL RLS blocks cross-tenant knowledge reads and writes", { skip: !e
       assert.equal(ownResults[0].title, "Tenant A secret");
       assert.equal(ownResults[0].sourceName, "a.txt");
       assert.equal(ownResults[0].retrievalMode, "lexical");
+      await client.query("BEGIN");
+      await client.query("SELECT set_config('orion.user_id',$1,true)", [userA]);
+      await client.query("SELECT set_config('orion.tenant_id',$1,true)", [tenantA]);
       await client.query("SAVEPOINT deny_source_mutation");
       await assert.rejects(
         () => client.query("UPDATE dharm_knowledge_chunks SET content='runtime must not rewrite source text' WHERE document_id=$1", [documentId]),
