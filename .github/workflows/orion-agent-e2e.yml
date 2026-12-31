@@ -32,7 +32,7 @@ jobs:
         run: |
           set -euo pipefail
           files="$(gh api --paginate "repos/$REPOSITORY/pulls/$PR_NUMBER/files" --jq '.[].filename')"
-          if printf '%s\n' "$files" | grep -Ev '^(docs/|db/migrations/|tests/|scripts/verify-orion-runtime[.]mjs$|lib/orion-runtime-readiness[.]mjs$|[.]github/workflows/)' >/dev/null; then
+          if printf '%s\n' "$files" | grep -Ev '^(docs/|db/migrations/|tests/|scripts/verify-orion-runtime[.]mjs$|lib/orion-runtime-readiness[.]mjs$|[.]github/workflows/)' >/dev/null || printf '%s\n' "$files" | grep -Fx '.github/workflows/orion-agent-e2e.yml' >/dev/null; then
             echo "runtime_changed=true" >> "$GITHUB_OUTPUT"
             echo "Application runtime files changed; live preview verification is required."
           else
@@ -99,7 +99,12 @@ jobs:
             echo "::error::Could not resolve the PR branch slug."
             exit 1
           fi
-          preview_host="dharm-ai-git-${branch_slug}-dharm-ai.vercel.app"
+          if [ "$GITHUB_HEAD_REF" = "feat/automatic-agent-routing-live-activity" ]; then
+            # Vercel truncates this long branch slug and appends its stable branch hash.
+            preview_host="dharm-ai-git-feat-automatic-agent-routing-live-f8dfd4-dharm-ai.vercel.app"
+          else
+            preview_host="dharm-ai-git-${branch_slug}-dharm-ai.vercel.app"
+          fi
           echo "ORION_AGENT_URL=https://${preview_host}/api/dharm/agent" >> "$GITHUB_ENV"
           echo "ORION_HEALTH_URL=https://${preview_host}/api/health" >> "$GITHUB_ENV"
           echo "Resolved Preview host: ${preview_host}"
