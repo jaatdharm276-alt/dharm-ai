@@ -77,8 +77,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
-      ORION_AGENT_URL: https://dharm-ai-git-feat-dharm-integrated-ocr-dharm-ai.vercel.app/api/dharm/agent
-      ORION_HEALTH_URL: https://dharm-ai-git-feat-dharm-integrated-ocr-dharm-ai.vercel.app/api/health
       ORION_EXPECTED_DEPLOYMENT_SHA: ${{ github.event.pull_request.head.sha }}
       VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
     steps:
@@ -92,6 +90,19 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+
+      - name: Resolve branch-specific Vercel Preview URL
+        shell: bash
+        run: |
+          branch_slug="$(printf '%s' "$GITHUB_HEAD_REF" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9-]+/-/g; s/-+/-/g; s/^-|-$//g')"
+          if [ -z "$branch_slug" ]; then
+            echo "::error::Could not resolve the PR branch slug."
+            exit 1
+          fi
+          preview_host="dharm-ai-git-${branch_slug}-dharm-ai.vercel.app"
+          echo "ORION_AGENT_URL=https://${preview_host}/api/dharm/agent" >> "$GITHUB_ENV"
+          echo "ORION_HEALTH_URL=https://${preview_host}/api/health" >> "$GITHUB_ENV"
+          echo "Resolved Preview host: ${preview_host}"
 
       - name: Wait for Vercel Preview to serve the exact PR commit
         shell: bash
