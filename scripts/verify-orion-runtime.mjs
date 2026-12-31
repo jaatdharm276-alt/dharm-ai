@@ -1,6 +1,7 @@
 import { Pool } from "pg";
 import {
   ORION_ACCOUNT_TABLE_PRIVILEGES,
+  ORION_FORBIDDEN_TABLE_PRIVILEGES,
   ORION_RLS_TABLES,
   inspectOrionDatabaseReadiness,
   inspectOrionRuntimeEnvironment,
@@ -84,6 +85,16 @@ try {
     for (const [table, required] of Object.entries(ORION_ACCOUNT_TABLE_PRIVILEGES)) {
       privileges[table] = [];
       for (const privilege of required) {
+        const result = await client.query(
+          "SELECT has_table_privilege(current_user, $1, $2) AS allowed",
+          ["public." + table, privilege],
+        );
+        if (result.rows[0]?.allowed === true) privileges[table].push(privilege);
+      }
+    }
+    for (const [table, forbidden] of Object.entries(ORION_FORBIDDEN_TABLE_PRIVILEGES)) {
+      privileges[table] ||= [];
+      for (const privilege of forbidden) {
         const result = await client.query(
           "SELECT has_table_privilege(current_user, $1, $2) AS allowed",
           ["public." + table, privilege],
