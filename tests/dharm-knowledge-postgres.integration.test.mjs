@@ -43,6 +43,7 @@ test("PostgreSQL RLS blocks cross-tenant knowledge reads and writes", { skip: !e
         "INSERT INTO dharm_knowledge_chunks (document_id,tenant_id,chunk_index,content) VALUES ($1,$2,0,'Tenant A private evidence')",
         [documentId, tenantA],
       );
+      await client.query("UPDATE dharm_knowledge_documents SET status='ready' WHERE id=$1", [documentId]);
       const testVector = "[" + Array.from({ length: 1536 }, (_, index) => index === 0 ? 1 : 0).join(",") + "]";
       await client.query(
         "UPDATE dharm_knowledge_chunks SET embedding=$2::vector, embedding_model='phase2-test', embedding_updated_at=now() WHERE document_id=$1",
@@ -52,7 +53,6 @@ test("PostgreSQL RLS blocks cross-tenant knowledge reads and writes", { skip: !e
         () => client.query("UPDATE dharm_knowledge_chunks SET content='runtime must not rewrite source text' WHERE document_id=$1", [documentId]),
         /permission denied/,
       );
-      await client.query("UPDATE dharm_knowledge_documents SET status='ready' WHERE id=$1", [documentId]);
       await client.query("COMMIT");
     } catch (error) {
       await client.query("ROLLBACK");
