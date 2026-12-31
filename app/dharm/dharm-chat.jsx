@@ -1,6 +1,7 @@
 "use client";
 
 import { createElement, useEffect, useRef, useState } from "react";
+import { selectDharmTaskMode } from "../../lib/dharm-task-mode.mjs";
 
 
 function renderInlineMarkdown(text, keyPrefix = "inline") {
@@ -264,16 +265,19 @@ export default function DharmChat() {
     setMessages((current) => [...current, { role: "user", content: message }, { role: "assistant", content: "" }]);
     setInput("");
     setError("");
-    setAgentStatus(agentMode ? "Agent शुरू हो रहा है…" : "");
+    const selectedMode = selectDharmTaskMode(message);
+    const useAgent = selectedMode === "agent";
+    setAgentMode(useAgent);
+    setAgentStatus(useAgent ? "काम का विश्लेषण कर रहा हूँ…" : "");
     setBusy(true);
     const controller = new AbortController();
     abortRef.current = controller;
 
     try {
-      const response = await fetch(agentMode ? "/api/dharm/agent" : "/api/dharm/chat", {
+      const response = await fetch(useAgent ? "/api/dharm/agent" : "/api/dharm/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-        body: JSON.stringify({ message, messages: history, taskMode: agentMode ? "agent" : "chat" }),
+        body: JSON.stringify({ message, messages: history, taskMode: useAgent ? "agent" : "chat" }),
         signal: controller.signal,
         cache: "no-store",
       });
@@ -356,7 +360,7 @@ export default function DharmChat() {
           <span><strong>DHARM AI</strong><small>Independent AI Platform</small></span>
         </a>
         <nav className="dharm-nav" aria-label="Main navigation">
-          <button type="button" onClick={() => setAgentMode((value) => !value)} aria-pressed={agentMode}>{agentMode ? "Agent mode: On" : "Agent mode: Off"}</button>
+          <span className="dharm-auto-mode" aria-live="polite">Automatic mode</span>
           <a href="/dharm/experience">Galaxy Center</a>
           <button type="button" onClick={() => { window.location.href = "/dharm/workspace"; }}>Workspace</button>
           <button type="button" onClick={startNewChat}>New chat</button>
@@ -435,6 +439,7 @@ export default function DharmChat() {
         .dharm-nav { display:flex; align-items:center; gap:20px; }
         .dharm-nav a { color:#52615b; text-decoration:none; font-size:13px; }
         .dharm-nav button { border:1px solid #dce5e0; background:white; border-radius:999px; padding:10px 15px; color:#23463a; font-weight:600; }
+        .dharm-auto-mode { color:#718078; font-size:12px; padding:8px 10px; }
         .dharm-content { width:min(850px,100%); margin:0 auto; padding:32px 22px 180px; flex:1; }
         .dharm-welcome { min-height:58vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
         .dharm-orbit { width:58px; height:58px; border-radius:20px; display:grid; place-items:center; background:#eaf5f0; color:#167456; font-size:30px; margin-bottom:22px; }
