@@ -1,3 +1,5 @@
+import { del, put } from "@vercel/blob";
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { resolveOrionTenantIdentity } from "../../../../../lib/orion-auth-identity.mjs";
 import { getOrionDatabase } from "../../../../../lib/orion-db.mjs";
@@ -6,41 +8,65 @@ import { extractKnowledgeFile } from "../../../../../lib/dharm-document-extract.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 const MAX_BODY_BYTES = 12 * 1024 * 1024;
 function json(data, status = 200) {
-  return NextResponse.json(data, { status, headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json(data, { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
 }
 async function context(request) {
   const identity = await resolveOrionTenantIdentity(request);
   if (!identity?.ok) return { response: json({ error: "Sign in with an active account to use DHARM Knowledge." }, 401) };
   return { identity, store: createPostgresKnowledgeStore({ pool: getOrionDatabase() }) };
 }
+async function readBoundedFormData(request) {
+  const maxBody = MAX_BODY_BYTES + 256 * 1024;
+  const declaredLength = Number(request.headers.get("content-length") || 0);
+  if (declaredLength > maxBody) return json({ error: "Upload request body is too large." }, 413);
+  if (!request.body) return json({ error: "Upload request body is missing." }, 400);
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBody) {
+        await reader.cancel().catch(() => {});
+        return json({ error: "Upload request body is too large." }, 413);
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.byteLength; }
+  return new Request(request.url, { method: "POST", headers: request.headers, body }).formData();
+}
 export async function POST(request) {
+  let uploadedBlobPath = null;
   try {
     const contentType = (request.headers.get("content-type") || "").toLowerCase();
-    let title, sourceName, content, mimeType;
+    let title, sourceName, content, mimeType, sourceFileBuffer = null;
     if (contentType.includes("multipart/form-data")) {
-      const length = Number(request.headers.get("content-length") || 0);
-      if (length > MAX_BODY_BYTES + 128_000) return json({ error: "File exceeds the 12 MB upload limit." }, 413);
-      const form = await request.formData();
+      const form = await readBoundedFormData(request);
+      if (form instanceof Response) return form;
       const file = form.get("file");
-      if (!file || typeof file.arrayBuffer !== "function") return json({ error: "A document file is required." }, 400);
+      if (!(file instanceof File)) return json({ error: "A document file is required." }, 400);
       if (file.size <= 0 || file.size > MAX_BODY_BYTES) return json({ error: "File must be between 1 byte and 12 MB." }, 413);
       sourceName = String(file.name || "uploaded-document").slice(0, 255);
       title = String(form.get("title") || sourceName).slice(0, 240);
       const extension = sourceName.toLowerCase().split(".").pop();
       const inferredTypes = {
-        txt: "text/plain",
-        md: "text/markdown",
-        pdf: "application/pdf",
+        txt: "text/plain", md: "text/markdown", pdf: "application/pdf",
         docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       };
-      mimeType = file.type && file.type !== "application/octet-stream"
-        ? file.type
-        : (inferredTypes[extension] || "application/octet-stream");
-      const buffer = Buffer.from(await file.arrayBuffer());
-      content = extractKnowledgeFile({ buffer, filename: sourceName, mimeType });
+      mimeType = file.type && file.type !== "application/octet-stream" ? file.type : (inferredTypes[extension] || "application/octet-stream");
+      sourceFileBuffer = Buffer.from(await file.arrayBuffer());
+      content = extractKnowledgeFile({ buffer: sourceFileBuffer, filename: sourceName, mimeType });
     } else if (contentType.includes("application/json")) {
       const length = Number(request.headers.get("content-length") || 0);
       if (length > 300_000) return json({ error: "Document payload is too large." }, 413);
@@ -60,9 +86,25 @@ export async function POST(request) {
     const ctx = await context(request);
     if (ctx.response) return ctx.response;
     if (!["owner", "admin"].includes(ctx.identity.role)) return json({ error: "Only tenant owners and admins can add knowledge documents." }, 403);
-    const document = await ctx.store.ingestText(ctx.identity, { title, sourceName, content, mimeType });
+
+    let sourceBlobSize = null;
+    if (sourceFileBuffer) {
+      const extension = sourceName.toLowerCase().split(".").pop().replace(/[^a-z0-9]/g, "").slice(0, 8) || "bin";
+      const pathname = "dharm-ai/knowledge/" + ctx.identity.tenantId + "/" + randomUUID() + "." + extension;
+      const blob = await put(pathname, sourceFileBuffer, {
+        access: "private", addRandomSuffix: false, contentType: mimeType, allowOverwrite: false,
+      });
+      uploadedBlobPath = blob.pathname;
+      sourceBlobSize = sourceFileBuffer.length;
+    }
+    const document = await ctx.store.ingestText(ctx.identity, {
+      title, sourceName, content, mimeType,
+      sourceBlobPath: uploadedBlobPath,
+      sourceBlobSize,
+    });
     return json({ document }, 201);
   } catch (error) {
+    if (uploadedBlobPath) await del(uploadedBlobPath, { access: "private" }).catch(() => {});
     if (error instanceof TypeError || error instanceof RangeError) return json({ error: error.message }, 400);
     return json({ error: "DHARM Knowledge ingestion is temporarily unavailable." }, 503);
   }
@@ -84,7 +126,6 @@ export async function GET(request) {
     return json({ error: "DHARM Knowledge retrieval is temporarily unavailable." }, 503);
   }
 }
-
 export async function DELETE(request) {
   try {
     const ctx = await context(request);
@@ -92,7 +133,12 @@ export async function DELETE(request) {
     if (!["owner", "admin"].includes(ctx.identity.role)) return json({ error: "Only tenant owners and admins can delete knowledge documents." }, 403);
     const documentId = new URL(request.url).searchParams.get("id") || "";
     const result = await ctx.store.deleteDocument(ctx.identity, documentId);
-    return result.deleted ? json(result) : json({ error: "Document not found." }, 404);
+    if (!result.deleted) return json({ error: "Document not found." }, 404);
+    let storageCleanupPending = false;
+    if (result.blobPath) {
+      try { await del(result.blobPath, { access: "private" }); } catch { storageCleanupPending = true; }
+    }
+    return json({ deleted: true, id: result.id, storageCleanupPending });
   } catch (error) {
     if (error instanceof TypeError || error instanceof RangeError) return json({ error: error.message }, 400);
     return json({ error: "DHARM Knowledge deletion is temporarily unavailable." }, 503);
