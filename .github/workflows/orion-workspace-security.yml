@@ -77,6 +77,20 @@ jobs:
           psql -h 127.0.0.1 -U orion_test -d orion_test -v ON_ERROR_STOP=1 -f db/migrations/001_orion_remote_browser_control_plane.sql
           psql -h 127.0.0.1 -U orion_test -d orion_test -v ON_ERROR_STOP=1 -f db/migrations/002_orion_auth_sessions.sql
       - run: npm install --no-audit --no-fund
+      - name: Provision runtime role before applying privilege migrations
+        env:
+          PGPASSWORD: test_only_password
+        run: |
+          psql -h 127.0.0.1 -U orion_test -d orion_test -v ON_ERROR_STOP=1 <<'SQL'
+          DO $role$
+          BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'orion_runtime') THEN
+              CREATE ROLE orion_runtime LOGIN PASSWORD 'test_only_runtime_password' NOSUPERUSER NOBYPASSRLS;
+            END IF;
+          END
+          $role$;
+          ALTER ROLE orion_runtime PASSWORD 'test_only_runtime_password' NOSUPERUSER NOBYPASSRLS;
+          SQL
       - name: Validate Node PostgreSQL migration runner
         env:
           DATABASE_URL: postgres://orion_test:test_only_password@127.0.0.1:5432/orion_test
