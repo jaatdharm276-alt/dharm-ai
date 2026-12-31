@@ -75,6 +75,10 @@ test("requires runtime read access to the migration ledger queried by db:check",
   assert.deepEqual(ORION_ACCOUNT_TABLE_PRIVILEGES.orion_schema_migrations, ["SELECT"]);
 });
 
+test("includes append-only audit history in tenant-isolated RLS checks", () => {
+  assert.ok(ORION_RLS_TABLES.includes("orion_security_audit_events"));
+});
+
 test("requires append-only audit log read and append grants", () => {
   assert.deepEqual(ORION_REQUIRED_RUNTIME_PRIVILEGES.orion_security_audit_events, ["SELECT", "INSERT"]);
   const snapshot = safeSnapshot();
