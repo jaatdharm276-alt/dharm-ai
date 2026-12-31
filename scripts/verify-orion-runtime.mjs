@@ -3,6 +3,7 @@ import {
   ORION_ACCOUNT_TABLE_PRIVILEGES,
   ORION_FORBIDDEN_TABLE_PRIVILEGES,
   ORION_RLS_TABLES,
+  ORION_REQUIRED_RUNTIME_PRIVILEGES,
   inspectOrionDatabaseReadiness,
   inspectOrionRuntimeEnvironment,
 } from "../lib/orion-runtime-readiness.mjs";
@@ -80,6 +81,7 @@ try {
         "003_orion_account_memory.sql",
         "004_dharm_knowledge_foundation.sql",
         "005_dharm_semantic_retrieval.sql",
+        "006_orion_runtime_privilege_hardening.sql",
       ]],
     );
     const semantic = await client.query(
@@ -89,7 +91,7 @@ try {
           AND udt_name='vector') AS semantic_embedding_column`,
     );
     const privileges = {};
-    for (const [table, required] of Object.entries(ORION_ACCOUNT_TABLE_PRIVILEGES)) {
+    for (const [table, required] of Object.entries(ORION_REQUIRED_RUNTIME_PRIVILEGES)) {
       privileges[table] = [];
       for (const privilege of required) {
         const result = await client.query(
@@ -144,8 +146,8 @@ if (snapshot) {
   } else {
     process.stdout.write("PASS: TLS enabled on runtime and migration connections.\n");
     process.stdout.write("PASS: runtime role is non-superuser, has BYPASSRLS disabled, and does not own RLS tables.\n");
-    process.stdout.write("PASS: required migrations 001–005 are applied.\n");
-    process.stdout.write("PASS: required account, auth and memory table privileges are present.\n");
+    process.stdout.write("PASS: required migrations 001–006 are applied.\n");
+    process.stdout.write("PASS: required account, auth, knowledge and append-only audit grants are present; audit history and migration ledger are protected from runtime mutation.\n");
     process.stdout.write("ORION production runtime readiness checks passed.\n");
   }
 }
