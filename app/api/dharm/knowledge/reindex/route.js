@@ -17,14 +17,14 @@ export async function POST(request) {
     }
     const readiness = getDharmEmbeddingReadiness();
     if (!readiness.configured) {
-      return NextResponse.json({ error: "Semantic embeddings are not configured.", semantic: readiness }, { status: 503 });
+      return NextResponse.json({ error: "Semantic embeddings are not configured.", semantic: { configured: false } }, { status: 503 });
     }
     let body = {};
     try { body = await request.json(); } catch {}
     const limit = Number.isInteger(body?.limit) ? Math.min(body.limit, 20) : 20;
     const store = createPostgresKnowledgeStore({ pool: getOrionDatabase() });
     const result = await store.backfillEmbeddings(identity, limit);
-    return NextResponse.json({ ...result, semantic: readiness }, {
+    return NextResponse.json({ ...result, semantic: { configured: true, dimensions: readiness.dimensions } }, {
       headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
     });
   } catch {
