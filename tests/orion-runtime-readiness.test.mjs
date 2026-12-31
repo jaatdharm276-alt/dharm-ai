@@ -120,6 +120,17 @@ test("rejects missing DHARM knowledge migration and runtime grants", () => {
   assert.ok(result.errors.some(issue => issue.includes("INSERT on dharm_knowledge_chunks")));
 });
 
+test("rejects effective column-level audit updates and migration-ledger writes", () => {
+  const snapshot = safeSnapshot();
+  // The verifier folds table- and column-level effective grants into this list.
+  snapshot.privileges.orion_security_audit_events.push("UPDATE");
+  snapshot.privileges.orion_schema_migrations.push("INSERT", "UPDATE");
+  const result = inspectOrionDatabaseReadiness(snapshot);
+  assert.ok(result.errors.some(issue => issue.includes("forbidden UPDATE on orion_security_audit_events")));
+  assert.ok(result.errors.some(issue => issue.includes("forbidden INSERT on orion_schema_migrations")));
+  assert.ok(result.errors.some(issue => issue.includes("forbidden UPDATE on orion_schema_migrations")));
+});
+
 test("rejects audit history mutation and migration ledger writes", () => {
   const snapshot = safeSnapshot();
   snapshot.privileges.orion_security_audit_events.push("UPDATE", "DELETE");
