@@ -222,3 +222,10 @@ test("ORION chat and Agent fallback share the resilient SSE decoder", async () =
   assert.match(page, /agentBuffer = consumeSseBuffer\(agentBuffer/);
   assert.match(page, /\{ flush: true \}/);
 });
+
+test("aborted older chat requests cannot clear a newer request's UI state", async () => {
+  const dharm = await readFile(new URL("../app/dharm/dharm-chat.jsx", import.meta.url), "utf8");
+  const orion = await readFile(new URL("../app/orion/page.jsx", import.meta.url), "utf8");
+  assert.match(dharm, /if \(abortRef\.current === controller\)/);
+  assert.match(orion, /if \(abortRef\.current === controller\)/);
+});
