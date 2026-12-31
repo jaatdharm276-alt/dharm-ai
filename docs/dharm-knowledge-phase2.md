@@ -61,3 +61,7 @@ File uploads are limited to 12 MB. Source files are stored privately, with tenan
 DOCX and XLSX ZIP containers are treated as untrusted input. The extractor validates the end-of-central-directory record, rejects multi-disk archives, bounds central-directory entries and local-header offsets, rejects compressed payloads that overlap the central directory, verifies extracted sizes against directory metadata, and enforces a 24 MB aggregate expansion ceiling. Regression tests cover invalid local offsets, payload-boundary overlap and inconsistent central-directory lengths. The upload byte limit remains 12 MB.
 
 Knowledge chunking also has regression coverage for configured chunk-size bounds, empty content and the 250,000-character document ceiling.
+
+## Retrieval audit trail
+
+Each authenticated DHARM AI knowledge retrieval records an append-only `dharm.knowledge.retrieval` event in `orion_security_audit_events`, scoped to the verified actor and tenant. The event stores only the product identifier, result count and retrieval modes; it deliberately excludes the raw user query and retrieved document text. If the audit write fails, private knowledge context is withheld from the model for that request. Audit metadata is capped at 8 KB.
