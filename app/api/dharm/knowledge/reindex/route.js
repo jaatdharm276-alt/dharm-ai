@@ -21,7 +21,7 @@ export async function POST(request) {
     }
     let body = {};
     try { body = await request.json(); } catch {}
-    const limit = Number.isInteger(body?.limit) ? Math.min(body.limit, 20) : 20;
+    const limit = Number.isInteger(body?.limit) ? Math.min(body.limit, 4) : 4;
     const store = createPostgresKnowledgeStore({ pool: getOrionDatabase() });
     const result = await store.backfillEmbeddings(identity, limit);
     return NextResponse.json({ ...result, semantic: { configured: true, dimensions: readiness.dimensions } }, {
