@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "db/migrations/**"
+      - "docs/DHARM-AI-PHASE-1-KNOWLEDGE-FOUNDATION.md"
       - "lib/dharm-knowledge-*.mjs"
       - "lib/dharm-document-extract.mjs"
       - "lib/dharm-rag-context.mjs"
