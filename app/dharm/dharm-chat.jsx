@@ -318,9 +318,12 @@ export default function DharmChat() {
         ));
       }
     } finally {
-      setBusy(false);
-      setAgentStatus("");
-      abortRef.current = null;
+      // Do not let an older aborted request clear the state of a newer request.
+      if (abortRef.current === controller) {
+        setBusy(false);
+        setAgentStatus("");
+        abortRef.current = null;
+      }
       if (shouldAutoScrollRef.current) bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
     }
   }
