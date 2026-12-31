@@ -1,0 +1,74 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createDharmEmbeddings, getDharmEmbeddingReadiness, toPgVector } from "../lib/dharm-embeddings.mjs";
+import { extractScannedDocumentWithOcr, getDharmOcrReadiness } from "../lib/dharm-ocr.mjs";
+
+const endpointEnv = {
+  DHARM_EMBEDDING_ENDPOINT: "https://embedding.example.test/v1/embeddings",
+  DHARM_EMBEDDING_API_KEY: "test-secret",
+  DHARM_EMBEDDING_MODEL: "test-embedding-model",
+  DHARM_EMBEDDING_DIMENSIONS: "1536",
+};
+const vector = () => Array.from({ length: 1536 }, (_, index) => index === 0 ? 1 : 0);
+
+test("embedding readiness is disabled unless all explicit configuration is present", () => {
+  assert.deepEqual(getDharmEmbeddingReadiness({}), { configured: false, dimensions: 1536, model: null });
+  assert.equal(getDharmEmbeddingReadiness(endpointEnv).configured, true);
+});
+
+test("embedding client validates endpoint, batch and returned vector dimensions", async () => {
+  const result = await createDharmEmbeddings(["tenant policy"], {
+    env: endpointEnv,
+    fetchImpl: async (url, options) => {
+      assert.equal(url, endpointEnv.DHARM_EMBEDDING_ENDPOINT);
+      assert.equal(options.method, "POST");
+      assert.equal(options.headers.Authorization, "Bearer test-secret");
+      return new Response(JSON.stringify({ data: [{ index: 0, embedding: vector() }] }), { status: 200 });
+    },
+  });
+  assert.equal(result.length, 1);
+  assert.equal(result[0].length, 1536);
+  assert.match(toPgVector(result[0]), /^\[1,0,0/);
+  await assert.rejects(() => createDharmEmbeddings(["x"], {
+    env: { ...endpointEnv, DHARM_EMBEDDING_ENDPOINT: "http://127.0.0.1:8080/embeddings" },
+    fetchImpl: async () => { throw new Error("must not call"); },
+  }), /HTTPS/);
+});
+
+test("embedding client rejects malformed provider dimensions and handles provider outages", async () => {
+  await assert.rejects(() => createDharmEmbeddings(["tenant policy"], {
+    env: endpointEnv,
+    fetchImpl: async () => new Response(JSON.stringify({ data: [{ index: 0, embedding: [1, 2] }] }), { status: 200 }),
+  }), /unexpected vector dimension/);
+  await assert.rejects(() => createDharmEmbeddings(["tenant policy"], {
+    env: endpointEnv,
+    fetchImpl: async () => new Response("unavailable", { status: 503 }),
+  }), error => error.code === "DHARM_EMBEDDING_PROVIDER_ERROR");
+});
+
+test("OCR adapter reports missing configuration without sending document bytes", async () => {
+  assert.deepEqual(getDharmOcrReadiness({}), { configured: false });
+  await assert.rejects(() => extractScannedDocumentWithOcr({
+    buffer: Buffer.from("%PDF-1.4"), filename: "scan.pdf", mimeType: "application/pdf",
+  }, { env: {}, fetchImpl: async () => { throw new Error("must not call"); } }), error => error.code === "DHARM_OCR_NOT_CONFIGURED");
+});
+
+test("OCR adapter validates HTTPS and extracts bounded text from configured provider", async () => {
+  const env = { DHARM_OCR_ENDPOINT: "https://ocr.example.test/extract", DHARM_OCR_API_KEY: "test-secret" };
+  const result = await extractScannedDocumentWithOcr({
+    buffer: Buffer.from("%PDF-1.4"), filename: "scan.pdf", mimeType: "application/pdf",
+  }, {
+    env,
+    fetchImpl: async (url, options) => {
+      assert.equal(url, env.DHARM_OCR_ENDPOINT);
+      const body = JSON.parse(options.body);
+      assert.equal(body.filename, "scan.pdf");
+      assert.ok(body.contentBase64);
+      return new Response(JSON.stringify({ text: "Scanned tenant policy text" }), { status: 200 });
+    },
+  });
+  assert.equal(result, "Scanned tenant policy text");
+  await assert.rejects(() => extractScannedDocumentWithOcr({
+    buffer: Buffer.from("x"), filename: "scan.pdf", mimeType: "application/pdf",
+  }, { env: { ...env, DHARM_OCR_ENDPOINT: "http://localhost:3000/ocr" } }), /HTTPS/);
+});
