@@ -133,7 +133,7 @@ test("validates private blob path and byte-size metadata before DB access", asyn
   }), /Invalid private source file reference/);
   await assert.rejects(() => store.ingestText(identity, {
     title: "Policy", sourceName: "policy.txt", content: "policy",
-    sourceBlobPath: "private/file", sourceBlobSize: 12 * 1024 * 1024 + 1,
+    sourceBlobPath: "dharm-ai/knowledge/dharm-test/file", sourceBlobSize: 12 * 1024 * 1024 + 1,
   }), /Source file size/);
   assert.equal(connected, false);
 });
