@@ -32,12 +32,12 @@ jobs:
         run: |
           set -euo pipefail
           files="$(gh api --paginate "repos/$REPOSITORY/pulls/$PR_NUMBER/files" --jq '.[].filename')"
-          if printf '%s\n' "$files" | grep -Ev '^(docs/|[.]github/workflows/orion-agent-e2e[.]yml$)' >/dev/null; then
+          if printf '%s\n' "$files" | grep -Ev '^(docs/|db/migrations/|tests/|scripts/verify-orion-runtime[.]mjs$|lib/orion-runtime-readiness[.]mjs$|[.]github/workflows/)' >/dev/null; then
             echo "runtime_changed=true" >> "$GITHUB_OUTPUT"
-            echo "Runtime-affecting files changed; live preview verification is required."
+            echo "Application runtime files changed; live preview verification is required."
           else
             echo "runtime_changed=false" >> "$GITHUB_OUTPUT"
-            echo "Documentation/workflow-only change; live runtime preview is not applicable."
+            echo "Only migrations, tests, readiness verification or workflow files changed; disposable PostgreSQL CI covers this change."
           fi
 
   live-agent-search:
