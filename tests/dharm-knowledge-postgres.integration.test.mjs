@@ -49,6 +49,20 @@ test("PostgreSQL RLS blocks cross-tenant knowledge reads and writes", { skip: !e
         "UPDATE dharm_knowledge_chunks SET embedding=$2::vector, embedding_model='phase2-test', embedding_updated_at=now() WHERE document_id=$1",
         [documentId, testVector],
       );
+
+      // Exercise the real store against PostgreSQL with embeddings unavailable:
+      // lexical fallback must return the tenant's document and source attribution.
+      const { createPostgresKnowledgeStore } = await import("../lib/dharm-knowledge-store.mjs");
+      const knowledgeStore = createPostgresKnowledgeStore({ pool: runtime });
+      const ownResults = await knowledgeStore.search(
+        { userId: userA, tenantId: tenantA },
+        "Tenant A private evidence",
+        5,
+      );
+      assert.equal(ownResults.length, 1);
+      assert.equal(ownResults[0].title, "Tenant A secret");
+      assert.equal(ownResults[0].sourceName, "a.txt");
+      assert.equal(ownResults[0].retrievalMode, "lexical");
       await client.query("SAVEPOINT deny_source_mutation");
       await assert.rejects(
         () => client.query("UPDATE dharm_knowledge_chunks SET content='runtime must not rewrite source text' WHERE document_id=$1", [documentId]),
