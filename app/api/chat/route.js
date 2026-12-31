@@ -7,6 +7,7 @@ import { getDharmProjectFactsAnswer } from "../../../lib/dharm-project-facts.mjs
 import { getOfflineQuickAnswer } from "../../../lib/orion-quick-actions.mjs";
 import { getHanumanChalisaResponse } from "../../../lib/orion-hanuman-chalisa.mjs";
 import { resolveDharmKnowledgeContext, buildDharmKnowledgeInstruction } from "../../../lib/dharm-rag-context.mjs";
+import { RESPONSE_QUALITY_INSTRUCTION } from "../../../lib/response-quality.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -189,6 +190,8 @@ GENERAL RULES:
 - Do not claim that an unavailable tool or capability exists.
 - Do not claim image generation, web browsing, code execution or autonomous
   external actions unless the application actually provides that capability.
+
+${RESPONSE_QUALITY_INSTRUCTION}
 
 IMPORTANT:
 The internal reasoning process must remain private.
