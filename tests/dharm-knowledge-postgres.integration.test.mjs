@@ -7,7 +7,7 @@ const enabled = Boolean(process.env.DATABASE_URL && process.env.ORION_TEST_DATAB
 
 test("PostgreSQL RLS blocks cross-tenant knowledge reads and writes", { skip: !enabled }, async () => {
   const admin = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_SSL === "require" ? { rejectUnauthorized: true } : false, max: 1 });
-  const runtime = new Pool({ connectionString: process.env.ORION_TEST_DATABASE_URL, ssl: process.env.ORION_TEST_DATABASE_SSL === "require" ? { rejectUnauthorized: true } : false, max: 1 });
+  const runtime = new Pool({ connectionString: process.env.ORION_TEST_DATABASE_URL, ssl: process.env.ORION_TEST_DATABASE_SSL === "require" ? { rejectUnauthorized: true } : false, max: 2 });
   const userA = randomUUID();
   const userB = randomUUID();
   const documentId = randomUUID();
