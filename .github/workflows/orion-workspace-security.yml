@@ -4,6 +4,7 @@ on:
     branches:
       - feat/orion-remote-browser-cloud-workspace
       - feat/orion-remote-cloud-browser-runtime
+      - security/runtime-audit-hardening-006
     paths:
       - "lib/orion-workspace-*.mjs"
       - "app/api/workspace/**"
@@ -19,6 +20,9 @@ on:
       - "lib/orion-spend-authorization.mjs"
       - "tests/orion-tenant-identity.test.mjs"
       - "tests/dharm-knowledge-postgres.integration.test.mjs"
+      - "tests/dharm-ocr.test.mjs"
+      - "tests/orion-runtime-readiness.test.mjs"
+      - "scripts/verify-orion-runtime.mjs"
       - "tests/orion-remote-browser-gate.test.mjs"
       - "tests/orion-db-schema-contract.test.mjs"
       - "tests/orion-postgres-remote-browser-store.test.mjs"
