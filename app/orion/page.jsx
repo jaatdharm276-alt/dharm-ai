@@ -1261,7 +1261,7 @@ function Home() {
           </span>
         </button>
         <div className="top-actions">
-          {hasMessages && taskMode !== "agent" && <span className="mode-pill">{activeTask.label}</span>}
+          {hasMessages && <span className="mode-pill">Automatic</span>}
           <OrionMemoryPanel memories={memories} onChange={setMemories} cloudSyncEnabled={memoryCloudSyncEnabled} cloudSyncStatus={memoryCloudSyncStatus} cloudSyncBusy={memoryCloudSyncBusy || !memoryCloudSyncReady || !memoryCloudSyncAvailable} onCloudSyncChange={handleMemoryCloudSyncChange} />
           {hasMessages && (
             <button className="top-button" onClick={downloadChat} type="button" aria-label="Download chat" title="Download chat">
