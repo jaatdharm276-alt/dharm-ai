@@ -40,11 +40,15 @@ test("ingestion uses a transaction and sets verified user and tenant context", a
   const store = createPostgresKnowledgeStore({ pool: { async connect() { return client; } } });
   const result = await store.ingestText(identity, {
     title: "Policy", sourceName: "policy.txt", content: "Leave policy: 30 days paid leave.",
+    sourceBlobPath: "dharm-ai/knowledge/dharm-test/source.txt", sourceBlobSize: 123,
   });
   assert.equal(result.chunkCount, 1);
   assert.ok(calls.some(call => call.sql.includes("set_config('orion.user_id'")));
   assert.ok(calls.some(call => call.sql.includes("set_config('orion.tenant_id'")));
   assert.ok(calls.some(call => call.sql === "COMMIT"));
+  const insert = calls.find(call => call.sql.includes("INSERT INTO dharm_knowledge_documents"));
+  assert.equal(insert.values[4], "dharm-ai/knowledge/dharm-test/source.txt");
+  assert.equal(insert.values[5], 123);
 });
 
 test("search is tenant-scoped, parameterized and bounded", async () => {
@@ -118,4 +122,36 @@ test("rejects invalid document identifiers before database access", async () => 
   const store = createPostgresKnowledgeStore({ pool: { async connect() { connected = true; return {}; } } });
   await assert.rejects(() => store.deleteDocument(identity, "not-a-uuid"), /valid document ID/);
   assert.equal(connected, false);
+});
+
+test("validates private blob path and byte-size metadata before DB access", async () => {
+  let connected = false;
+  const store = createPostgresKnowledgeStore({ pool: { async connect() { connected = true; return {}; } } });
+  await assert.rejects(() => store.ingestText(identity, {
+    title: "Policy", sourceName: "policy.txt", content: "policy",
+    sourceBlobPath: "../outside", sourceBlobSize: 10,
+  }), /Invalid private source file reference/);
+  await assert.rejects(() => store.ingestText(identity, {
+    title: "Policy", sourceName: "policy.txt", content: "policy",
+    sourceBlobPath: "private/file", sourceBlobSize: 12 * 1024 * 1024 + 1,
+  }), /Source file size/);
+  assert.equal(connected, false);
+});
+
+test("downloads require an active, tenant-scoped, non-deleted document", async () => {
+  const calls = [];
+  const client = {
+    async query(sql, values = []) {
+      calls.push({ sql, values });
+      if (sql.includes("source_blob_path AS")) return { rows: [{ blobPath: "private/a.txt", sourceName: "a.txt", mimeType: "text/plain", status: "ready" }] };
+      return { rows: [] };
+    },
+    release() {},
+  };
+  const store = createPostgresKnowledgeStore({ pool: { async connect() { return client; } } });
+  const result = await store.getDocumentDownload(identity, "00000000-0000-4000-8000-000000000099");
+  assert.equal(result.blobPath, "private/a.txt");
+  const query = calls.find(call => call.sql.includes("source_blob_path AS"));
+  assert.match(query.sql, /tenant_id=\$2/);
+  assert.match(query.sql, /deleted_at IS NULL/);
 });
