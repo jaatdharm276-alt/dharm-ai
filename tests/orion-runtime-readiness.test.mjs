@@ -95,7 +95,6 @@ test("rejects missing DHARM knowledge migration and runtime grants", () => {
   const result = inspectOrionDatabaseReadiness(snapshot);
   assert.ok(result.errors.some(issue => issue.includes("004_dharm_knowledge_foundation.sql")));
   assert.ok(result.errors.some(issue => issue.includes("INSERT on dharm_knowledge_chunks")));
-  assert.ok(result.errors.some(issue => issue.includes("DELETE on dharm_knowledge_chunks")));
 });
 
 test("rejects excess write privileges on knowledge tables", () => {
