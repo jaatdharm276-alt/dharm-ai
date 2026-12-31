@@ -17,7 +17,7 @@ The application first accepts a complete custom OpenAI-compatible configuration:
 
 If no complete custom configuration is present, the service can use the existing server-side embedding credential with the configured default 1536-dimensional model. No key is sent to the browser. Provider failures, timeouts and quota exhaustion do not block document ingestion or ordinary chat; they cause lexical fallback and leave chunks eligible for reindexing.
 
-New document chunks are embedded during ingestion when configured. Existing Phase 1 chunks can be backfilled by a tenant owner/admin using `POST /api/dharm/knowledge/reindex` with an optional JSON `{"limit":20}` body. The limit is bounded to 20 per request to fit serverless execution time.
+New document chunks are embedded during ingestion when configured. Existing Phase 1 chunks can be backfilled by a tenant owner/admin using `POST /api/dharm/knowledge/reindex` with an optional JSON `{"limit":4}` body. The limit is bounded to 4 per request to fit serverless execution time.
 
 ## OCR configuration
 
