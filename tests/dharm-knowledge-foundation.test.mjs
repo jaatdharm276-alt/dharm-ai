@@ -8,6 +8,8 @@ test("DHARM knowledge storage is additive and tenant/product scoped", () => {
   assert.match(migration, /CREATE TABLE IF NOT EXISTS dharm_knowledge_documents/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS dharm_knowledge_chunks/);
   assert.match(migration, /product_id text NOT NULL DEFAULT 'dharm-ai'/);
+  assert.match(migration, /source_blob_path text/);
+  assert.match(migration, /source_blob_size bigint/);
   assert.match(migration, /FOREIGN KEY \(document_id, tenant_id, product_id\)/);
 });
 
