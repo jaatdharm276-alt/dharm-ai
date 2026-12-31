@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import { resolveOrionTenantIdentity } from "../../../../../lib/orion-auth-identity.mjs";
 import { getOrionDatabase } from "../../../../../lib/orion-db.mjs";
 import { createPostgresKnowledgeStore } from "../../../../../lib/dharm-knowledge-store.mjs";
+import { extractKnowledgeFile } from "../../../../../lib/dharm-document-extract.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-const MAX_BODY_BYTES = 300_000;
+const MAX_BODY_BYTES = 12 * 1024 * 1024;
 function json(data, status = 200) {
   return NextResponse.json(data, { status, headers: { "Cache-Control": "no-store" } });
 }
@@ -16,20 +17,40 @@ async function context(request) {
 }
 export async function POST(request) {
   try {
-    if (!(request.headers.get("content-type") || "").toLowerCase().includes("application/json")) {
-      return json({ error: "Content-Type must be application/json." }, 415);
+    const contentType = (request.headers.get("content-type") || "").toLowerCase();
+    let title, sourceName, content, mimeType;
+    if (contentType.includes("multipart/form-data")) {
+      const length = Number(request.headers.get("content-length") || 0);
+      if (length > MAX_BODY_BYTES + 128_000) return json({ error: "File exceeds the 12 MB upload limit." }, 413);
+      const form = await request.formData();
+      const file = form.get("file");
+      if (!file || typeof file.arrayBuffer !== "function") return json({ error: "A document file is required." }, 400);
+      if (file.size <= 0 || file.size > MAX_BODY_BYTES) return json({ error: "File must be between 1 byte and 12 MB." }, 413);
+      sourceName = String(file.name || "uploaded-document").slice(0, 255);
+      title = String(form.get("title") || sourceName).slice(0, 240);
+      mimeType = file.type || "application/octet-stream";
+      const buffer = Buffer.from(await file.arrayBuffer());
+      content = extractKnowledgeFile({ buffer, filename: sourceName, mimeType });
+    } else if (contentType.includes("application/json")) {
+      const length = Number(request.headers.get("content-length") || 0);
+      if (length > 300_000) return json({ error: "Document payload is too large." }, 413);
+      const raw = await request.text();
+      if (Buffer.byteLength(raw, "utf8") > 300_000) return json({ error: "Document payload is too large." }, 413);
+      let body;
+      try { body = JSON.parse(raw); } catch { return json({ error: "Invalid JSON." }, 400); }
+      if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Invalid request body." }, 400);
+      title = body.title;
+      sourceName = body.sourceName;
+      content = body.content;
+      mimeType = body.mimeType || "text/plain";
+    } else {
+      return json({ error: "Use multipart/form-data for files or application/json for text." }, 415);
     }
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return json({ error: "Document payload is too large." }, 413);
-    let body;
-    try { body = JSON.parse(raw); } catch { return json({ error: "Invalid JSON." }, 400); }
-    if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Invalid request body." }, 400);
+
     const ctx = await context(request);
     if (ctx.response) return ctx.response;
     if (!["owner", "admin"].includes(ctx.identity.role)) return json({ error: "Only tenant owners and admins can add knowledge documents." }, 403);
-    const document = await ctx.store.ingestText(ctx.identity, {
-      title: body.title, sourceName: body.sourceName, content: body.content, mimeType: body.mimeType,
-    });
+    const document = await ctx.store.ingestText(ctx.identity, { title, sourceName, content, mimeType });
     return json({ document }, 201);
   } catch (error) {
     if (error instanceof TypeError || error instanceof RangeError) return json({ error: error.message }, 400);
