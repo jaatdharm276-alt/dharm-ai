@@ -91,7 +91,11 @@ test("PostgreSQL RLS blocks cross-tenant knowledge reads and writes", { skip: !e
     const noContext = await runtime.query("SELECT count(*)::int AS count FROM dharm_knowledge_documents");
     assert.equal(noContext.rows[0].count, 0);
   } finally {
+    await admin.query("BEGIN").catch(() => {});
+    await admin.query("SELECT set_config('orion.user_id',$1,true)", [userA]).catch(() => {});
+    await admin.query("SELECT set_config('orion.tenant_id',$1,true)", [tenantA]).catch(() => {});
     await admin.query("DELETE FROM dharm_knowledge_documents WHERE id=$1", [documentId]).catch(() => {});
+    await admin.query("COMMIT").catch(() => {});
     await admin.query("DELETE FROM orion_tenant_memberships WHERE user_id IN ($1,$2)", [userA, userB]).catch(() => {});
     await admin.query("DELETE FROM orion_tenants WHERE id IN ($1,$2)", [tenantA, tenantB]).catch(() => {});
     await admin.query("DELETE FROM orion_users WHERE id IN ($1,$2)", [userA, userB]).catch(() => {});
