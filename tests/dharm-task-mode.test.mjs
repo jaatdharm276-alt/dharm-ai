@@ -21,3 +21,13 @@ test("selects Agent for explicit multi-step implementation work", () => {
 test("does not classify an empty message", () => {
   assert.equal(selectDharmTaskMode("  "), "chat");
 });
+
+
+test("automatically routes complex Hindi and English tasks to Agent without a manual mode choice", () => {
+  for (const message of [
+    "Please audit my repository and fix the security issue, then run tests",
+    "Compare these three architectures and explain trade-offs with sources",
+    "मेरे ऐप का ऑडिट करो, समस्या का कारण ढूँढो और टेस्ट के साथ ठीक करो",
+    "इस विषय पर रिसर्च करो और भरोसेमंद स्रोतों से पुष्टि करो",
+  ]) assert.equal(selectDharmTaskMode(message), "agent", message);
+});
