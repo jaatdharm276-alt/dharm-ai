@@ -31,3 +31,21 @@ test("automatically routes complex Hindi and English tasks to Agent without a ma
     "इस विषय पर रिसर्च करो और भरोसेमंद स्रोतों से पुष्टि करो",
   ]) assert.equal(selectDharmTaskMode(message), "agent", message);
 });
+
+test("keeps ordinary technical definitions in Chat instead of over-routing", () => {
+  for (const message of [
+    "What is a database?",
+    "Explain GitHub in simple words",
+    "Production environment kya hota hai?",
+    "What does Vercel do?",
+  ]) assert.equal(selectDharmTaskMode(message), "chat", message);
+});
+
+test("routes explicit operations on technical systems to Agent", () => {
+  for (const message of [
+    "GitHub PR #167 ka audit karo",
+    "Please verify my production deployment",
+    "Neon database migration debug karo",
+    "Inspect this repository and fix the failing tests",
+  ]) assert.equal(selectDharmTaskMode(message), "agent", message);
+});
