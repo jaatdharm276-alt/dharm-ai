@@ -93,11 +93,8 @@ try {
     for (const [table, required] of Object.entries(ORION_REQUIRED_RUNTIME_PRIVILEGES)) {
       privileges[table] = [];
       for (const privilege of required) {
-        const columnScoped = ["SELECT", "INSERT", "UPDATE", "REFERENCES"].includes(privilege);
         const result = await client.query(
-          columnScoped
-            ? "SELECT (has_table_privilege(current_user, $1, $2) OR has_any_column_privilege(current_user, $1, $2)) AS allowed"
-            : "SELECT has_table_privilege(current_user, $1, $2) AS allowed",
+          "SELECT has_table_privilege(current_user, $1, $2) AS allowed",
           ["public." + table, privilege],
         );
         if (result.rows[0]?.allowed === true) privileges[table].push(privilege);
@@ -106,8 +103,11 @@ try {
     for (const [table, forbidden] of Object.entries(ORION_FORBIDDEN_TABLE_PRIVILEGES)) {
       privileges[table] ||= [];
       for (const privilege of forbidden) {
+        const columnScoped = ["SELECT", "INSERT", "UPDATE", "REFERENCES"].includes(privilege);
         const result = await client.query(
-          "SELECT has_table_privilege(current_user, $1, $2) AS allowed",
+          columnScoped
+            ? "SELECT (has_table_privilege(current_user, $1, $2) OR has_any_column_privilege(current_user, $1, $2)) AS allowed"
+            : "SELECT has_table_privilege(current_user, $1, $2) AS allowed",
           ["public." + table, privilege],
         );
         if (result.rows[0]?.allowed === true) privileges[table].push(privilege);
