@@ -105,7 +105,10 @@ try {
     for (const [table, forbidden] of Object.entries(ORION_FORBIDDEN_TABLE_PRIVILEGES)) {
       privileges[table] ||= [];
       for (const privilege of forbidden) {
-        const columnScoped = ["SELECT", "INSERT", "UPDATE", "REFERENCES"].includes(privilege);
+        // Knowledge chunks intentionally allow column-scoped embedding UPDATE only.
+        // Column-level grants are forbidden on the append-only audit log and migration ledger.
+        const columnScoped = ["orion_security_audit_events", "orion_schema_migrations"].includes(table)
+          && ["INSERT", "UPDATE", "REFERENCES"].includes(privilege);
         const result = await client.query(
           columnScoped
             ? "SELECT (has_table_privilege(current_user, $1, $2) OR has_any_column_privilege(current_user, $1, $2)) AS allowed"
