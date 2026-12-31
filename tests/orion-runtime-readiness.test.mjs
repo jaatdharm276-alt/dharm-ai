@@ -4,6 +4,7 @@ import {
   ORION_ACCOUNT_TABLE_PRIVILEGES,
   ORION_RLS_TABLES,
   ORION_REQUIRED_MIGRATIONS,
+  ORION_REQUIRED_RUNTIME_PRIVILEGES,
   inspectOrionDatabaseReadiness,
   inspectOrionRuntimeEnvironment,
 } from "../lib/orion-runtime-readiness.mjs";
@@ -72,6 +73,14 @@ test("warns when bootstrap owner identity is not configured", () => {
 
 test("requires runtime read access to the migration ledger queried by db:check", () => {
   assert.deepEqual(ORION_ACCOUNT_TABLE_PRIVILEGES.orion_schema_migrations, ["SELECT"]);
+});
+
+test("requires append-only audit log read and append grants", () => {
+  assert.deepEqual(ORION_REQUIRED_RUNTIME_PRIVILEGES.orion_security_audit_events, ["SELECT", "INSERT"]);
+  const snapshot = safeSnapshot();
+  snapshot.privileges.orion_security_audit_events = ["SELECT"];
+  const result = inspectOrionDatabaseReadiness(snapshot);
+  assert.ok(result.errors.some(issue => issue.includes("lacks INSERT on orion_security_audit_events")));
 });
 
 test("accepts a least-privilege live runtime with all migrations and grants", () => {
