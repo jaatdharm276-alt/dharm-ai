@@ -50,8 +50,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
-      ORION_AGENT_URL: https://dharm-ai-git-fix-agent-live-smoke-actions-v7-dharm-ai.vercel.app/api/dharm/agent
-      ORION_HEALTH_URL: https://dharm-ai-git-fix-agent-live-smoke-actions-v7-dharm-ai.vercel.app/api/health
+      ORION_AGENT_URL: https://dharm-ai-git-feat-dharm-phase1-secure-knowledge-17d4e1-dharm-ai.vercel.app/api/dharm/agent
+      ORION_HEALTH_URL: https://dharm-ai-git-feat-dharm-phase1-secure-knowledge-17d4e1-dharm-ai.vercel.app/api/health
       ORION_EXPECTED_DEPLOYMENT_SHA: ${{ github.event.pull_request.head.sha }}
       VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
     steps:
