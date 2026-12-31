@@ -73,8 +73,9 @@ jobs:
           GRANT SELECT, INSERT ON orion_tenant_memberships TO dharm_runtime;
           GRANT SELECT, INSERT, UPDATE ON orion_auth_sessions TO dharm_runtime;
           GRANT SELECT, INSERT, UPDATE, DELETE ON orion_memory_sync_preferences, orion_user_memories TO dharm_runtime;
+          REVOKE ALL PRIVILEGES ON dharm_knowledge_documents, dharm_knowledge_chunks FROM dharm_runtime;
           GRANT SELECT, INSERT, UPDATE ON dharm_knowledge_documents TO dharm_runtime;
-          GRANT SELECT, INSERT, DELETE ON dharm_knowledge_chunks TO dharm_runtime;
+          GRANT SELECT, INSERT ON dharm_knowledge_chunks TO dharm_runtime;
           GRANT SELECT ON orion_schema_migrations TO dharm_runtime;
           SQL
       - name: Run full unit and PostgreSQL integration tests
