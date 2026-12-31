@@ -885,7 +885,7 @@ async function handleChatRequest(
     : buildFinalSystemPrompt(taskMode, message, memories);
   const knowledgeInstruction = buildDharmKnowledgeInstruction(knowledge.context);
   const finalSystemPrompt = knowledgeInstruction
-    ? baseSystemPrompt + "\\n\\n" + knowledgeInstruction
+    ? baseSystemPrompt + "\n\n" + knowledgeInstruction
     : baseSystemPrompt;
 
   const response =
