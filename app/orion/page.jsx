@@ -644,6 +644,7 @@ function Home() {
     }
 
     setLoading(false);
+    setAgentActivity("");
   }, []);
 
   const buildHistory = useCallback(
