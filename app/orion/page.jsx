@@ -7,6 +7,7 @@ import { escapeHtml } from "../../lib/orion-html.mjs";
 import { formatChatTranscript } from "../../lib/orion-export.mjs";
 import { mergeRecognizedSegments } from "../../lib/orion-voice.mjs";
 import { shouldUseAgentMode, shouldEscalateAfterChat } from "../../lib/orion-routing.mjs";
+import { consumeSseBuffer } from "../../lib/orion-sse.mjs";
 
 import {
   useCallback,
@@ -836,66 +837,25 @@ function Home() {
             }
           );
 
-          const lines =
-            buffer.split("\n");
-
-          buffer =
-            lines.pop() || "";
-
-          for (const rawLine of lines) {
-            const line =
-              rawLine.trim();
-
-            if (!line) {
-              continue;
+          buffer = consumeSseBuffer(buffer, (parsed) => {
+            if (parsed?.orion_status && typeof parsed.orion_status.detail === "string") {
+              setAgentActivity(parsed.orion_status.detail);
             }
-
-            if (
-              line === "data: [DONE]" ||
-              line === "[DONE]"
-            ) {
-              continue;
+            const delta = parsed?.choices?.[0]?.delta?.content;
+            if (typeof delta === "string" && delta.length > 0) {
+              fullAnswer += delta;
+              updateAssistant(fullAnswer);
             }
-
-            if (!line.startsWith("data:")) {
-              continue;
-            }
-
-            const data =
-              line.slice(5).trim();
-
-            if (!data) {
-              continue;
-            }
-
-            try {
-              const parsed =
-                JSON.parse(data);
-              if (parsed?.orion_status && typeof parsed.orion_status.detail === "string") {
-                setAgentActivity(parsed.orion_status.detail);
-              }
-
-              const delta =
-                parsed?.choices?.[0]
-                  ?.delta?.content;
-
-              if (
-                typeof delta ===
-                "string" &&
-                delta.length > 0
-              ) {
-                fullAnswer += delta;
-
-                updateAssistant(
-                  fullAnswer
-                );
-              }
-            } catch {
-              continue;
-            }
-          }
+          });
         }
 
+        if (buffer) {
+          consumeSseBuffer(buffer, (parsed) => {
+            if (parsed?.orion_status && typeof parsed.orion_status.detail === "string") setAgentActivity(parsed.orion_status.detail);
+            const delta = parsed?.choices?.[0]?.delta?.content;
+            if (typeof delta === "string" && delta) { fullAnswer += delta; updateAssistant(fullAnswer); }
+          }, { flush: true });
+        }
         if (shouldEscalateAfterChat(messageText, fullAnswer) && endpoint === "/api/chat") {
           setTaskMode("agent");
           setAgentActivity("जवाब की जाँच के लिए Agent सक्रिय कर रहा हूँ…");
@@ -920,21 +880,23 @@ function Home() {
               const { value, done } = await agentReader.read();
               if (done) break;
               agentBuffer += decoder.decode(value, { stream: true });
-              const agentLines = agentBuffer.split("\n");
-              agentBuffer = agentLines.pop() || "";
-              for (const rawAgentLine of agentLines) {
-                const agentLine = rawAgentLine.trim();
-                if (!agentLine.startsWith("data:") || agentLine === "data: [DONE]") continue;
-                try {
-                  const parsed = JSON.parse(agentLine.slice(5).trim());
-                  if (parsed?.orion_status && typeof parsed.orion_status.detail === "string") setAgentActivity(parsed.orion_status.detail);
-                  const delta = parsed?.choices?.[0]?.delta?.content;
-                  if (typeof delta === "string" && delta) {
-                    agentAnswer += delta;
-                    updateAssistant(agentAnswer);
-                  }
-                } catch { /* Ignore malformed stream frames and continue. */ }
-              }
+              agentBuffer = consumeSseBuffer(agentBuffer, (parsed) => {
+                if (parsed?.orion_status && typeof parsed.orion_status.detail === "string") {
+                  setAgentActivity(parsed.orion_status.detail);
+                }
+                const delta = parsed?.choices?.[0]?.delta?.content;
+                if (typeof delta === "string" && delta) {
+                  agentAnswer += delta;
+                  updateAssistant(agentAnswer);
+                }
+              });
+            }
+            if (agentBuffer) {
+              consumeSseBuffer(agentBuffer, (parsed) => {
+                if (parsed?.orion_status && typeof parsed.orion_status.detail === "string") setAgentActivity(parsed.orion_status.detail);
+                const delta = parsed?.choices?.[0]?.delta?.content;
+                if (typeof delta === "string" && delta) { agentAnswer += delta; updateAssistant(agentAnswer); }
+              }, { flush: true });
             }
             if (!agentAnswer.trim()) updateAssistant("Agent Mode bhi abhi verified jawab nahi de paaya. Kripya dobara try karein.");
           }
