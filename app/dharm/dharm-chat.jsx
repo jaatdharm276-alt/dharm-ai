@@ -374,7 +374,7 @@ export default function DharmChat() {
             <p className="dharm-eyebrow">POWERED BY DHARM AI</p>
             <h1>What can I help you with?</h1>
             <p className="dharm-subtitle">Ask directly. Explore ideas, solve problems, write code, or plan your next project.</p>
-            <p className="dharm-subtitle" aria-live="polite">{agentMode ? "Agent mode uses bounded web research and available tools." : "Chat mode: direct text conversation."}</p>
+            <p className="dharm-subtitle" aria-live="polite">"Automatic routing chooses direct answers or deeper tool-assisted work as needed."</p>
             {capabilities ? <div className="dharm-capabilities" aria-label="Available capabilities"><span>Web: {capabilities.web_research?.status || "checking"}</span><span>Code: {capabilities.code_workspace?.status || "checking"}</span><span>APIs: {capabilities.external_api_connectors?.status || "checking"}</span></div> : null}
             <div className="dharm-starters">
               {STARTER_PROMPTS.map((prompt) => (
