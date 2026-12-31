@@ -75,3 +75,36 @@ test("rejects oversized file bytes before parsing", () => {
   const buffer = Buffer.alloc(12 * 1024 * 1024 + 1);
   assert.throws(() => extractKnowledgeFile({ buffer, filename: "large.txt" }), /12 MB/);
 });
+
+
+test("rejects ZIP entries whose local-header offset escapes the archive data region", () => {
+  const buffer = zip({ "word/document.xml": "<w:document><w:body><w:p><w:r><w:t>safe</w:t></w:r></w:p></w:body></w:document>" });
+  const eocd = buffer.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  const centralOffset = buffer.readUInt32LE(eocd + 16);
+  buffer.writeUInt32LE(0xffffffff, centralOffset + 42);
+  assert.throws(
+    () => extractKnowledgeFile({ buffer, filename: "malformed.docx" }),
+    /outside the data region/,
+  );
+});
+
+test("rejects ZIP entries whose compressed payload overlaps the central directory", () => {
+  const buffer = zip({ "word/document.xml": "<w:document/>" });
+  const eocd = buffer.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  const centralOffset = buffer.readUInt32LE(eocd + 16);
+  buffer.writeUInt32LE(0xffffffff, centralOffset + 20);
+  assert.throws(
+    () => extractKnowledgeFile({ buffer, filename: "truncated.docx" }),
+    /invalid bounds/,
+  );
+});
+
+test("rejects inconsistent ZIP central-directory length", () => {
+  const buffer = zip({ "word/document.xml": "<w:document/>" });
+  const eocd = buffer.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  buffer.writeUInt32LE(buffer.readUInt32LE(eocd + 12) - 1, eocd + 12);
+  assert.throws(
+    () => extractKnowledgeFile({ buffer, filename: "bad-directory.docx" }),
+    /invalid bounds|directory length is inconsistent/,
+  );
+});
