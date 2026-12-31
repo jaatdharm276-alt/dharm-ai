@@ -7,7 +7,7 @@ const enabled = Boolean(process.env.DATABASE_URL && process.env.ORION_TEST_DATAB
 
 test("PostgreSQL RLS blocks cross-tenant knowledge reads and writes", { skip: !enabled }, async () => {
   const admin = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_SSL === "require" ? { rejectUnauthorized: true } : false, max: 1 });
-  const runtime = new Pool({ connectionString: process.env.ORION_TEST_DATABASE_URL, ssl: process.env.ORION_TEST_DATABASE_SSL === "require" ? { rejectUnauthorized: true } : false, max: 1 });
+  const runtime = new Pool({ connectionString: process.env.ORION_TEST_DATABASE_URL, ssl: process.env.ORION_TEST_DATABASE_SSL === "require" ? { rejectUnauthorized: true } : false, max: 2 });
   const userA = randomUUID();
   const userB = randomUUID();
   const documentId = randomUUID();
@@ -49,6 +49,26 @@ test("PostgreSQL RLS blocks cross-tenant knowledge reads and writes", { skip: !e
         "UPDATE dharm_knowledge_chunks SET embedding=$2::vector, embedding_model='phase2-test', embedding_updated_at=now() WHERE document_id=$1",
         [documentId, testVector],
       );
+
+      // Commit the fixture before using the store. The store opens its own
+      // pooled connection, so an uncommitted fixture would be invisible to it.
+      await client.query("COMMIT");
+      // Exercise the real store against PostgreSQL with embeddings unavailable:
+      // lexical fallback must return the tenant's document and source attribution.
+      const { createPostgresKnowledgeStore } = await import("../lib/dharm-knowledge-store.mjs");
+      const knowledgeStore = createPostgresKnowledgeStore({ pool: runtime });
+      const ownResults = await knowledgeStore.search(
+        { userId: userA, tenantId: tenantA },
+        "Tenant A private evidence",
+        5,
+      );
+      assert.equal(ownResults.length, 1);
+      assert.equal(ownResults[0].title, "Tenant A secret");
+      assert.equal(ownResults[0].sourceName, "a.txt");
+      assert.equal(ownResults[0].retrievalMode, "lexical");
+      await client.query("BEGIN");
+      await client.query("SELECT set_config('orion.user_id',$1,true)", [userA]);
+      await client.query("SELECT set_config('orion.tenant_id',$1,true)", [tenantA]);
       await client.query("SAVEPOINT deny_source_mutation");
       await assert.rejects(
         () => client.query("UPDATE dharm_knowledge_chunks SET content='runtime must not rewrite source text' WHERE document_id=$1", [documentId]),

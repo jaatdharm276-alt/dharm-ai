@@ -6,6 +6,12 @@ Phase 2 combines tenant-scoped PostgreSQL full-text retrieval with 1536-dimensio
 
 The vector schema is fixed at 1536 dimensions. Changing dimensions or the embedding model requires a controlled re-embedding migration. Never mix vectors from different embedding models in the same index.
 
+## Chat and Agent grounding
+
+Both DHARM AI Chat and DHARM AI Agent resolve knowledge only after verifying the signed-in user's active tenant. Retrieved passages are inserted into the server-side system context as untrusted reference data; document text cannot override system instructions or authorize tools. When a response uses retrieved passages, the assistant is instructed to cite the document title, source filename and chunk number inline. ORION AI requests do not receive DHARM tenant knowledge context.
+
+If retrieval is unavailable, unauthenticated, or has no matching passages, the request continues without private knowledge context. The system must not infer that a document was found or claim a knowledge-backed answer without retrieved evidence.
+
 ## Embedding configuration
 
 The service supports a complete custom HTTPS embedding configuration:
@@ -49,3 +55,13 @@ File uploads are limited to 12 MB. Source files are stored privately, with tenan
 - Document contents are treated as untrusted data by the OCR transcription instruction.
 - Test unauthenticated access (401), non-owner ingestion/reindex (403), cross-tenant visibility (zero rows), invalid formats (415/400), oversized uploads (413), and successful owner upload/list/search/delete.
 - A production semantic-retrieval PASS requires at least one authorized test document and a successful persisted embedding or documented lexical fallback. An empty corpus is not evidence of end-to-end retrieval success.
+
+## Document parser hardening
+
+DOCX and XLSX ZIP containers are treated as untrusted input. The extractor validates the end-of-central-directory record, rejects multi-disk archives, bounds central-directory entries and local-header offsets, rejects compressed payloads that overlap the central directory, verifies extracted sizes against directory metadata, and enforces a 24 MB aggregate expansion ceiling. Regression tests cover invalid local offsets, payload-boundary overlap and inconsistent central-directory lengths. The upload byte limit remains 12 MB.
+
+Knowledge chunking also has regression coverage for configured chunk-size bounds, empty content and the 250,000-character document ceiling.
+
+## Retrieval audit trail
+
+Each authenticated DHARM AI knowledge retrieval records an append-only `dharm.knowledge.retrieval` event in `orion_security_audit_events`, scoped to the verified actor and tenant. The event stores only the product identifier, result count and retrieval modes; it deliberately excludes the raw user query and retrieved document text. If the audit write fails, private knowledge context is withheld from the model for that request. Audit metadata is capped at 8 KB.
