@@ -18,4 +18,12 @@ CREATE INDEX IF NOT EXISTS dharm_knowledge_chunks_embedding_pending_idx
   ON dharm_knowledge_chunks (tenant_id, product_id, document_id, chunk_index)
   WHERE embedding IS NULL;
 
+DO $
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'orion_runtime') THEN
+    EXECUTE 'GRANT UPDATE (embedding, embedding_model, embedding_updated_at) ON TABLE dharm_knowledge_chunks TO orion_runtime';
+  END IF;
+END
+$;
+
 COMMIT;
