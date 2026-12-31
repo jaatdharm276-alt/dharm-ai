@@ -214,3 +214,11 @@ test("DHARM AI is the root entry and ORION AI remains available at /orion/", asy
   assert.match(orion, /export default Home/);
   assert.match(orionLayout, /title: "ORION AI"/);
 });
+
+test("ORION chat and Agent fallback share the resilient SSE decoder", async () => {
+  const page = await readFile(new URL("../app/orion/page.jsx", import.meta.url), "utf8");
+  assert.match(page, /import \{ consumeSseBuffer \} from "\.\.\/\.\.\/lib\/orion-sse\.mjs"/);
+  assert.match(page, /buffer = consumeSseBuffer\(buffer/);
+  assert.match(page, /agentBuffer = consumeSseBuffer\(agentBuffer/);
+  assert.match(page, /\{ flush: true \}/);
+});
