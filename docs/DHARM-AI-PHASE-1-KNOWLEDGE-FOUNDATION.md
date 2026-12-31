@@ -1,22 +1,31 @@
-# DHARM AI Phase 1 — Secure Knowledge Foundation
+# DHARM AI Phase 1 — Secure Knowledge and Retrieval
 
-## Scope
-This migration introduces an additive, tenant- and product-isolated PostgreSQL knowledge store. It stores document metadata and bounded text chunks, with indexed PostgreSQL full-text retrieval as the first retrieval backend.
-
-## Security contract
-- Every document and chunk is scoped to a tenant and the DHARM AI product.
-- RLS is enabled and forced on both tables.
-- Policies fail closed when verified tenant/user context is absent.
-- Active tenant membership is checked server-side by PostgreSQL policy.
-- Chunk rows are constrained to the same document, tenant and product.
-- Deleted or non-ready documents are excluded from chunk reads.
-- Metadata and content sizes are bounded.
+## Implemented scope
+- Additive PostgreSQL document and chunk storage.
+- Forced tenant- and product-scoped row-level security.
+- Active membership and verified user/tenant context enforced inside database transactions.
+- Ingestion of TXT, Markdown, selectable-text PDF, DOCX and XLSX.
+- ZIP expansion, archive-entry count, upload and extracted-text size limits for Office formats.
+- Deterministic chunking, SHA-256 content identity and PostgreSQL full-text indexes.
+- Tenant-scoped document listing, search and soft deletion.
+- Authenticated API: only tenant owner/admin can ingest or delete.
+- DHARM Chat retrieval uses only the authenticated tenant's knowledge; retrieved passages are marked untrusted and prompt-injection text is explicitly ignored.
+- Source title, filename and chunk references are supplied to the model for inline citations.
 
 ## Deliberate limitations
-- This is the storage foundation, not a complete upload/RAG API.
-- PDF/DOCX/XLSX extraction, object storage integration, embedding generation, semantic vector search, citation UI, and end-to-end live retrieval are not included in this migration.
-- Full-text search is the initial lexical retrieval baseline. Vector search must be introduced only after model/provider policy, embedding dimensions, and tenant-filtered index strategy are fixed.
-- No production database migration is run automatically by this change.
+- Scanned/image-only PDFs require OCR and are rejected with a clear error.
+- PDF extraction supports common selectable-text content streams; complex font/CMap encodings, encrypted PDFs and uncommon filters may not yield complete text.
+- Excel extraction covers workbook worksheet cell values and shared/inline strings; charts, formulas' cached values, images and macros are not executed.
+- DOCX extraction reads the main document body; headers, footers, comments and embedded objects are not ingested.
+- Retrieval currently uses PostgreSQL full-text lexical search. Embeddings, vector similarity, hybrid reranking and semantic evaluation are not enabled because a governed embedding model and dimensions have not been selected.
+- Raw source files are not persisted as blobs; extracted text/chunks and source metadata are stored in PostgreSQL.
+- Chat citations are model-rendered inline references to retrieved source metadata, not cryptographically verified quotation spans.
 
-## Deployment gate
-Apply through the existing migration runner only after the pull request's PostgreSQL CI passes and a reviewed production backup/restore point exists. Verify migration ledger, RLS flags, policies and runtime grants before enabling application routes.
+## Deployment and acceptance gates
+1. Run the dedicated disposable-PostgreSQL CI workflow, full unit suite, dependency audit and production build.
+2. Verify runtime role is non-superuser, has BYPASSRLS disabled, does not own RLS tables, and has only the documented grants.
+3. Apply migration 004 only after a production backup/restore point is confirmed.
+4. Run authenticated cross-tenant negative tests with two real test tenants and verify zero cross-tenant reads/writes.
+5. Enable production retrieval only after the production migration and grants are verified.
+
+No production migration is performed by this change.
