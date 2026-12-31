@@ -754,6 +754,7 @@ function Home() {
         // retry the same prompt through the deeper Agent engine in this message.
         if (!response.ok && endpoint === "/api/chat") {
           setTaskMode("agent");
+          setAgentActivity("Chat उपलब्ध नहीं है — Agent से दोबारा कोशिश कर रहा हूँ…");
           response = await fetchWithNetworkRetry("/api/agent", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -897,6 +898,7 @@ function Home() {
 
         if (shouldEscalateAfterChat(messageText, fullAnswer) && endpoint === "/api/chat") {
           setTaskMode("agent");
+          setAgentActivity("जवाब की जाँच के लिए Agent सक्रिय कर रहा हूँ…");
           const agentResponse = await fetchWithNetworkRetry("/api/agent", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -1286,7 +1288,7 @@ function Home() {
           <div className="history-drawer-list">
             {chatSessions.filter((session) => String(session.title || "").toLowerCase().includes(historyQuery.trim().toLowerCase())).length ? chatSessions.filter((session) => String(session.title || "").toLowerCase().includes(historyQuery.trim().toLowerCase())).sort((a, b) => Number(pinnedSessionIds.includes(b.id)) - Number(pinnedSessionIds.includes(a.id)) || (b.updatedAt || 0) - (a.updatedAt || 0)).map((session) => <div key={session.id} className={session.id === activeSessionId ? "history-session active" : "history-session"}>
               <button type="button" className="history-session-open" onClick={() => { openChatSession(session); setHistoryDrawerOpen(false); }}>
-                <span className="history-session-icon">▢</span><span><strong>{session.title || "Conversation"}</strong><small>{session.mode === "agent" ? "Agent mode" : "Chat"} · {new Date(session.updatedAt || Date.now()).toLocaleDateString("en-IN")}</small></span>
+                <span className="history-session-icon">▢</span><span><strong>{session.title || "Conversation"}</strong><small>Automatic · {new Date(session.updatedAt || Date.now()).toLocaleDateString("en-IN")}</small></span>
               </button>
               <button type="button" className={pinnedSessionIds.includes(session.id) ? "history-pin pinned" : "history-pin"} aria-label={pinnedSessionIds.includes(session.id) ? "Unpin chat" : "Pin chat"} title={pinnedSessionIds.includes(session.id) ? "Unpin chat" : "Pin chat"} onClick={() => setPinnedSessionIds((ids) => ids.includes(session.id) ? ids.filter((id) => id !== session.id) : [...ids, session.id])}>⌖</button>
               <button type="button" className="history-delete" aria-label="Delete chat" title="Delete chat" onClick={() => deleteChatSession(session.id)}>▤</button>
