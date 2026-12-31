@@ -51,3 +51,12 @@ test("routes Hinglish regional and international live-news prompts to Agent mode
     assert.equal(shouldUseAgentMode(query), true, query);
   }
 });
+
+
+test("automatically routes deep explanations and comprehensive analysis to Agent", () => {
+  for (const query of [
+    "Give me a comprehensive analysis of these options",
+    "Explain this system in depth and provide a full breakdown",
+    "मुझे इस विषय की पूरी जानकारी विस्तार से समझाओ",
+  ]) assert.equal(shouldUseAgentMode(query), true, query);
+});
