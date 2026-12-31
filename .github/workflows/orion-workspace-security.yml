@@ -98,6 +98,8 @@ jobs:
           GRANT USAGE ON SCHEMA public TO orion_runtime;
           GRANT SELECT, INSERT, UPDATE, DELETE ON orion_memory_sync_preferences TO orion_runtime;
           GRANT SELECT, INSERT, UPDATE, DELETE ON orion_user_memories TO orion_runtime;
+          GRANT SELECT, INSERT, UPDATE ON dharm_knowledge_documents TO orion_runtime;
+          GRANT SELECT, INSERT, DELETE ON dharm_knowledge_chunks TO orion_runtime;
           GRANT SELECT ON orion_schema_migrations TO orion_runtime;
           SQL
       - name: Run complete test suite including PostgreSQL RLS integration
