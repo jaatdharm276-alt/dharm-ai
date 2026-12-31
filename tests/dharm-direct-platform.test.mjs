@@ -204,6 +204,8 @@ test("DHARM Agent progress SSE events are rendered as accessible status", async 
   assert.match(chat, /aria-live="polite">✦ \{agentStatus\}/);
   assert.match(chat, /if \(!receivedText\)/);
   assert.match(chat, /Agent ने कोई verified response नहीं लौटाया/);
+  assert.match(chat, /shouldEscalateDharmAfterChat\(message, fullAnswer\)/);
+  assert.match(chat, /fetch\("\/api\/dharm\/agent"/);
 });
 
 test("DHARM AI is the root entry and ORION AI remains available at /orion/", async () => {
