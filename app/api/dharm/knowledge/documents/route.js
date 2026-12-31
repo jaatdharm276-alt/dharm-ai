@@ -49,6 +49,9 @@ async function readBoundedFormData(request) {
 export async function POST(request) {
   let uploadedBlobPath = null;
   try {
+    const ctx = await context(request);
+    if (ctx.response) return ctx.response;
+    if (!["owner", "admin"].includes(ctx.identity.role)) return json({ error: "Only tenant owners and admins can add knowledge documents." }, 403);
     const contentType = (request.headers.get("content-type") || "").toLowerCase();
     let title, sourceName, content, mimeType, sourceFileBuffer = null;
     if (contentType.includes("multipart/form-data")) {
@@ -93,10 +96,6 @@ export async function POST(request) {
     } else {
       return json({ error: "Use multipart/form-data for files or application/json for text." }, 415);
     }
-
-    const ctx = await context(request);
-    if (ctx.response) return ctx.response;
-    if (!["owner", "admin"].includes(ctx.identity.role)) return json({ error: "Only tenant owners and admins can add knowledge documents." }, 403);
 
     let sourceBlobSize = null;
     if (sourceFileBuffer) {
