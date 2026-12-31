@@ -354,6 +354,7 @@ export default function DharmChat() {
     setMessages([]);
     setInput("");
     setError("");
+    setAgentStatus("");
     setBusy(false);
   }
 
