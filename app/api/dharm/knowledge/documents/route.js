@@ -5,6 +5,7 @@ import { resolveOrionTenantIdentity } from "../../../../../lib/orion-auth-identi
 import { getOrionDatabase } from "../../../../../lib/orion-db.mjs";
 import { createPostgresKnowledgeStore } from "../../../../../lib/dharm-knowledge-store.mjs";
 import { extractKnowledgeFile } from "../../../../../lib/dharm-document-extract.mjs";
+import { extractScannedDocumentWithOcr } from "../../../../../lib/dharm-ocr.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -63,10 +64,20 @@ export async function POST(request) {
         txt: "text/plain", md: "text/markdown", pdf: "application/pdf",
         docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", tif: "image/tiff", tiff: "image/tiff",
       };
       mimeType = inferredTypes[extension] || "application/octet-stream";
       sourceFileBuffer = Buffer.from(await file.arrayBuffer());
-      content = extractKnowledgeFile({ buffer: sourceFileBuffer, filename: sourceName, mimeType });
+      if (mimeType.startsWith("image/")) {
+        content = await extractScannedDocumentWithOcr({ buffer: sourceFileBuffer, filename: sourceName, mimeType });
+      } else {
+        try {
+          content = extractKnowledgeFile({ buffer: sourceFileBuffer, filename: sourceName, mimeType });
+        } catch (error) {
+          if (!/no selectable text/i.test(String(error?.message || ""))) throw error;
+          content = await extractScannedDocumentWithOcr({ buffer: sourceFileBuffer, filename: sourceName, mimeType });
+        }
+      }
     } else if (contentType.includes("application/json")) {
       const length = Number(request.headers.get("content-length") || 0);
       if (length > 300_000) return json({ error: "Document payload is too large." }, 413);
