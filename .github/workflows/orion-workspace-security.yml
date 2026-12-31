@@ -18,6 +18,7 @@ on:
       - "lib/orion-postgres-remote-browser-store.mjs"
       - "lib/orion-spend-authorization.mjs"
       - "tests/orion-tenant-identity.test.mjs"
+      - "tests/dharm-knowledge-postgres.integration.test.mjs"
       - "tests/orion-remote-browser-gate.test.mjs"
       - "tests/orion-db-schema-contract.test.mjs"
       - "tests/orion-postgres-remote-browser-store.test.mjs"
@@ -96,6 +97,7 @@ jobs:
           $role$;
           ALTER ROLE orion_runtime PASSWORD 'test_only_runtime_password' NOSUPERUSER NOBYPASSRLS;
           GRANT USAGE ON SCHEMA public TO orion_runtime;
+          GRANT SELECT ON orion_tenant_memberships TO orion_runtime;
           GRANT SELECT, INSERT, UPDATE, DELETE ON orion_memory_sync_preferences TO orion_runtime;
           GRANT SELECT, INSERT, UPDATE, DELETE ON orion_user_memories TO orion_runtime;
           GRANT SELECT, INSERT, UPDATE ON dharm_knowledge_documents TO orion_runtime;
