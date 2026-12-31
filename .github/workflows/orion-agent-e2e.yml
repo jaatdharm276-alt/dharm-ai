@@ -9,12 +9,37 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: dharm-agent-e2e-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  change-scope:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      runtime_changed: ${{ steps.scope.outputs.runtime_changed }}
+    steps:
+      - name: Classify changed files
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          files="$(gh api --paginate "repos/$REPOSITORY/pulls/$PR_NUMBER/files" --jq '.[].filename')"
+          if printf '%s\\n' "$files" | grep -Ev '^(docs/|\\.github/workflows/orion-agent-e2e\\.yml$)' >/dev/null; then
+            echo "runtime_changed=true" >> "$GITHUB_OUTPUT"
+            echo "Runtime-affecting files changed; live preview verification is required."
+          else
+            echo "runtime_changed=false" >> "$GITHUB_OUTPUT"
+            echo "Documentation/workflow-only change; live runtime preview is not applicable."
+          fi
+
   live-agent-search:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -45,8 +70,10 @@ jobs:
         run: npm run build
 
   preview-agent-runtime:
-    if: github.event_name == 'pull_request'
-    needs: live-agent-search
+    if: github.event_name == 'pull_request' && needs.change-scope.outputs.runtime_changed == 'true'
+    needs:
+      - change-scope
+      - live-agent-search
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
