@@ -198,10 +198,12 @@ test("DHARM chat exposes real voice input and preserves manual scroll intent", a
 
 test("DHARM Agent progress SSE events are rendered as accessible status", async () => {
   const chat = await readFile(new URL("../app/dharm/dharm-chat.jsx", import.meta.url), "utf8");
-  assert.match(chat, /parsed\?\.orion_status/);
+  assert.match(chat, /consumeSseBuffer/);
   assert.match(chat, /onStatus\(parsed\.orion_status\)/);
   assert.match(chat, /className="dharm-agent-status"/);
   assert.match(chat, /aria-live="polite">✦ \{agentStatus\}/);
+  assert.match(chat, /if \(!receivedText\)/);
+  assert.match(chat, /Agent ने कोई verified response नहीं लौटाया/);
 });
 
 test("DHARM AI is the root entry and ORION AI remains available at /orion/", async () => {
