@@ -88,17 +88,15 @@ test("rejects missing credentials, partial endpoint configuration and private en
     extractScannedDocumentWithOcr({ buffer: input, mimeType: "image/png" }, { env: {} }),
     error => error.code === "DHARM_OCR_NOT_CONFIGURED",
   );
-  assert.throws(
-    () => getDharmOcrReadiness({ DHARM_OCR_ENDPOINT: "https://ocr.example.com" }),
-    /configured together/,
-  );
-  assert.throws(
-    () => getDharmOcrReadiness({
-      DHARM_OCR_ENDPOINT: "https://127.0.0.1/ocr",
-      DHARM_OCR_API_KEY: "secret",
-    }),
-    /public HTTPS host/,
-  );
+  const partialEndpoint = getDharmOcrReadiness({ DHARM_OCR_ENDPOINT: "https://ocr.example.com" });
+  assert.equal(partialEndpoint.configured, false);
+  assert.match(partialEndpoint.error, /configured together/);
+  const privateEndpoint = getDharmOcrReadiness({
+    DHARM_OCR_ENDPOINT: "https://127.0.0.1/ocr",
+    DHARM_OCR_API_KEY: "secret",
+  });
+  assert.equal(privateEndpoint.configured, false);
+  assert.match(privateEndpoint.error, /public HTTPS host/);
 });
 
 test("rejects invalid size and unsupported MIME before making a request", async () => {
