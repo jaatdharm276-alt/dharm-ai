@@ -2,39 +2,50 @@
 
 ## Retrieval architecture
 
-Phase 2 adds PostgreSQL vector search to the Phase 1 tenant-scoped lexical search. Retrieval uses a bounded lexical candidate set and a bounded cosine-similarity candidate set, merges the candidates, and ranks them with a weighted score. The default weighting is 65% semantic similarity and 35% normalized lexical rank. If the embedding service is unavailable, the request falls back to lexical full-text search.
+Phase 2 combines tenant-scoped PostgreSQL full-text retrieval with 1536-dimensional vector retrieval. The service merges bounded lexical and semantic candidate sets and ranks them with a weighted score (65% semantic similarity, 35% normalized lexical rank). If embedding generation is unavailable, retrieval falls back to lexical full-text search.
 
-The vector schema is fixed at 1536 dimensions. Changing dimensions or the embedding model requires a controlled re-embedding migration; do not mix vectors from different models in the same index.
+The vector schema is fixed at 1536 dimensions. Changing dimensions or the embedding model requires a controlled re-embedding migration. Never mix vectors from different embedding models in the same index.
 
 ## Embedding configuration
 
-The application first accepts a complete custom OpenAI-compatible configuration:
+The service supports a complete custom HTTPS embedding configuration:
 
-- `DHARM_EMBEDDING_ENDPOINT` — full HTTPS embeddings endpoint URL.
-- `DHARM_EMBEDDING_API_KEY` — server-side secret.
+- `DHARM_EMBEDDING_ENDPOINT` — HTTPS embeddings endpoint.
+- `DHARM_EMBEDDING_API_KEY` — server-side credential.
 - `DHARM_EMBEDDING_MODEL` — model identifier.
 - `DHARM_EMBEDDING_DIMENSIONS` — must be `1536`.
 
-If no complete custom configuration is present, the service can use the existing server-side embedding credential with the configured default 1536-dimensional model. No key is sent to the browser. Provider failures, timeouts and quota exhaustion do not block document ingestion or ordinary chat; they cause lexical fallback and leave chunks eligible for reindexing.
+When a complete custom configuration is absent, the service can use the existing server-side credential and its configured default embedding model. Credentials are never sent to the browser. Provider errors, timeouts and quota exhaustion do not block document ingestion; lexical retrieval remains available and unembedded chunks remain eligible for reindexing.
 
-Up to four chunks per document are embedded inline during ingestion when configured; remaining chunks stay eligible for reindexing. Existing Phase 1 chunks can be backfilled by a tenant owner/admin using `POST /api/dharm/knowledge/reindex` with an optional JSON `{"limit":4}` body. The limit is bounded to 4 per request to fit serverless execution time.
+Up to four chunks are embedded inline per document during ingestion. Remaining chunks can be backfilled by a tenant owner/admin using `POST /api/dharm/knowledge/reindex` with an optional JSON body such as `{"limit":4}`. The server caps each request at four chunks to fit the execution budget.
 
-## OCR configuration
+## Scanned-document OCR
 
-Scanned PDF and image uploads use a server-side OCR adapter:
+The OCR adapter supports two modes:
 
-- `DHARM_OCR_ENDPOINT` — full HTTPS endpoint.
-- `DHARM_OCR_API_KEY` — server-side secret.
+1. **Native mode (default):** reuses the existing server-side `GEMINI_API_KEY` credential and the `DHARM_OCR_MODEL` setting. The default OCR model setting is `gemini-2.5-flash`. No second OCR credential or endpoint is required.
+2. **Dedicated endpoint mode (optional override):** set both `DHARM_OCR_ENDPOINT` and `DHARM_OCR_API_KEY`. The endpoint must be a public HTTPS host and accepts JSON fields `filename`, `mimeType`, and `contentBase64`; it returns a JSON `text` field.
 
-The endpoint accepts JSON with `filename`, `mimeType`, and `contentBase64`, and returns JSON with a `text` string. Inputs are limited to 12 MB and output to 250,000 characters. The application rejects non-HTTPS endpoints and never exposes the credential to clients.
+Native OCR supports scanned PDF, PNG and JPEG. TIFF is rejected in native mode and requires the dedicated endpoint or conversion to PNG/JPEG. Inputs are limited to 12 MB; OCR output is limited to 250,000 characters. Requests use bounded timeouts, reject redirects and keep credentials server-side. Empty or truncated output is rejected rather than silently stored.
 
-OCR remains unavailable until a compatible endpoint and secret are configured. Selectable-text PDF, DOCX, XLSX, TXT and Markdown extraction continues to work without OCR configuration.
+Selectable-text PDF, DOCX, XLSX, TXT and Markdown extraction does not require OCR.
 
-## Security and operations
+## Upload and retrieval API
 
-- Existing tenant/product RLS remains authoritative for both lexical and vector candidate queries.
-- The runtime role receives column-level UPDATE only for `embedding`, `embedding_model`, and `embedding_updated_at`; it cannot rewrite chunk source text.
-- Source files remain private and tenant-scoped.
-- Embedding and OCR calls have bounded timeouts, input sizes and output dimensions.
-- No raw provider errors or secrets are returned to clients.
-- Keep retrieval fallback enabled until the configured embedding endpoint passes live smoke tests and backfill coverage is measured.
+- `POST /api/dharm/knowledge/documents`: accepts multipart file uploads or JSON text documents. Only authenticated tenant owners/admins can ingest.
+- `GET /api/dharm/knowledge/documents`: lists the current tenant's documents; add `?q=...` for tenant-scoped retrieval.
+- `DELETE /api/dharm/knowledge/documents?id=...`: deletes a document owned by the current tenant.
+- `POST /api/dharm/knowledge/reindex`: backfills up to four pending embeddings for the authenticated tenant.
+
+File uploads are limited to 12 MB. Source files are stored privately, with tenant-scoped object paths. Failed database ingestion triggers best-effort source-file cleanup.
+
+## Security and operational acceptance
+
+- PostgreSQL row-level security is enabled and forced on document and chunk tables.
+- Queries scope both tenant and product identifiers and join document/chunk ownership consistently.
+- Runtime permissions restrict embedding updates to embedding-specific columns; source text is not writable by the embedding backfill path.
+- OCR and embedding credentials remain server-side.
+- Upload limits, bounded request bodies, provider timeouts, output limits and redirect rejection are enforced.
+- Document contents are treated as untrusted data by the OCR transcription instruction.
+- Test unauthenticated access (401), non-owner ingestion/reindex (403), cross-tenant visibility (zero rows), invalid formats (415/400), oversized uploads (413), and successful owner upload/list/search/delete.
+- A production semantic-retrieval PASS requires at least one authorized test document and a successful persisted embedding or documented lexical fallback. An empty corpus is not evidence of end-to-end retrieval success.
