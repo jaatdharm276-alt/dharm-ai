@@ -2,6 +2,7 @@
 
 import { createElement, useEffect, useRef, useState } from "react";
 import { selectDharmTaskMode } from "../../lib/dharm-task-mode.mjs";
+import { consumeSseBuffer } from "../../lib/orion-sse.mjs";
 
 
 function renderInlineMarkdown(text, keyPrefix = "inline") {
@@ -139,24 +140,12 @@ const STARTER_PROMPTS = [
   "Research a topic and separate facts from assumptions",
 ];
 
-function readSseData(buffer, onText, onStatus = () => {}) {
-  const frames = buffer.split("\n\n");
-  const remainder = frames.pop() || "";
-  for (const frame of frames) {
-    const line = frame.split("\n").find((item) => item.startsWith("data:"));
-    if (!line) continue;
-    const data = line.slice(5).trim();
-    if (!data || data === "[DONE]") continue;
-    try {
-      const parsed = JSON.parse(data);
-      const delta = parsed?.choices?.[0]?.delta?.content;
-      if (typeof delta === "string" && delta) onText(delta);
-      if (parsed?.orion_status && typeof parsed.orion_status.detail === "string") onStatus(parsed.orion_status);
-    } catch {
-      // Ignore malformed provider frames; the stream remains open.
-    }
-  }
-  return remainder;
+function readSseData(buffer, onText, onStatus = () => {}, options = {}) {
+  return consumeSseBuffer(buffer, (parsed) => {
+    const delta = parsed?.choices?.[0]?.delta?.content;
+    if (typeof delta === "string" && delta) onText(delta);
+    if (parsed?.orion_status && typeof parsed.orion_status.detail === "string") onStatus(parsed.orion_status);
+  }, options);
 }
 
 export default function DharmChat() {
@@ -305,7 +294,7 @@ export default function DharmChat() {
         buffer = readSseData(buffer, appendDelta, updateStatus);
       }
       buffer += decoder.decode();
-      readSseData(buffer + "\n\n", appendDelta, updateStatus);
+      readSseData(buffer, appendDelta, updateStatus, { flush: true });
     } catch (cause) {
       if (cause?.name !== "AbortError") {
         setError(cause?.message || "Something went wrong. Please try again.");
