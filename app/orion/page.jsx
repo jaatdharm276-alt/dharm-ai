@@ -615,6 +615,7 @@ function Home() {
     }
 
     setLoading(false);
+    setAgentActivity("");
     setListening(false);
     setError("");
     setMessages([]);
