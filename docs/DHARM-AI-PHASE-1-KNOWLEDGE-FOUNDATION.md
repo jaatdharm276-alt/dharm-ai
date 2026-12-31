@@ -18,7 +18,7 @@
 - Excel extraction covers workbook worksheet cell values and shared/inline strings; charts, formulas' cached values, images and macros are not executed.
 - DOCX extraction reads the main document body; headers, footers, comments and embedded objects are not ingested.
 - Retrieval currently uses PostgreSQL full-text lexical search. Embeddings, vector similarity, hybrid reranking and semantic evaluation are not enabled because a governed embedding model and dimensions have not been selected.
-- Raw source files are not persisted as blobs; extracted text/chunks and source metadata are stored in PostgreSQL.
+- Original uploaded files are retained in private Blob storage under tenant-scoped paths; PostgreSQL stores the private object reference, size, source metadata and extracted chunks. Downloads resolve the object only after active tenant authentication.
 - Chat citations are model-rendered inline references to retrieved source metadata, not cryptographically verified quotation spans.
 
 ## Deployment and acceptance gates
