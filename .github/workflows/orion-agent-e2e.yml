@@ -12,7 +12,7 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: dharm-agent-e2e-\${{ github.event.pull_request.number || github.ref }}
+  group: dharm-agent-e2e-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -20,14 +20,14 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     outputs:
-      runtime_changed: \${{ steps.scope.outputs.runtime_changed }}
+      runtime_changed: ${{ steps.scope.outputs.runtime_changed }}
     steps:
       - name: Classify changed files
         id: scope
         env:
-          GH_TOKEN: \${{ github.token }}
-          PR_NUMBER: \${{ github.event.pull_request.number }}
-          REPOSITORY: \${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPOSITORY: ${{ github.repository }}
         shell: bash
         run: |
           set -euo pipefail
@@ -47,7 +47,7 @@ jobs:
       - name: Checkout exact tested commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: \${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Set up Node.js 22
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -79,13 +79,13 @@ jobs:
     env:
       ORION_AGENT_URL: https://dharm-ai-git-feat-dharm-integrated-ocr-dharm-ai.vercel.app/api/dharm/agent
       ORION_HEALTH_URL: https://dharm-ai-git-feat-dharm-integrated-ocr-dharm-ai.vercel.app/api/health
-      ORION_EXPECTED_DEPLOYMENT_SHA: \${{ github.event.pull_request.head.sha }}
-      VERCEL_AUTOMATION_BYPASS_SECRET: \${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      ORION_EXPECTED_DEPLOYMENT_SHA: ${{ github.event.pull_request.head.sha }}
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
     steps:
       - name: Checkout exact PR revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: \${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -112,7 +112,7 @@ jobs:
           done
           if [ "$ready" != "true" ]; then
             echo "::error::Preview did not serve the exact PR commit $ORION_EXPECTED_DEPLOYMENT_SHA."
-            echo "Last observed deployment SHA: \${actual_sha:-missing}"
+            echo "Last observed deployment SHA: ${actual_sha:-missing}"
             exit 1
           fi
           echo "Preview is serving exact PR commit $actual_sha"
