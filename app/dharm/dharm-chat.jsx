@@ -278,7 +278,9 @@ export default function DharmChat() {
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
+      let receivedText = false;
       const appendDelta = (delta) => {
+        receivedText = true;
         setMessages((current) => {
           const next = [...current];
           const last = next[next.length - 1];
@@ -295,6 +297,17 @@ export default function DharmChat() {
       }
       buffer += decoder.decode();
       readSseData(buffer, appendDelta, updateStatus, { flush: true });
+      if (!receivedText) {
+        const emptyResponseMessage = useAgent
+          ? "Agent ने कोई verified response नहीं लौटाया। कृपया दोबारा कोशिश करें।"
+          : "अभी कोई response नहीं मिला। कृपया दोबारा कोशिश करें।";
+        setError(emptyResponseMessage);
+        setMessages((current) => current.map((item, index) =>
+          index === current.length - 1 && item.role === "assistant" && !item.content
+            ? { ...item, content: emptyResponseMessage }
+            : item
+        ));
+      }
     } catch (cause) {
       if (cause?.name !== "AbortError") {
         setError(cause?.message || "Something went wrong. Please try again.");
