@@ -1,7 +1,7 @@
 "use client";
 
 import { createElement, useEffect, useRef, useState } from "react";
-import { selectDharmTaskMode } from "../../lib/dharm-task-mode.mjs";
+import { selectDharmTaskMode, shouldEscalateDharmAfterChat } from "../../lib/dharm-task-mode.mjs";
 import { consumeSseBuffer } from "../../lib/orion-sse.mjs";
 
 
@@ -278,8 +278,10 @@ export default function DharmChat() {
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
+      let fullAnswer = "";
       let receivedText = false;
       const appendDelta = (delta) => {
+        fullAnswer += delta;
         receivedText = true;
         setMessages((current) => {
           const next = [...current];
@@ -297,6 +299,39 @@ export default function DharmChat() {
       }
       buffer += decoder.decode();
       readSseData(buffer, appendDelta, updateStatus, { flush: true });
+      if (!useAgent && shouldEscalateDharmAfterChat(message, fullAnswer)) {
+        setAgentMode(true);
+        setAgentStatus("Chat का जवाब अधूरा है — Agent से जाँच कर रहा हूँ…");
+        fullAnswer = "";
+        receivedText = false;
+        setMessages((current) => current.map((item, index) =>
+          index === current.length - 1 && item.role === "assistant" ? { ...item, content: "" } : item
+        ));
+
+        const agentResponse = await fetch("/api/dharm/agent", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+          body: JSON.stringify({ message, messages: history, taskMode: "agent" }),
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        if (!agentResponse.ok) {
+          const payload = await agentResponse.json().catch(() => ({}));
+          throw new Error(payload.error || "DHARM Agent could not complete the fallback request.");
+        }
+        if (!agentResponse.body) throw new Error("The Agent stream is unavailable. Please retry.");
+        const agentReader = agentResponse.body.getReader();
+        let agentBuffer = "";
+        while (true) {
+          const { value: agentChunk, done: agentDone } = await agentReader.read();
+          if (agentDone) break;
+          agentBuffer += decoder.decode(agentChunk, { stream: true });
+          agentBuffer = readSseData(agentBuffer, appendDelta, updateStatus);
+        }
+        agentBuffer += decoder.decode();
+        readSseData(agentBuffer, appendDelta, updateStatus, { flush: true });
+      }
+
       if (!receivedText) {
         const emptyResponseMessage = useAgent
           ? "Agent ने कोई verified response नहीं लौटाया। कृपया दोबारा कोशिश करें।"
