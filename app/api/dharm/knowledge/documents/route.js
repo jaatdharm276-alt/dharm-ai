@@ -64,7 +64,7 @@ export async function POST(request) {
         docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       };
-      mimeType = file.type && file.type !== "application/octet-stream" ? file.type : (inferredTypes[extension] || "application/octet-stream");
+      mimeType = inferredTypes[extension] || "application/octet-stream";
       sourceFileBuffer = Buffer.from(await file.arrayBuffer());
       content = extractKnowledgeFile({ buffer: sourceFileBuffer, filename: sourceName, mimeType });
     } else if (contentType.includes("application/json")) {
