@@ -12,8 +12,9 @@ const endpointEnv = {
 const vector = () => Array.from({ length: 1536 }, (_, index) => index === 0 ? 1 : 0);
 
 test("embedding readiness is disabled unless all explicit configuration is present", () => {
-  assert.deepEqual(getDharmEmbeddingReadiness({}), { configured: false, dimensions: 1536, model: null });
+  assert.deepEqual(getDharmEmbeddingReadiness({}), { configured: false, dimensions: 1536, model: null, providerMode: null });
   assert.equal(getDharmEmbeddingReadiness(endpointEnv).configured, true);
+  assert.equal(getDharmEmbeddingReadiness({ GEMINI_API_KEY: "test-secret" }).model, "gemini-embedding-001");
 });
 
 test("embedding client validates endpoint, batch and returned vector dimensions", async () => {
@@ -29,6 +30,19 @@ test("embedding client validates endpoint, batch and returned vector dimensions"
   assert.equal(result.length, 1);
   assert.equal(result[0].length, 1536);
   assert.match(toPgVector(result[0]), /^\[1,0,0/);
+  const native = await createDharmEmbeddings(["query meaning"], {
+    env: { GEMINI_API_KEY: "test-secret" },
+    taskType: "RETRIEVAL_QUERY",
+    fetchImpl: async (url, options) => {
+      assert.match(url, /:embedContent$/);
+      assert.equal(options.headers["x-goog-api-key"], "test-secret");
+      const body = JSON.parse(options.body);
+      assert.equal(body.taskType, "RETRIEVAL_QUERY");
+      assert.equal(body.outputDimensionality, 1536);
+      return new Response(JSON.stringify({ embedding: { values: vector() } }), { status: 200 });
+    },
+  });
+  assert.equal(native[0].length, 1536);
   await assert.rejects(() => createDharmEmbeddings(["x"], {
     env: { ...endpointEnv, DHARM_EMBEDDING_ENDPOINT: "http://127.0.0.1:8080/embeddings" },
     fetchImpl: async () => { throw new Error("must not call"); },
