@@ -21,11 +21,17 @@
 - Original uploaded files are retained in private Blob storage under tenant-scoped paths; PostgreSQL stores the private object reference, size, source metadata and extracted chunks. Downloads resolve the object only after active tenant authentication.
 - Chat citations are model-rendered inline references to retrieved source metadata, not cryptographically verified quotation spans.
 
-## Deployment and acceptance gates
-1. Run the dedicated disposable-PostgreSQL CI workflow, full unit suite, dependency audit and production build.
-2. Verify runtime role is non-superuser, has BYPASSRLS disabled, does not own RLS tables, and has only the documented grants.
-3. Apply migration 004 only after a production backup/restore point is confirmed.
-4. Run authenticated cross-tenant negative tests with two real test tenants and verify zero cross-tenant reads/writes.
-5. Enable production retrieval only after the production migration and grants are verified.
+## Production deployment record — 2026-12-31
+- GitHub PR #160 merged to main: `ccc99a4798c48d9d1695b63abd936b8ae00e70a8`.
+- Migration 004 is applied to the Neon primary branch and recorded in `orion_schema_migrations`.
+- Pre-migration point-in-time snapshot branch: `dharm-phase1-pre-migration-snapshot-20261231`.
+- Runtime role `orion_runtime`: non-superuser, BYPASSRLS disabled, not owner of knowledge tables.
+- Exact knowledge grants: documents SELECT/INSERT/UPDATE; chunks SELECT/INSERT. Unneeded DELETE/UPDATE privileges are revoked.
+- Both knowledge tables have RLS enabled and forced; production no-context reads return zero rows.
+- Tenant A/B isolation, no-context denial, cross-tenant write rejection, lexical retrieval and soft-delete visibility were verified on an isolated Neon validation branch.
+- Vercel production deployment for the merge commit reached READY; runtime error-log query returned no error/fatal records in the first 15-minute observation window.
 
-No production migration is performed by this change.
+## Remaining product boundaries
+- OCR for scanned PDFs is not available.
+- Embeddings/vector similarity/reranking are deferred until a governed embedding endpoint and dimensions are selected.
+- Inline citations are model-rendered references to retrieved source metadata, not cryptographically verified quotation spans.
