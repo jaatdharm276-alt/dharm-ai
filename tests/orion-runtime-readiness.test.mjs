@@ -70,7 +70,7 @@ test("requires runtime read access to the migration ledger queried by db:check",
   assert.deepEqual(ORION_ACCOUNT_TABLE_PRIVILEGES.orion_schema_migrations, ["SELECT"]);
 });
 
-test("accepts a least-privilege live runtime with all migrations and grants", () => {
+test("accepts least-privilege runtime with DHARM knowledge tables, RLS and migration applied", () => {
   assert.deepEqual(inspectOrionDatabaseReadiness(safeSnapshot()).errors, []);
 });
 
@@ -87,12 +87,12 @@ test("rejects superuser, BYPASSRLS, owner-owned RLS tables and missing TLS", () 
   assert.ok(result.errors.some(issue => issue.includes("must not own RLS table")));
 });
 
-test("rejects incomplete migrations and missing runtime table grants", () => {
+test("rejects missing DHARM knowledge migration and runtime grants", () => {
   const snapshot = safeSnapshot();
-  snapshot.migrations = snapshot.migrations.slice(0, 2);
-  snapshot.privileges.orion_user_memories = ["SELECT"];
+  snapshot.migrations = snapshot.migrations.filter(name => !name.startsWith("004_"));
+  snapshot.privileges.dharm_knowledge_chunks = ["SELECT"];
   const result = inspectOrionDatabaseReadiness(snapshot);
-  assert.ok(result.errors.some(issue => issue.includes("003_orion_account_memory.sql")));
-  assert.ok(result.errors.some(issue => issue.includes("INSERT on orion_user_memories")));
-  assert.ok(result.errors.some(issue => issue.includes("DELETE on orion_user_memories")));
+  assert.ok(result.errors.some(issue => issue.includes("004_dharm_knowledge_foundation.sql")));
+  assert.ok(result.errors.some(issue => issue.includes("INSERT on dharm_knowledge_chunks")));
+  assert.ok(result.errors.some(issue => issue.includes("DELETE on dharm_knowledge_chunks")));
 });
