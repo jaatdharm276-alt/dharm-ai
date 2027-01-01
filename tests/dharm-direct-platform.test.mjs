@@ -51,11 +51,29 @@ test("DHARM UI is independent and uses dedicated API endpoints", async () => {
 test("DHARM chat prompt does not inherit ORION branding or claim browsing", async () => {
   const chat = await readFile(new URL("../app/api/chat/route.js", import.meta.url), "utf8");
   assert.match(chat, /function buildDharmSystemPrompt/);
-  assert.match(chat, /distinguish the current Chat mode from the complete DHARM AI platform/);
-  assert.match(chat, /Agent mode can perform read-only public web research through search_web/);
-  assert.match(chat, /Do not say the entire platform cannot browse or use APIs/);
+  assert.match(chat, /one unified conversation experience/);
+  assert.match(chat, /automatically decides whether to answer directly/);
+  assert.match(chat, /Do not mention Chat mode, Agent mode/);
+  assert.doesNotMatch(chat, /explain that Agent mode is required/);
   assert.match(chat, /never name, compare, recommend, or refer to any other AI brand, model, company, or assistant/);
   assert.match(chat, /brand === "DHARM AI"\s*\? buildDharmSystemPrompt/);
+});
+
+test("DHARM capability answers do not expose internal code-execution switches or claim unavailable execution", async () => {
+  const route = await readFile(new URL("../app/api/chat/route.js", import.meta.url), "utf8");
+  const start = route.indexOf("function buildDharmSystemPrompt(");
+  const end = route.indexOf("\nasync function handleChatRequest(", start);
+  const prompt = route.slice(start, end);
+  assert.match(prompt, /Remote code execution is not currently an advertised user capability/);
+  assert.match(prompt, /Never reveal server environment-variable names/);
+  assert.doesNotMatch(prompt, /DHARM_ENABLE_CODE_EXECUTION/);
+});
+
+test("ORION capability answers describe the unified application rather than denying live research", async () => {
+  const route = await readFile(new URL("../app/api/chat/route.js", import.meta.url), "utf8");
+  assert.match(route, /CAPABILITY ACCURACY FOR THE UNIFIED APPLICATION/);
+  assert.match(route, /Never tell users that ORION AI cannot browse the web categorically/);
+  assert.match(route, /read-only public web research when configured/);
 });
 
 test("DHARM remote code execution stays disabled without explicit owner opt-in", async () => {
@@ -198,10 +216,14 @@ test("DHARM chat exposes real voice input and preserves manual scroll intent", a
 
 test("DHARM Agent progress SSE events are rendered as accessible status", async () => {
   const chat = await readFile(new URL("../app/dharm/dharm-chat.jsx", import.meta.url), "utf8");
-  assert.match(chat, /parsed\?\.orion_status/);
+  assert.match(chat, /consumeSseBuffer/);
   assert.match(chat, /onStatus\(parsed\.orion_status\)/);
   assert.match(chat, /className="dharm-agent-status"/);
   assert.match(chat, /aria-live="polite">✦ \{agentStatus\}/);
+  assert.match(chat, /if \(!receivedText\)/);
+  assert.match(chat, /Agent ने कोई verified response नहीं लौटाया/);
+  assert.match(chat, /shouldEscalateDharmAfterChat\(message, fullAnswer\)/);
+  assert.match(chat, /fetch\("\/api\/dharm\/agent"/);
 });
 
 test("DHARM AI is the root entry and ORION AI remains available at /orion/", async () => {
@@ -211,4 +233,33 @@ test("DHARM AI is the root entry and ORION AI remains available at /orion/", asy
   assert.match(root, /redirect\("\/dharm\/"\)/);
   assert.match(orion, /export default Home/);
   assert.match(orionLayout, /title: "ORION AI"/);
+});
+
+test("ORION chat and Agent fallback share the resilient SSE decoder", async () => {
+  const page = await readFile(new URL("../app/orion/page.jsx", import.meta.url), "utf8");
+  assert.match(page, /import \{ consumeSseBuffer \} from "\.\.\/\.\.\/lib\/orion-sse\.mjs"/);
+  assert.match(page, /buffer = consumeSseBuffer\(buffer/);
+  assert.match(page, /agentBuffer = consumeSseBuffer\(agentBuffer/);
+  assert.match(page, /\{ flush: true \}/);
+});
+
+test("aborted older chat requests cannot clear a newer request's UI state", async () => {
+  const dharm = await readFile(new URL("../app/dharm/dharm-chat.jsx", import.meta.url), "utf8");
+  const orion = await readFile(new URL("../app/orion/page.jsx", import.meta.url), "utf8");
+  assert.match(dharm, /if \(abortRef\.current === controller\)/);
+  assert.match(orion, /if \(abortRef\.current === controller\)/);
+});
+
+
+test("DHARM unified experience keeps internal Chat/Agent routing labels out of user-facing capability instructions", async () => {
+  const route = await readFile(new URL("../app/api/chat/route.js", import.meta.url), "utf8");
+  const promptStart = route.indexOf("function buildDharmSystemPrompt(");
+  const promptEnd = route.indexOf("\nasync function handleChatRequest(", promptStart);
+  assert.ok(promptStart >= 0 && promptEnd > promptStart, "DHARM system prompt should be present");
+  const prompt = route.slice(promptStart, promptEnd);
+  assert.match(prompt, /one unified conversation experience/);
+  assert.match(prompt, /automatically decides/);
+  assert.match(prompt, /Do not mention Chat mode, Agent mode/);
+  assert.doesNotMatch(prompt, /label which require Agent mode/);
+  assert.doesNotMatch(prompt, /explain that Agent mode is required/);
 });

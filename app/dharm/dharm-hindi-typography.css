@@ -1,0 +1,8 @@
+/*
+ * Hindi typography guard for DHARM AI.
+ * Do not apply tracking to Devanagari text; grapheme clusters must remain intact.
+ */
+.dharm-chat-app :where([lang="hi"], .dc-welcome h1, .dc-welcome p, .dc-user-content, .dc-assistant-content, .dc-assistant-content *, .dx-markdown, .dx-markdown *, textarea, input, button),
+.dharm-shell :where([lang="hi"], .dharm-markdown, .dharm-markdown *, textarea, input, button) {
+  letter-spacing: normal !important;
+}

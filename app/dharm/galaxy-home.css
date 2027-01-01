@@ -566,3 +566,520 @@
     white-space: normal;
   }
 }
+
+
+/* Mobile floating glass composer: match ORION's bottom dock and keep the
+   conversation scrollable behind it without leaving a dead spacer seam. */
+@keyframes dc-composer-rise {
+  from { opacity: 0; transform: translate3d(0, 18px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@media (max-width: 760px) {
+  .dc-main {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .dc-messages {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: 12px 0 calc(112px + env(safe-area-inset-bottom));
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    scroll-padding-bottom: calc(112px + env(safe-area-inset-bottom));
+  }
+  .dc-messages::-webkit-scrollbar { display: none; }
+  .dc-compose-area {
+    position: absolute;
+    z-index: 8;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    margin: 0;
+    padding: 12px 10px calc(10px + env(safe-area-inset-bottom));
+    background: linear-gradient(
+      180deg,
+      rgba(235,244,255,0) 0%,
+      rgba(235,244,255,.22) 16%,
+      rgba(235,244,255,.72) 100%
+    );
+    pointer-events: none;
+    animation: dc-composer-rise .34s cubic-bezier(.2,.75,.25,1) both;
+  }
+  .dc-compose-area > * { pointer-events: auto; }
+  .dc-composer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 70px;
+    padding: 7px 9px;
+    border: 1px solid rgba(255,255,255,.98);
+    border-radius: 999px;
+    background: linear-gradient(
+      125deg,
+      rgba(255,255,255,.78),
+      rgba(190,225,246,.48) 52%,
+      rgba(255,255,255,.76)
+    );
+    box-shadow:
+      inset 0 1.5px 1px rgba(255,255,255,.98),
+      inset 0 -1px rgba(86,151,188,.10),
+      0 9px 24px rgba(54,118,157,.17);
+    -webkit-backdrop-filter: blur(25px) saturate(185%);
+    backdrop-filter: blur(25px) saturate(185%);
+  }
+  .dc-composer:focus-within {
+    border-color: rgba(147,197,253,.95);
+    box-shadow:
+      0 0 0 3px rgba(59,130,246,.10),
+      inset 0 1.5px 1px rgba(255,255,255,.98),
+      0 9px 24px rgba(54,118,157,.17);
+  }
+  .dc-composer textarea {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+    min-height: 42px;
+    max-height: 92px;
+    padding: 8px 5px;
+    resize: none;
+    overflow-y: auto;
+    color: #153e5e;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .dc-composer textarea::placeholder { color: rgba(54,96,124,.70); }
+  .dc-composer .dc-icon-button,
+  .dc-composer .dc-send {
+    flex: 0 0 46px;
+    width: 46px;
+    height: 46px;
+    border: 1px solid rgba(255,255,255,.98);
+    border-radius: 50%;
+    background: linear-gradient(145deg,rgba(255,255,255,.98),rgba(207,234,248,.78));
+    color: #174d78;
+    box-shadow: inset 0 1px rgba(255,255,255,.98),0 5px 14px rgba(52,119,158,.14);
+  }
+  .dc-composer .dc-mic { background: transparent; box-shadow: none; }
+  .dc-composer .dc-mic:hover { background: rgba(255,255,255,.55); }
+  .dc-composer .dc-send {
+    background: linear-gradient(145deg,#56c6f5,#188bd4);
+    color: #fff;
+    font-size: 24px;
+    box-shadow: inset 0 1px rgba(255,255,255,.60),0 7px 17px rgba(26,139,211,.28);
+  }
+  .dc-composer .dc-send:disabled {
+    background: linear-gradient(145deg,rgba(214,226,238,.94),rgba(183,203,220,.78));
+    color: rgba(255,255,255,.9);
+    box-shadow: none;
+  }
+  .dc-compose-area .dc-notice,
+  .dc-compose-area .dc-error {
+    margin: 0 5px 8px;
+    box-shadow: 0 5px 18px rgba(37,99,235,.08);
+  }
+  .dc-footer { position: relative; z-index: 1; }
+}
+@media (max-width: 390px) {
+  .dc-compose-area { padding-left: 8px; padding-right: 8px; }
+  .dc-composer { gap: 5px; min-height: 64px; padding: 6px 7px; }
+  .dc-composer .dc-icon-button,
+  .dc-composer .dc-send { flex-basis: 42px; width: 42px; height: 42px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dc-compose-area { animation: none; }
+}
+
+
+/* Final mobile bottom-dock alignment: anchor the composer to the actual
+   viewport bottom, not the inset chat card. Keep the message pane clear of it. */
+@media (max-width: 760px) {
+  .dharm-chat-app {
+    height: 100dvh;
+    min-height: 100dvh;
+    overflow: hidden;
+  }
+  .dc-header {
+    position: relative;
+    z-index: 10;
+    flex: 0 0 60px;
+    height: 60px;
+  }
+  .dc-main {
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    flex: 1 1 auto;
+    margin: 0;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: hidden;
+  }
+  .dc-messages {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 12px 0 calc(116px + env(safe-area-inset-bottom));
+    overflow-x: hidden;
+    overflow-y: auto;
+    scroll-padding-bottom: calc(116px + env(safe-area-inset-bottom));
+  }
+  .dc-compose-area {
+    position: fixed;
+    z-index: 30;
+    left: 0;
+    right: 0;
+    bottom: env(safe-area-inset-bottom, 0px);
+    width: min(100%, 850px);
+    margin: 0 auto;
+    padding: 8px 12px 7px;
+    background: linear-gradient(
+      180deg,
+      rgba(235,244,255,0) 0%,
+      rgba(235,244,255,.35) 22%,
+      rgba(235,244,255,.88) 100%
+    );
+    pointer-events: none;
+    animation: dc-composer-rise .34s cubic-bezier(.2,.75,.25,1) both;
+  }
+  .dc-compose-area > * { pointer-events: auto; }
+  .dc-composer {
+    min-height: 68px;
+    margin: 0;
+    border-radius: 999px;
+  }
+  .dc-footer { display: none; }
+}
+@media (max-width: 390px) {
+  .dc-compose-area { padding-left: 8px; padding-right: 8px; }
+  .dc-messages { padding-bottom: calc(108px + env(safe-area-inset-bottom)); }
+}
+
+
+/* Bottom dock + visible creator credit: the previous hidden footer left a
+   blank strip below the composer. Use that strip for the credit bar. */
+@keyframes dc-footer-rise {
+  from { opacity: 0; transform: translate3d(0, 12px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@media (max-width: 760px) {
+  .dc-messages {
+    padding-bottom: calc(164px + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(164px + env(safe-area-inset-bottom));
+  }
+  .dc-compose-area {
+    bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+    padding: 7px 12px 5px;
+  }
+  .dc-composer {
+    min-height: 66px;
+  }
+  .dc-footer {
+    display: flex;
+    position: fixed;
+    z-index: 29;
+    left: 0;
+    right: 0;
+    bottom: env(safe-area-inset-bottom, 0px);
+    height: 38px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 12px;
+    border-top: 1px solid rgba(255,255,255,.72);
+    background: linear-gradient(105deg,rgba(232,244,255,.94),rgba(255,255,255,.9),rgba(218,238,255,.94));
+    color: #64748b;
+    font-size: 11px;
+    line-height: 1.2;
+    text-align: center;
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: blur(18px) saturate(160%);
+    animation: dc-footer-rise .38s cubic-bezier(.2,.75,.25,1) both;
+  }
+  .dc-footer strong {
+    margin-left: 3px;
+    color: #2563eb;
+    font-weight: 800;
+  }
+  .dc-footer span { margin-left: 3px; color: #475569; }
+}
+@media (max-width: 390px) {
+  .dc-compose-area { bottom: calc(38px + env(safe-area-inset-bottom, 0px)); }
+  .dc-messages {
+    padding-bottom: calc(154px + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(154px + env(safe-area-inset-bottom));
+  }
+}
+
+
+/* Extend the bottom brand dock through the Android safe-area. The old bar
+   stopped above the system navigation inset, exposing the page's white body. */
+@media (max-width: 760px) {
+  html:has(.dharm-chat-app),
+  body:has(.dharm-chat-app) {
+    min-height: 100%;
+    background: #e8f3ff;
+  }
+  .dharm-chat-app {
+    min-height: 100svh;
+    min-height: 100dvh;
+    background: linear-gradient(145deg,#edf7ff 0%,#dcecff 52%,#eaf6ff 100%);
+  }
+  .dc-footer {
+    box-sizing: border-box;
+    bottom: 0;
+    height: calc(42px + env(safe-area-inset-bottom, 0px));
+    min-height: calc(42px + env(safe-area-inset-bottom, 0px));
+    padding: 0 12px env(safe-area-inset-bottom, 0px);
+    background: linear-gradient(105deg,rgba(232,244,255,.98),rgba(255,255,255,.96),rgba(218,238,255,.98));
+    border-top: 1px solid rgba(255,255,255,.82);
+  }
+  .dc-compose-area {
+    bottom: calc(42px + env(safe-area-inset-bottom, 0px));
+  }
+  .dc-messages {
+    padding-bottom: calc(166px + env(safe-area-inset-bottom, 0px));
+    scroll-padding-bottom: calc(166px + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (max-width: 390px) {
+  .dc-compose-area {
+    bottom: calc(42px + env(safe-area-inset-bottom, 0px));
+  }
+  .dc-messages {
+    padding-bottom: calc(166px + env(safe-area-inset-bottom, 0px));
+    scroll-padding-bottom: calc(166px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+
+/* True pass-through scroll layer: conversation text must remain visible as it
+   travels behind the floating composer and exits toward the creator dock. */
+@media (max-width: 760px) {
+  .dc-messages {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+    scroll-padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .dc-compose-area {
+    background: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .dc-composer {
+    background: linear-gradient(
+      125deg,
+      rgba(255,255,255,.24),
+      rgba(190,225,246,.14) 52%,
+      rgba(255,255,255,.22)
+    ) !important;
+    -webkit-backdrop-filter: blur(7px) saturate(135%) !important;
+    backdrop-filter: blur(7px) saturate(135%) !important;
+    box-shadow:
+      inset 0 1px 1px rgba(255,255,255,.52),
+      inset 0 -1px rgba(86,151,188,.06),
+      0 6px 18px rgba(54,118,157,.10) !important;
+  }
+  .dc-composer textarea {
+    background: transparent !important;
+  }
+}
+@media (max-width: 390px) {
+  .dc-messages {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+    scroll-padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+
+/* Composer text-exit treatment: keep controls readable while the message
+   stream continues beneath the dock and is revealed in the strip below it. */
+@media (max-width: 760px) {
+  .dc-compose-area {
+    bottom: calc(58px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 6px 12px 4px !important;
+    background: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .dc-composer {
+    background: linear-gradient(
+      125deg,
+      rgba(239,248,255,.94),
+      rgba(220,239,252,.91) 52%,
+      rgba(239,248,255,.94)
+    ) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(155%) !important;
+    backdrop-filter: blur(18px) saturate(155%) !important;
+    box-shadow:
+      inset 0 1px 1px rgba(255,255,255,.96),
+      0 6px 18px rgba(54,118,157,.12) !important;
+  }
+  .dc-composer textarea {
+    background: transparent !important;
+  }
+  .dc-messages {
+    padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px)) !important;
+    scroll-padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+@media (max-width: 390px) {
+  .dc-compose-area {
+    bottom: calc(58px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+  }
+  .dc-messages {
+    padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px)) !important;
+    scroll-padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+
+/* Restore the original airy transparent-glass composer. Keep the lower
+   message-reveal strip and its scroll geometry from the latest adjustment. */
+@media (max-width: 760px) {
+  .dc-composer {
+    background: linear-gradient(
+      125deg,
+      rgba(255,255,255,.24),
+      rgba(190,225,246,.14) 52%,
+      rgba(255,255,255,.22)
+    ) !important;
+    -webkit-backdrop-filter: blur(7px) saturate(135%) !important;
+    backdrop-filter: blur(7px) saturate(135%) !important;
+    box-shadow:
+      inset 0 1px 1px rgba(255,255,255,.52),
+      inset 0 -1px rgba(86,151,188,.06),
+      0 6px 18px rgba(54,118,157,.10) !important;
+  }
+  .dc-composer textarea {
+    background: transparent !important;
+  }
+}
+
+
+/* Match the reference screenshot: keep the composer capsule genuinely
+   translucent so conversation text remains visible through the glass. */
+@media (max-width: 760px) {
+  .dc-compose-area {
+    background: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .dc-composer {
+    background: rgba(205, 231, 249, .20) !important;
+    background-image: linear-gradient(
+      125deg,
+      rgba(255,255,255,.20),
+      rgba(190,225,246,.10) 52%,
+      rgba(255,255,255,.18)
+    ) !important;
+    -webkit-backdrop-filter: blur(10px) saturate(145%) !important;
+    backdrop-filter: blur(10px) saturate(145%) !important;
+    border: 1px solid rgba(255,255,255,.72) !important;
+    box-shadow:
+      inset 0 1px 1px rgba(255,255,255,.40),
+      0 6px 18px rgba(54,118,157,.08) !important;
+  }
+  .dc-composer textarea {
+    background: transparent !important;
+  }
+}
+
+/* Mobile content safety pass.
+   Intentionally does not target .dc-compose-area, .dc-composer, or its controls. */
+.dc-main,
+.dc-messages,
+.dc-message,
+.dc-assistant-content,
+.dc-assistant-content .dx-markdown {
+  min-width: 0;
+  max-width: 100%;
+}
+.dc-message {
+  overflow-wrap: anywhere;
+}
+.dc-assistant-content,
+.dc-assistant-content .dx-markdown,
+.dc-assistant-content .dx-markdown p,
+.dc-assistant-content .dx-markdown li {
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.dc-assistant-content .dx-markdown p {
+  white-space: pre-wrap;
+}
+.dc-assistant-content .dx-code-block {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin: 12px 0 16px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  tab-size: 2;
+  -webkit-overflow-scrolling: touch;
+}
+.dc-assistant-content .dx-code-block code {
+  white-space: inherit;
+  overflow-wrap: inherit;
+  word-break: inherit;
+}
+.dc-assistant-content .dx-table-wrap {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 760px) {
+  /* Reserve a real, safe-area-aware reading zone above the untouched glass dock. */
+  .dc-messages {
+    padding-bottom: calc(190px + env(safe-area-inset-bottom, 0px)) !important;
+    scroll-padding-bottom: calc(190px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .dc-message {
+    margin-bottom: 22px;
+  }
+  .dc-user-content {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: normal;
+  }
+  .dc-assistant-content {
+    width: 100%;
+    font-size: 15px;
+    line-height: 1.72;
+  }
+  .dc-assistant-content .dx-code-block {
+    font-size: 12px;
+    line-height: 1.55;
+    padding: 11px;
+    border-radius: 12px;
+  }
+  .dc-assistant-content .dx-markdown h3,
+  .dc-assistant-content .dx-markdown h4,
+  .dc-assistant-content .dx-markdown h5 {
+    overflow-wrap: anywhere;
+    word-break: normal;
+  }
+}

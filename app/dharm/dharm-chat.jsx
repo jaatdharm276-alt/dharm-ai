@@ -1,6 +1,8 @@
 "use client";
 
 import { createElement, useEffect, useRef, useState } from "react";
+import { selectDharmTaskMode, shouldEscalateDharmAfterChat } from "../../lib/dharm-task-mode.mjs";
+import { consumeSseBuffer } from "../../lib/orion-sse.mjs";
 
 
 function renderInlineMarkdown(text, keyPrefix = "inline") {
@@ -138,24 +140,12 @@ const STARTER_PROMPTS = [
   "Research a topic and separate facts from assumptions",
 ];
 
-function readSseData(buffer, onText, onStatus = () => {}) {
-  const frames = buffer.split("\n\n");
-  const remainder = frames.pop() || "";
-  for (const frame of frames) {
-    const line = frame.split("\n").find((item) => item.startsWith("data:"));
-    if (!line) continue;
-    const data = line.slice(5).trim();
-    if (!data || data === "[DONE]") continue;
-    try {
-      const parsed = JSON.parse(data);
-      const delta = parsed?.choices?.[0]?.delta?.content;
-      if (typeof delta === "string" && delta) onText(delta);
-      if (parsed?.orion_status && typeof parsed.orion_status.detail === "string") onStatus(parsed.orion_status);
-    } catch {
-      // Ignore malformed provider frames; the stream remains open.
-    }
-  }
-  return remainder;
+function readSseData(buffer, onText, onStatus = () => {}, options = {}) {
+  return consumeSseBuffer(buffer, (parsed) => {
+    const delta = parsed?.choices?.[0]?.delta?.content;
+    if (typeof delta === "string" && delta) onText(delta);
+    if (parsed?.orion_status && typeof parsed.orion_status.detail === "string") onStatus(parsed.orion_status);
+  }, options);
 }
 
 export default function DharmChat() {
@@ -264,16 +254,19 @@ export default function DharmChat() {
     setMessages((current) => [...current, { role: "user", content: message }, { role: "assistant", content: "" }]);
     setInput("");
     setError("");
-    setAgentStatus(agentMode ? "Agent शुरू हो रहा है…" : "");
+    const selectedMode = selectDharmTaskMode(message);
+    const useAgent = selectedMode === "agent";
+    setAgentMode(useAgent);
+    setAgentStatus(useAgent ? "काम का विश्लेषण कर रहा हूँ…" : "");
     setBusy(true);
     const controller = new AbortController();
     abortRef.current = controller;
 
     try {
-      const response = await fetch(agentMode ? "/api/dharm/agent" : "/api/dharm/chat", {
+      const response = await fetch(useAgent ? "/api/dharm/agent" : "/api/dharm/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-        body: JSON.stringify({ message, messages: history, taskMode: agentMode ? "agent" : "chat" }),
+        body: JSON.stringify({ message, messages: history, taskMode: useAgent ? "agent" : "chat" }),
         signal: controller.signal,
         cache: "no-store",
       });
@@ -285,7 +278,11 @@ export default function DharmChat() {
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
+      let fullAnswer = "";
+      let receivedText = false;
       const appendDelta = (delta) => {
+        fullAnswer += delta;
+        receivedText = true;
         setMessages((current) => {
           const next = [...current];
           const last = next[next.length - 1];
@@ -301,7 +298,51 @@ export default function DharmChat() {
         buffer = readSseData(buffer, appendDelta, updateStatus);
       }
       buffer += decoder.decode();
-      readSseData(buffer + "\n\n", appendDelta, updateStatus);
+      readSseData(buffer, appendDelta, updateStatus, { flush: true });
+      if (!useAgent && shouldEscalateDharmAfterChat(message, fullAnswer)) {
+        setAgentMode(true);
+        setAgentStatus("Chat का जवाब अधूरा है — Agent से जाँच कर रहा हूँ…");
+        fullAnswer = "";
+        receivedText = false;
+        setMessages((current) => current.map((item, index) =>
+          index === current.length - 1 && item.role === "assistant" ? { ...item, content: "" } : item
+        ));
+
+        const agentResponse = await fetch("/api/dharm/agent", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+          body: JSON.stringify({ message, messages: history, taskMode: "agent" }),
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        if (!agentResponse.ok) {
+          const payload = await agentResponse.json().catch(() => ({}));
+          throw new Error(payload.error || "DHARM Agent could not complete the fallback request.");
+        }
+        if (!agentResponse.body) throw new Error("The Agent stream is unavailable. Please retry.");
+        const agentReader = agentResponse.body.getReader();
+        let agentBuffer = "";
+        while (true) {
+          const { value: agentChunk, done: agentDone } = await agentReader.read();
+          if (agentDone) break;
+          agentBuffer += decoder.decode(agentChunk, { stream: true });
+          agentBuffer = readSseData(agentBuffer, appendDelta, updateStatus);
+        }
+        agentBuffer += decoder.decode();
+        readSseData(agentBuffer, appendDelta, updateStatus, { flush: true });
+      }
+
+      if (!receivedText) {
+        const emptyResponseMessage = useAgent
+          ? "Agent ने कोई verified response नहीं लौटाया। कृपया दोबारा कोशिश करें।"
+          : "अभी कोई response नहीं मिला। कृपया दोबारा कोशिश करें।";
+        setError(emptyResponseMessage);
+        setMessages((current) => current.map((item, index) =>
+          index === current.length - 1 && item.role === "assistant" && !item.content
+            ? { ...item, content: emptyResponseMessage }
+            : item
+        ));
+      }
     } catch (cause) {
       if (cause?.name !== "AbortError") {
         setError(cause?.message || "Something went wrong. Please try again.");
@@ -312,9 +353,12 @@ export default function DharmChat() {
         ));
       }
     } finally {
-      setBusy(false);
-      setAgentStatus("");
-      abortRef.current = null;
+      // Do not let an older aborted request clear the state of a newer request.
+      if (abortRef.current === controller) {
+        setBusy(false);
+        setAgentStatus("");
+        abortRef.current = null;
+      }
       if (shouldAutoScrollRef.current) bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
     }
   }
@@ -345,6 +389,7 @@ export default function DharmChat() {
     setMessages([]);
     setInput("");
     setError("");
+    setAgentStatus("");
     setBusy(false);
   }
 
@@ -356,7 +401,7 @@ export default function DharmChat() {
           <span><strong>DHARM AI</strong><small>Independent AI Platform</small></span>
         </a>
         <nav className="dharm-nav" aria-label="Main navigation">
-          <button type="button" onClick={() => setAgentMode((value) => !value)} aria-pressed={agentMode}>{agentMode ? "Agent mode: On" : "Agent mode: Off"}</button>
+          <span className="dharm-auto-mode" aria-live="polite">Automatic mode</span>
           <a href="/dharm/experience">Galaxy Center</a>
           <button type="button" onClick={() => { window.location.href = "/dharm/workspace"; }}>Workspace</button>
           <button type="button" onClick={startNewChat}>New chat</button>
@@ -370,7 +415,7 @@ export default function DharmChat() {
             <p className="dharm-eyebrow">POWERED BY DHARM AI</p>
             <h1>What can I help you with?</h1>
             <p className="dharm-subtitle">Ask directly. Explore ideas, solve problems, write code, or plan your next project.</p>
-            <p className="dharm-subtitle" aria-live="polite">{agentMode ? "Agent mode uses bounded web research and available tools." : "Chat mode: direct text conversation."}</p>
+            <p className="dharm-subtitle" aria-live="polite">Automatic routing chooses direct answers or deeper tool-assisted work as needed.</p>
             {capabilities ? <div className="dharm-capabilities" aria-label="Available capabilities"><span>Web: {capabilities.web_research?.status || "checking"}</span><span>Code: {capabilities.code_workspace?.status || "checking"}</span><span>APIs: {capabilities.external_api_connectors?.status || "checking"}</span></div> : null}
             <div className="dharm-starters">
               {STARTER_PROMPTS.map((prompt) => (
@@ -435,6 +480,7 @@ export default function DharmChat() {
         .dharm-nav { display:flex; align-items:center; gap:20px; }
         .dharm-nav a { color:#52615b; text-decoration:none; font-size:13px; }
         .dharm-nav button { border:1px solid #dce5e0; background:white; border-radius:999px; padding:10px 15px; color:#23463a; font-weight:600; }
+        .dharm-auto-mode { color:#718078; font-size:12px; padding:8px 10px; }
         .dharm-content { width:min(850px,100%); margin:0 auto; padding:32px 22px 180px; flex:1; }
         .dharm-welcome { min-height:58vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
         .dharm-orbit { width:58px; height:58px; border-radius:20px; display:grid; place-items:center; background:#eaf5f0; color:#167456; font-size:30px; margin-bottom:22px; }

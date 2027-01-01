@@ -117,7 +117,7 @@ export default function DharmGalaxyHome() {
 
   useEffect(() => {
     const pane = messagePaneRef.current;
-    if (pane && stickToBottom.current) pane.scrollTop = pane.scrollHeight;
+    if (pane && stickToBottom.current) pane.scrollTo({ top: pane.scrollHeight, behavior: "smooth" });
   }, [messages]);
 
   function createNewChat() {
