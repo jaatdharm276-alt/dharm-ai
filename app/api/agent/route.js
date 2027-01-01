@@ -26,7 +26,7 @@ import { callDharmExternalConnector, executeDharmCode } from "../../../lib/dharm
 import { createAgentDeadlineSignal, isAgentDeadlineExceeded } from "../../../lib/orion-agent-deadline.mjs";
 import { inspectInstalledRepository } from "../../../lib/orion-github-read.mjs";
 import { readInstallationId } from "../../../lib/orion-github-app.mjs";
-import { isDharmInternalPromptDisclosureRequest, DHARM_INTERNAL_PROMPT_SAFE_REPLY } from "../../../lib/dharm-prompt-guard.mjs";
+import { isDharmInternalPromptDisclosureRequest, DHARM_INTERNAL_PROMPT_SAFE_REPLY, isDharmCapabilityQuestion, DHARM_CAPABILITY_SAFE_REPLY } from "../../../lib/dharm-prompt-guard.mjs";
 import { chunkHindiText } from "../../../lib/dharm-text-segmenter.mjs";
 
 export const runtime = "nodejs";
@@ -1129,7 +1129,7 @@ async function runAgent(body, request, brand = "ORION AI") {
   const message = typeof body.message === "string" ? body.message.trim() : "";
   if (!message) return errorResponse("Message is required.", 400);
   if (message.length > MAX_MESSAGE_CHARS) return errorResponse("Message is too long.", 413);
-  if (brand === "DHARM AI" && isDharmInternalPromptDisclosureRequest(message)) return streamResponse(DHARM_INTERNAL_PROMPT_SAFE_REPLY, brand === "DHARM AI");
+  if (brand === "DHARM AI" && isDharmInternalPromptDisclosureRequest(message)) return streamResponse(DHARM_INTERNAL_PROMPT_SAFE_REPLY, brand === "DHARM AI");\n  if (brand === "DHARM AI" && isDharmCapabilityQuestion(message)) return streamResponse(DHARM_CAPABILITY_SAFE_REPLY, true);
   // Bound the whole run so stalled tools and repeated model calls cannot hold
   // a serverless request indefinitely. Caller cancellation remains distinct.
   signal = createAgentDeadlineSignal(signal, MAX_AGENT_RUN_MS);
