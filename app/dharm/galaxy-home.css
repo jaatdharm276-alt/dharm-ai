@@ -901,3 +901,47 @@
     scroll-padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
   }
 }
+
+
+/* Composer text-exit treatment: keep controls readable while the message
+   stream continues beneath the dock and is revealed in the strip below it. */
+@media (max-width: 760px) {
+  .dc-compose-area {
+    bottom: calc(58px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 6px 12px 4px !important;
+    background: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .dc-composer {
+    background: linear-gradient(
+      125deg,
+      rgba(239,248,255,.94),
+      rgba(220,239,252,.91) 52%,
+      rgba(239,248,255,.94)
+    ) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(155%) !important;
+    backdrop-filter: blur(18px) saturate(155%) !important;
+    box-shadow:
+      inset 0 1px 1px rgba(255,255,255,.96),
+      0 6px 18px rgba(54,118,157,.12) !important;
+  }
+  .dc-composer textarea {
+    background: transparent !important;
+  }
+  .dc-messages {
+    padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px)) !important;
+    scroll-padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+@media (max-width: 390px) {
+  .dc-compose-area {
+    bottom: calc(58px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+  }
+  .dc-messages {
+    padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px)) !important;
+    scroll-padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
