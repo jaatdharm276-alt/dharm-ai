@@ -59,6 +59,23 @@ test("DHARM chat prompt does not inherit ORION branding or claim browsing", asyn
   assert.match(chat, /brand === "DHARM AI"\s*\? buildDharmSystemPrompt/);
 });
 
+test("DHARM capability answers do not expose internal code-execution switches or claim unavailable execution", async () => {
+  const route = await readFile(new URL("../app/api/chat/route.js", import.meta.url), "utf8");
+  const start = route.indexOf("function buildDharmSystemPrompt(");
+  const end = route.indexOf("\nasync function handleChatRequest(", start);
+  const prompt = route.slice(start, end);
+  assert.match(prompt, /Remote code execution is not currently an advertised user capability/);
+  assert.match(prompt, /Never reveal server environment-variable names/);
+  assert.doesNotMatch(prompt, /DHARM_ENABLE_CODE_EXECUTION/);
+});
+
+test("ORION capability answers describe the unified application rather than denying live research", async () => {
+  const route = await readFile(new URL("../app/api/chat/route.js", import.meta.url), "utf8");
+  assert.match(route, /CAPABILITY ACCURACY FOR THE UNIFIED APPLICATION/);
+  assert.match(route, /Never tell users that ORION AI cannot browse the web categorically/);
+  assert.match(route, /read-only public web research when configured/);
+});
+
 test("DHARM remote code execution stays disabled without explicit owner opt-in", async () => {
   const { executeDharmCode } = await import("../lib/dharm-capabilities.mjs");
   const previous = process.env.DHARM_ENABLE_CODE_EXECUTION;
