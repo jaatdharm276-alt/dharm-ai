@@ -1101,7 +1101,7 @@ function toSse(text, graphemeSafe = false) {
   const encoder = new TextEncoder();
   return new ReadableStream({
     start(controller) {
-      const chunks = isDharm ? chunkHindiText(text, 72) : (String(text).match(/[\s\S]{1,72}/g) || [""]);
+      const chunks = graphemeSafe ? chunkHindiText(text, 72) : (String(text).match(/[\s\S]{1,72}/g) || [""]);
       for (const chunk of chunks) {
         controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: chunk } }] })}\n\n`));
       }
