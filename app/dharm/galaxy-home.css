@@ -566,3 +566,135 @@
     white-space: normal;
   }
 }
+
+
+/* Mobile floating glass composer: match ORION's bottom dock and keep the
+   conversation scrollable behind it without leaving a dead spacer seam. */
+@keyframes dc-composer-rise {
+  from { opacity: 0; transform: translate3d(0, 18px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@media (max-width: 760px) {
+  .dc-main {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .dc-messages {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: 12px 0 calc(112px + env(safe-area-inset-bottom));
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    scroll-padding-bottom: calc(112px + env(safe-area-inset-bottom));
+  }
+  .dc-messages::-webkit-scrollbar { display: none; }
+  .dc-compose-area {
+    position: absolute;
+    z-index: 8;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    margin: 0;
+    padding: 12px 10px calc(10px + env(safe-area-inset-bottom));
+    background: linear-gradient(
+      180deg,
+      rgba(235,244,255,0) 0%,
+      rgba(235,244,255,.22) 16%,
+      rgba(235,244,255,.72) 100%
+    );
+    pointer-events: none;
+    animation: dc-composer-rise .34s cubic-bezier(.2,.75,.25,1) both;
+  }
+  .dc-compose-area > * { pointer-events: auto; }
+  .dc-composer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 70px;
+    padding: 7px 9px;
+    border: 1px solid rgba(255,255,255,.98);
+    border-radius: 999px;
+    background: linear-gradient(
+      125deg,
+      rgba(255,255,255,.78),
+      rgba(190,225,246,.48) 52%,
+      rgba(255,255,255,.76)
+    );
+    box-shadow:
+      inset 0 1.5px 1px rgba(255,255,255,.98),
+      inset 0 -1px rgba(86,151,188,.10),
+      0 9px 24px rgba(54,118,157,.17);
+    -webkit-backdrop-filter: blur(25px) saturate(185%);
+    backdrop-filter: blur(25px) saturate(185%);
+  }
+  .dc-composer:focus-within {
+    border-color: rgba(147,197,253,.95);
+    box-shadow:
+      0 0 0 3px rgba(59,130,246,.10),
+      inset 0 1.5px 1px rgba(255,255,255,.98),
+      0 9px 24px rgba(54,118,157,.17);
+  }
+  .dc-composer textarea {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+    min-height: 42px;
+    max-height: 92px;
+    padding: 8px 5px;
+    resize: none;
+    overflow-y: auto;
+    color: #153e5e;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .dc-composer textarea::placeholder { color: rgba(54,96,124,.70); }
+  .dc-composer .dc-icon-button,
+  .dc-composer .dc-send {
+    flex: 0 0 46px;
+    width: 46px;
+    height: 46px;
+    border: 1px solid rgba(255,255,255,.98);
+    border-radius: 50%;
+    background: linear-gradient(145deg,rgba(255,255,255,.98),rgba(207,234,248,.78));
+    color: #174d78;
+    box-shadow: inset 0 1px rgba(255,255,255,.98),0 5px 14px rgba(52,119,158,.14);
+  }
+  .dc-composer .dc-mic { background: transparent; box-shadow: none; }
+  .dc-composer .dc-mic:hover { background: rgba(255,255,255,.55); }
+  .dc-composer .dc-send {
+    background: linear-gradient(145deg,#56c6f5,#188bd4);
+    color: #fff;
+    font-size: 24px;
+    box-shadow: inset 0 1px rgba(255,255,255,.60),0 7px 17px rgba(26,139,211,.28);
+  }
+  .dc-composer .dc-send:disabled {
+    background: linear-gradient(145deg,rgba(214,226,238,.94),rgba(183,203,220,.78));
+    color: rgba(255,255,255,.9);
+    box-shadow: none;
+  }
+  .dc-compose-area .dc-notice,
+  .dc-compose-area .dc-error {
+    margin: 0 5px 8px;
+    box-shadow: 0 5px 18px rgba(37,99,235,.08);
+  }
+  .dc-footer { position: relative; z-index: 1; }
+}
+@media (max-width: 390px) {
+  .dc-compose-area { padding-left: 8px; padding-right: 8px; }
+  .dc-composer { gap: 5px; min-height: 64px; padding: 6px 7px; }
+  .dc-composer .dc-icon-button,
+  .dc-composer .dc-send { flex-basis: 42px; width: 42px; height: 42px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dc-compose-area { animation: none; }
+}
