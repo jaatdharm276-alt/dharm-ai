@@ -1,17 +1,8 @@
 "use client";
 
 import { createElement, useEffect, useRef, useState } from "react";
+import { truncateByGrapheme } from "../../lib/dharm-message-preview.mjs";
 
-
-function truncateByGrapheme(value, limit = 900) {
-  const text = String(value || "");
-  if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
-    const parts = Array.from(new Intl.Segmenter("hi", { granularity: "grapheme" }).segment(text), (part) => part.segment);
-    return parts.length > limit ? { text: parts.slice(0, limit).join(""), truncated: true } : { text, truncated: false };
-  }
-  const parts = Array.from(text);
-  return parts.length > limit ? { text: parts.slice(0, limit).join(""), truncated: true } : { text, truncated: false };
-}
 
 function renderInlineMarkdown(text, keyPrefix = "inline") {
   const pattern = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;
