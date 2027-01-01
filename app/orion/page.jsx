@@ -1551,4 +1551,4 @@ function Home() {
 );
 }
 
-cxport default Home; 
+export default Home; 
