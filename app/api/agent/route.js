@@ -27,6 +27,7 @@ import { createAgentDeadlineSignal, isAgentDeadlineExceeded } from "../../../lib
 import { inspectInstalledRepository } from "../../../lib/orion-github-read.mjs";
 import { readInstallationId } from "../../../lib/orion-github-app.mjs";
 import { RESPONSE_QUALITY_INSTRUCTION } from "../../../lib/response-quality.mjs";
+import { DHARM_SYSTEM_PROMPT } from "../../../lib/dharm-system-prompt.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -1214,6 +1215,7 @@ async function runAgent(body, request, brand = "ORION AI") {
       ? "Answer as DHARM AI. Do not add unsolicited product introductions or creator credits."
       : "Creator: Dharmraj Jat. Preserve existing ORION AI features and identity.",
     "Operate as a bounded multi-agent system: understand the objective, plan, call tools when useful, delegate specialist subtasks, run independent specialists in parallel when useful, synthesize their findings, verify the evidence, and deliver one clear result.",
+    ...(isDharm ? [DHARM_SYSTEM_PROMPT] : []),
     RESPONSE_QUALITY_INSTRUCTION,
     isDharm
       ? `Available tools: read-only public web research through search_web (Tavily with Bing RSS fallback), read-only GitHub repository inspection when connected, India date/time, safe arithmetic, offline unit conversion and text analysis, bounded specialist agents, read-only allowlisted external API GET via call_external_api (built-in open-meteo and open-meteo-geocoding), ${process.env.DHARM_ENABLE_CODE_EXECUTION === "true" ? "and Python/JavaScript remote sandbox execution via run_code only when the user explicitly asks to execute or test code; never send secrets, credentials, private files, or sensitive source code to the third-party sandbox." : "code execution is disabled until the server owner explicitly enables DHARM_ENABLE_CODE_EXECUTION."} Interactive browser control is not enabled.`
