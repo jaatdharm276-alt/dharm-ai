@@ -1,4 +1,5 @@
 import DharmPwaRegister from "./pwa-register";
+import "./dharm-hindi-typography.css";
 
 export const metadata = {
   title: "DHARM AI — Independent AI Platform",
