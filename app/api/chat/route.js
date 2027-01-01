@@ -7,6 +7,7 @@ import { getDharmProjectFactsAnswer } from "../../../lib/dharm-project-facts.mjs
 import { getOfflineQuickAnswer } from "../../../lib/orion-quick-actions.mjs";
 import { getHanumanChalisaResponse } from "../../../lib/orion-hanuman-chalisa.mjs";
 import { resolveDharmKnowledgeContext, buildDharmKnowledgeInstruction } from "../../../lib/dharm-rag-context.mjs";
+import { filterDharmConversationHistory } from "../../../lib/dharm-chat-context.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -836,6 +837,7 @@ async function handleChatRequest(
     taskMode,
     history,
   } = getRequestData(body);
+  const contextHistory = brand === "DHARM AI" ? filterDharmConversationHistory(history) : history;
   const memories = await resolveRequestMemories(request, body.memories, message);
 
   if (!message) {
@@ -893,7 +895,7 @@ async function handleChatRequest(
       systemPrompt:
         finalSystemPrompt,
 
-      history,
+      history: contextHistory,
 
       userMessage:
         message,
