@@ -9,6 +9,7 @@ import { getOfflineQuickAnswer } from "../../../lib/orion-quick-actions.mjs";
 import { getHanumanChalisaResponse } from "../../../lib/orion-hanuman-chalisa.mjs";
 import { resolveDharmKnowledgeContext, buildDharmKnowledgeInstruction } from "../../../lib/dharm-rag-context.mjs";
 import { RESPONSE_QUALITY_INSTRUCTION } from "../../../lib/response-quality.mjs";
+import { DHARM_SYSTEM_PROMPT } from "../../../lib/dharm-system-prompt.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -215,6 +216,7 @@ function buildSystemPrompt(taskMode, memories = []) {
 
   return [
     CORE_SYSTEM_PROMPT,
+    ...(brand === "DHARM AI" ? [DHARM_SYSTEM_PROMPT] : []),
     "",
     "CURRENT TASK MODE:",
     taskInstruction,
