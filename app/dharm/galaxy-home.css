@@ -767,3 +767,58 @@
   .dc-compose-area { padding-left: 8px; padding-right: 8px; }
   .dc-messages { padding-bottom: calc(108px + env(safe-area-inset-bottom)); }
 }
+
+
+/* Bottom dock + visible creator credit: the previous hidden footer left a
+   blank strip below the composer. Use that strip for the credit bar. */
+@keyframes dc-footer-rise {
+  from { opacity: 0; transform: translate3d(0, 12px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@media (max-width: 760px) {
+  .dc-messages {
+    padding-bottom: calc(164px + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(164px + env(safe-area-inset-bottom));
+  }
+  .dc-compose-area {
+    bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+    padding: 7px 12px 5px;
+  }
+  .dc-composer {
+    min-height: 66px;
+  }
+  .dc-footer {
+    display: flex;
+    position: fixed;
+    z-index: 29;
+    left: 0;
+    right: 0;
+    bottom: env(safe-area-inset-bottom, 0px);
+    height: 38px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 12px;
+    border-top: 1px solid rgba(255,255,255,.72);
+    background: linear-gradient(105deg,rgba(232,244,255,.94),rgba(255,255,255,.9),rgba(218,238,255,.94));
+    color: #64748b;
+    font-size: 11px;
+    line-height: 1.2;
+    text-align: center;
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: blur(18px) saturate(160%);
+    animation: dc-footer-rise .38s cubic-bezier(.2,.75,.25,1) both;
+  }
+  .dc-footer strong {
+    margin-left: 3px;
+    color: #2563eb;
+    font-weight: 800;
+  }
+  .dc-footer span { margin-left: 3px; color: #475569; }
+}
+@media (max-width: 390px) {
+  .dc-compose-area { bottom: calc(38px + env(safe-area-inset-bottom, 0px)); }
+  .dc-messages {
+    padding-bottom: calc(154px + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(154px + env(safe-area-inset-bottom));
+  }
+}
