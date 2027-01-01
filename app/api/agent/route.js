@@ -1433,7 +1433,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
       const emit = (payload) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
       const emitStatus = (stage, detail) => emit({ orion_status: { stage, detail, timestamp: Date.now() } });
       const emitText = (text) => {
-      const chunks = graphemeSafe ? chunkHindiText(text, 72) : (String(text).match(/[\s\S]{1,72}/g) || [""]);
+      const chunks = isDharm ? chunkHindiText(text, 72) : (String(text).match(/[\s\S]{1,72}/g) || [""]);
         for (const chunk of chunks) emit({ choices: [{ delta: { content: chunk } }] });
       };
       (async () => {
