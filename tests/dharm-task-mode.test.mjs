@@ -57,3 +57,23 @@ test("escalates only clearly empty or uncertain DHARM Chat answers", () => {
   assert.equal(shouldEscalateDharmAfterChat("नमस्ते", "मुझे नहीं पता"), true);
   assert.equal(shouldEscalateDharmAfterChat("", ""), false);
 });
+
+
+test("routes common Hinglish live-research and repository operations to Agent", () => {
+  for (const message of [
+    "Aaj ki taaza news source ke saath batao",
+    "Internet pe is claim ko verify karo",
+    "Mera GitHub repo check karo aur bugs batao",
+    "Mere deployment ko verify karo",
+    "Poora system sahi karo aur tests chalao",
+  ]) assert.equal(selectDharmTaskMode(message), "agent", message);
+});
+
+test("keeps ordinary Hinglish conversation in Chat", () => {
+  for (const message of [
+    "Aaj ka din kaise hai?",
+    "Mujhe ek chhoti kahani sunao",
+    "Database kya hota hai?",
+    "Python ka matlab samjhao",
+  ]) assert.equal(selectDharmTaskMode(message), "chat", message);
+});
