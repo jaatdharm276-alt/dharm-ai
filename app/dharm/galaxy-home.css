@@ -863,3 +863,41 @@
     scroll-padding-bottom: calc(166px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+
+/* True pass-through scroll layer: conversation text must remain visible as it
+   travels behind the floating composer and exits toward the creator dock. */
+@media (max-width: 760px) {
+  .dc-messages {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+    scroll-padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .dc-compose-area {
+    background: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .dc-composer {
+    background: linear-gradient(
+      125deg,
+      rgba(255,255,255,.24),
+      rgba(190,225,246,.14) 52%,
+      rgba(255,255,255,.22)
+    ) !important;
+    -webkit-backdrop-filter: blur(7px) saturate(135%) !important;
+    backdrop-filter: blur(7px) saturate(135%) !important;
+    box-shadow:
+      inset 0 1px 1px rgba(255,255,255,.52),
+      inset 0 -1px rgba(86,151,188,.06),
+      0 6px 18px rgba(54,118,157,.10) !important;
+  }
+  .dc-composer textarea {
+    background: transparent !important;
+  }
+}
+@media (max-width: 390px) {
+  .dc-messages {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+    scroll-padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
