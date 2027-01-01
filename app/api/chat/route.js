@@ -8,6 +8,7 @@ import { getOfflineQuickAnswer } from "../../../lib/orion-quick-actions.mjs";
 import { getHanumanChalisaResponse } from "../../../lib/orion-hanuman-chalisa.mjs";
 import { resolveDharmKnowledgeContext, buildDharmKnowledgeInstruction } from "../../../lib/dharm-rag-context.mjs";
 import { filterDharmConversationHistory } from "../../../lib/dharm-chat-context.mjs";
+import { isDharmInternalPromptDisclosureRequest, DHARM_INTERNAL_PROMPT_SAFE_REPLY } from "../../../lib/dharm-prompt-guard.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -839,6 +840,10 @@ async function handleChatRequest(
   } = getRequestData(body);
   const contextHistory = brand === "DHARM AI" ? filterDharmConversationHistory(history) : history;
   const memories = await resolveRequestMemories(request, body.memories, message);
+
+  if (brand === "DHARM AI" && isDharmInternalPromptDisclosureRequest(message)) {
+    return streamResponse(createTextStream(DHARM_INTERNAL_PROMPT_SAFE_REPLY));
+  }
 
   if (!message) {
     return createErrorResponse(
