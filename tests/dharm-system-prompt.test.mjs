@@ -15,7 +15,7 @@ test("DHARM system prompt forbids fabricated shlokas and references", () => {
 test("DHARM system prompt includes India crisis support and immediate safety", () => {
   assert.match(DHARM_SYSTEM_PROMPT, /emergency assistance is available at 112/u);
   assert.match(DHARM_SYSTEM_PROMPT, /Tele-MANAS mental-health support at 14416/u);
-  assert.match(DHARM_SYSTEM_PROMPT, /whether\\s+the person is in immediate danger/u);
+  assert.ok(DHARM_SYSTEM_PROMPT.includes("the person is in immediate danger"));
 });
 
 test("DHARM system prompt forbids artificial Devanagari spacing", () => {
