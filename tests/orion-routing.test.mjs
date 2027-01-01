@@ -64,7 +64,9 @@ test("automatically routes deep explanations and comprehensive analysis to Agent
 
 test("ORION response renderer safely converts escaped br tags without enabling raw HTML", async () => {
   const page = await readFile(new URL("../app/orion/page.jsx", import.meta.url), "utf8");
-  assert.ok(page.includes('.replace(/&lt;br\\\\s*\\\\/?&gt;/gi, "<br>")'));
+  assert.ok(page.includes('.replaceAll("&lt;br&gt;", "<br>")'));
+  assert.ok(page.includes('.replaceAll("&lt;br/&gt;", "<br>")'));
+  assert.ok(page.includes('.replaceAll("&lt;br /&gt;", "<br>")'));
 });
 
 test("ORION system prompt requires mobile-safe Markdown and forbids raw HTML", async () => {
