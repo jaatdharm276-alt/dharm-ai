@@ -566,3 +566,111 @@
     white-space: normal;
   }
 }
+
+
+/* Mobile response/layout hardening. Intentionally does not target composer styles. */
+.dharm-chat-app {
+  min-height: 100svh;
+  height: 100svh;
+  height: 100dvh;
+  overflow: hidden;
+}
+.dc-header,
+.dc-footer {
+  flex-shrink: 0;
+}
+.dc-main {
+  flex: 1 1 0;
+  width: min(100%, 1120px);
+  height: auto;
+  min-height: 0;
+  margin: 0 auto;
+  overflow: hidden;
+}
+.dc-messages {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  max-width: 100%;
+  padding-bottom: max(18px, env(safe-area-inset-bottom));
+  scroll-padding-bottom: 18px;
+  overscroll-behavior-y: contain;
+}
+.dc-compose-area {
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.dc-message,
+.dc-assistant-content,
+.dc-assistant-content .dx-markdown {
+  min-width: 0;
+  max-width: 100%;
+}
+.dc-assistant-content .dx-markdown {
+  letter-spacing: normal;
+  word-spacing: normal;
+  overflow-wrap: anywhere;
+}
+.dc-assistant-content .dx-markdown p {
+  white-space: pre-line;
+}
+.dc-assistant-content .dx-markdown :where(h3,h4,h5,p,li,blockquote,th,td) {
+  letter-spacing: normal;
+}
+.dc-assistant-content .dx-inline-code {
+  white-space: break-spaces;
+  overflow-wrap: anywhere;
+}
+.dc-assistant-content .dx-code-block {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  tab-size: 2;
+  -webkit-overflow-scrolling: touch;
+}
+.dc-assistant-content .dx-code-block code {
+  white-space: inherit;
+  overflow-wrap: inherit;
+  word-break: inherit;
+}
+.dc-assistant-content .dx-table-wrap {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 760px) {
+  .dc-main {
+    width: 100%;
+    padding-left: 14px;
+    padding-right: 14px;
+    border-radius: 0;
+    margin: 0;
+  }
+  .dc-messages {
+    padding-top: 14px;
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
+  .dc-message {
+    margin-bottom: 22px;
+  }
+  .dc-assistant-content .dx-code-block {
+    font-size: 11px;
+    line-height: 1.55;
+    padding: 11px;
+  }
+}
+@media (max-width: 380px) {
+  .dc-main {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+}
