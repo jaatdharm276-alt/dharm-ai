@@ -1101,7 +1101,7 @@ function toSse(text, graphemeSafe = false) {
   const encoder = new TextEncoder();
   return new ReadableStream({
     start(controller) {
-      const chunks = String(text).match(/[\s\S]{1,72}/g) || [""];
+      const chunks = graphemeSafe ? chunkHindiText(text, 72) : (String(text).match(/[\\s\\S]{1,72}/g) || [""]);
       for (const chunk of chunks) {
         controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: chunk } }] })}\n\n`));
       }
@@ -1111,8 +1111,8 @@ function toSse(text, graphemeSafe = false) {
   });
 }
 
-function streamResponse(text) {
-  return new Response(toSse(text), {
+function streamResponse(text, graphemeSafe = false) {
+  return new Response(toSse(text, graphemeSafe), {
     status: 200,
     headers: {
       "Content-Type": "text/event-stream; charset=utf-8",
@@ -1140,7 +1140,7 @@ async function runAgent(body, request, brand = "ORION AI") {
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
       start(controller) {
-        const chunks = projectFactsAnswer.match(/[\s\S]{1,72}/gu) || [""];
+        const chunks = brand === "DHARM AI" ? chunkHindiText(projectFactsAnswer, 72) : (projectFactsAnswer.match(/[\\s\\S]{1,72}/gu) || [""]);
         for (const chunk of chunks) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: chunk } }] })}\n\n`));
         controller.enqueue(encoder.encode("data: [DONE]\n\n"));
         controller.close();
@@ -1157,7 +1157,7 @@ async function runAgent(body, request, brand = "ORION AI") {
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
       start(controller) {
-        const chunks = answer.match(/[\s\S]{1,72}/gu) || [""];
+        const chunks = brand === "DHARM AI" ? chunkHindiText(answer, 72) : (answer.match(/[\\s\\S]{1,72}/gu) || [""]);
         for (const chunk of chunks) {
           controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: chunk } }] })}\n\n`));
         }
@@ -1177,7 +1177,7 @@ async function runAgent(body, request, brand = "ORION AI") {
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
       start(controller) {
-        const chunks = hanumanChalisaAnswer.match(/[\s\S]{1,72}/gu) || [""];
+        const chunks = brand === "DHARM AI" ? chunkHindiText(hanumanChalisaAnswer, 72) : (hanumanChalisaAnswer.match(/[\\s\\S]{1,72}/gu) || [""]);
         for (const chunk of chunks) {
           controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: chunk } }] })}\n\n`));
         }
@@ -1272,7 +1272,7 @@ async function runAgent(body, request, brand = "ORION AI") {
         const emit = (payload) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
         const emitStatus = (stage, detail) => emit({ orion_status: { stage, detail, timestamp: Date.now() } });
         const emitText = (value) => {
-          for (const chunk of String(value).match(/[\s\S]{1,72}/g) || [""]) {
+          for (const chunk of (brand === "DHARM AI" ? chunkHindiText(value, 72) : (String(value).match(/[\\s\\S]{1,72}/g) || [""]))) {
             emit({ choices: [{ delta: { content: chunk } }] });
           }
         };
@@ -1432,7 +1432,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
       const emit = (payload) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
       const emitStatus = (stage, detail) => emit({ orion_status: { stage, detail, timestamp: Date.now() } });
       const emitText = (text) => {
-        const chunks = String(text).match(/[\s\S]{1,72}/g) || [""];
+      const chunks = graphemeSafe ? chunkHindiText(text, 72) : (String(text).match(/[\\s\\S]{1,72}/g) || [""]);
         for (const chunk of chunks) emit({ choices: [{ delta: { content: chunk } }] });
       };
       (async () => {
