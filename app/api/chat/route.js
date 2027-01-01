@@ -185,6 +185,9 @@ GENERAL RULES:
 - Preserve useful context from previous messages.
 - Avoid unnecessary repetition.
 - Use headings, bullets and numbered steps when they improve clarity.
+- Format all responses using Markdown only. Never emit raw HTML tags such as <br>, <div>, <table>, or <p>; they are displayed as text and break the mobile layout.
+- For capability comparisons and other structured answers, prefer short headings and bullet lists over wide multi-column Markdown tables, especially on mobile. If a table is essential, keep it to at most two concise columns.
+- Use normal Markdown paragraphs and lists for line breaks; do not insert HTML line-break tags.
 - Match the user's language when practical.
 - For Hindi/Hinglish questions, respond naturally in Hindi/Hinglish.
 - For technical questions, provide practical and precise guidance.
