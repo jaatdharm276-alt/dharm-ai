@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { shouldUseAgentMode, shouldEscalateAfterChat } from "../lib/orion-routing.mjs";
 
 test("routes current information and web research to Agent mode", () => {
@@ -59,4 +60,16 @@ test("automatically routes deep explanations and comprehensive analysis to Agent
     "Explain this system in depth and provide a full breakdown",
     "मुझे इस विषय की पूरी जानकारी विस्तार से समझाओ",
   ]) assert.equal(shouldUseAgentMode(query), true, query);
+});
+
+test("ORION response renderer safely converts escaped br tags without enabling raw HTML", async () => {
+  const page = await readFile(new URL("../app/orion/page.jsx", import.meta.url), "utf8");
+  assert.match(page, /escapeHtml\(value\)[\s\S]*?replace\(\/&lt;br\\\\s\*\\\\\/?&gt;\/gi, "<br>"\)/);
+});
+
+test("ORION system prompt requires mobile-safe Markdown and forbids raw HTML", async () => {
+  const route = await readFile(new URL("../app/api/chat/route.js", import.meta.url), "utf8");
+  assert.match(route, /Format all responses using Markdown only/);
+  assert.match(route, /Never emit raw HTML tags/);
+  assert.match(route, /at most two concise columns/);
 });
