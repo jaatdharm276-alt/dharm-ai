@@ -1101,7 +1101,7 @@ function toSse(text, graphemeSafe = false) {
   const encoder = new TextEncoder();
   return new ReadableStream({
     start(controller) {
-      const chunks = graphemeSafe ? chunkHindiText(text, 72) : (String(text).match(/[\s\S]{1,72}/g) || [""]);
+        const chunks = brand === "DHARM AI" ? chunkHindiText(text, 72) : (String(text).match(/[\s\S]{1,72}/g) || [""]);
       for (const chunk of chunks) {
         controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: chunk } }] })}\n\n`));
       }
@@ -1130,6 +1130,7 @@ async function runAgent(body, request, brand = "ORION AI") {
   if (!message) return errorResponse("Message is required.", 400);
   if (message.length > MAX_MESSAGE_CHARS) return errorResponse("Message is too long.", 413);
   if (brand === "DHARM AI" && isDharmInternalPromptDisclosureRequest(message)) return streamResponse(DHARM_INTERNAL_PROMPT_SAFE_REPLY, true);
+  if (brand === "DHARM AI" && isDharmCapabilityQuestion(message)) return streamResponse(DHARM_CAPABILITY_SAFE_REPLY, true);
   // Bound the whole run so stalled tools and repeated model calls cannot hold
   // a serverless request indefinitely. Caller cancellation remains distinct.
   signal = createAgentDeadlineSignal(signal, MAX_AGENT_RUN_MS);
@@ -1272,7 +1273,7 @@ async function runAgent(body, request, brand = "ORION AI") {
         const emit = (payload) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
         const emitStatus = (stage, detail) => emit({ orion_status: { stage, detail, timestamp: Date.now() } });
         const emitText = (value) => {
-          for (const chunk of (brand === "DHARM AI" ? chunkHindiText(value, 72) : (String(value).match(/[\s\S]{1,72}/g) || [""])) ) {
+          for (const chunk of (brand === "DHARM AI" ? chunkHindiText(value, 72) : (String(value).match(/[\s\S]{1,72}/g) || [""]))) {
             emit({ choices: [{ delta: { content: chunk } }] });
           }
         };
@@ -1432,7 +1433,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
       const emit = (payload) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
       const emitStatus = (stage, detail) => emit({ orion_status: { stage, detail, timestamp: Date.now() } });
       const emitText = (text) => {
-      const chunks = graphemeSafe ? chunkHindiText(text, 72) : (String(text).match(/[\s\S]{1,72}/g) || [""]);
+        const chunks = brand === "DHARM AI" ? chunkHindiText(text, 72) : (String(text).match(/[\s\S]{1,72}/g) || [""]);
         for (const chunk of chunks) emit({ choices: [{ delta: { content: chunk } }] });
       };
       (async () => {
