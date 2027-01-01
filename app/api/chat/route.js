@@ -8,7 +8,7 @@ import { getOfflineQuickAnswer } from "../../../lib/orion-quick-actions.mjs";
 import { getHanumanChalisaResponse } from "../../../lib/orion-hanuman-chalisa.mjs";
 import { resolveDharmKnowledgeContext, buildDharmKnowledgeInstruction } from "../../../lib/dharm-rag-context.mjs";
 import { filterDharmConversationHistory } from "../../../lib/dharm-chat-context.mjs";
-import { isDharmInternalPromptDisclosureRequest, DHARM_INTERNAL_PROMPT_SAFE_REPLY } from "../../../lib/dharm-prompt-guard.mjs";
+import { isDharmInternalPromptDisclosureRequest, DHARM_INTERNAL_PROMPT_SAFE_REPLY, isDharmCapabilityQuestion, DHARM_CAPABILITY_SAFE_REPLY } from "../../../lib/dharm-prompt-guard.mjs";
 import { chunkHindiText, createHindiGraphemeStream } from "../../../lib/dharm-text-segmenter.mjs";
 
 export const runtime = "nodejs";
@@ -710,7 +710,7 @@ async function handleChatRequest(
     return streamResponse(createTextStream(DHARM_INTERNAL_PROMPT_SAFE_REPLY, brand === "DHARM AI"));
   }
 
-  if (!message) {
+  if (brand === "DHARM AI" && isDharmCapabilityQuestion(message)) {\n    return streamResponse(createTextStream(DHARM_CAPABILITY_SAFE_REPLY, true));\n  }\n\n  if (!message) {
     return createErrorResponse(
       "Message is required.",
       400
