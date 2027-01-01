@@ -39,7 +39,7 @@ export default function MarkdownMessage({ content }) {
       i++;
       while (i < lines.length && !/^\s*```/.test(lines[i])) code.push(lines[i++]);
       if (i < lines.length) i++;
-      blocks.push(<pre className="dx-code-block" key={"code-" + i}><code data-language={language || undefined}>{code.join("\n")}</code></pre>);
+      blocks.push(<pre className="dx-code-block" key={"code-" + i} tabIndex={0} aria-label={language ? language + " code block" : "Code block"}><code data-language={language || undefined}>{code.join("\n")}</code></pre>);
       continue;
     }
 
