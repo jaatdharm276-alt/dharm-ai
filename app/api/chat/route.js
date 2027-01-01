@@ -299,7 +299,7 @@ function createStreamFromGroq(response, graphemeSafe = false) {
       const graphemeStream = graphemeSafe ? createHindiGraphemeStream() : null;
       const emitContent = (value) => {
         const chunks = graphemeStream ? graphemeStream.push(value) : [value];
-        for (const content of chunks) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\\n\\n`));
+        for (const content of chunks) controller.enqueue(encoder.encode(\`data: \${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n\`));
       };
       const processLine = (line) => {
         const trimmed = line.trim();
@@ -325,7 +325,7 @@ function createStreamFromGroq(response, graphemeSafe = false) {
         buffer += decoder.decode();
         if (buffer.trim()) processLine(buffer);
         if (graphemeStream) {
-          for (const content of graphemeStream.finish()) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\\n\\n`));
+        for (const content of chunks) controller.enqueue(encoder.encode(\`data: \${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n\`));
         }
         controller.enqueue(encoder.encode("data: [DONE]\\n\\n"));
         controller.close();
@@ -343,8 +343,8 @@ function createTextStream(text, graphemeSafe = false) {
   return new ReadableStream({
     start(controller) {
       const chunks = graphemeSafe ? chunkHindiText(text, 72) : [text];
-      for (const content of chunks) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\\n\\n`));
-      controller.enqueue(encoder.encode("data: [DONE]\\n\\n"));
+        for (const content of chunks) controller.enqueue(encoder.encode(\`data: \${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n\`));
+        controller.enqueue(encoder.encode("data: [DONE]\\n\\n"));
       controller.close();
     },
   });
@@ -710,7 +710,7 @@ async function handleChatRequest(
     return streamResponse(createTextStream(DHARM_INTERNAL_PROMPT_SAFE_REPLY, brand === "DHARM AI"));
   }
 
-  if (brand === "DHARM AI" && isDharmCapabilityQuestion(message)) {\n    return streamResponse(createTextStream(DHARM_CAPABILITY_SAFE_REPLY, true));\n  }\n\n  if (!message) {
+  if (brand === "DHARM AI" && isDharmCapabilityQuestion(message)) {
     return createErrorResponse(
       "Message is required.",
       400
