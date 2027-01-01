@@ -9,6 +9,7 @@ import { getHanumanChalisaResponse } from "../../../lib/orion-hanuman-chalisa.mj
 import { resolveDharmKnowledgeContext, buildDharmKnowledgeInstruction } from "../../../lib/dharm-rag-context.mjs";
 import { filterDharmConversationHistory } from "../../../lib/dharm-chat-context.mjs";
 import { isDharmInternalPromptDisclosureRequest, DHARM_INTERNAL_PROMPT_SAFE_REPLY } from "../../../lib/dharm-prompt-guard.mjs";
+import { chunkHindiText, createHindiGraphemeStream } from "../../../lib/dharm-text-segmenter.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -288,161 +289,45 @@ function getGroqHeaders() {
   };
 }
 
-function createStreamFromGroq(response) {
-  const encoder =
-    new TextEncoder();
-
-  const decoder =
-    new TextDecoder();
-
+function createStreamFromGroq(response, graphemeSafe = false) {
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
   return new ReadableStream({
     async start(controller) {
-      const reader =
-        response.body.getReader();
-
+      const reader = response.body.getReader();
       let buffer = "";
-
+      const graphemeStream = graphemeSafe ? createHindiGraphemeStream() : null;
+      const emitContent = (value) => {
+        const chunks = graphemeStream ? graphemeStream.push(value) : [value];
+        for (const content of chunks) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\\n\\n`));
+      };
+      const processLine = (line) => {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith("data:")) return;
+        const data = trimmed.slice(5).trim();
+        if (!data || data === "[DONE]") return;
+        try {
+          const content = JSON.parse(data)?.choices?.[0]?.delta?.content;
+          if (typeof content === "string" && content) emitContent(content);
+        } catch {
+          // Ignore malformed provider events.
+        }
+      };
       try {
         while (true) {
-          const {
-            value,
-            done,
-          } = await reader.read();
-
-          if (done) {
-            break;
-          }
-
-          buffer += decoder.decode(
-            value,
-            {
-              stream: true,
-            }
-          );
-
-          const lines =
-            buffer.split("\n");
-
-          buffer =
-            lines.pop() || "";
-
-          for (const line of lines) {
-            const trimmed =
-              line.trim();
-
-            if (!trimmed) {
-              continue;
-            }
-
-            if (
-              !trimmed.startsWith(
-                "data:"
-              )
-            ) {
-              continue;
-            }
-
-            const data =
-              trimmed
-                .slice(5)
-                .trim();
-
-            if (
-              !data ||
-              data === "[DONE]"
-            ) {
-              continue;
-            }
-
-            try {
-              const parsed =
-                JSON.parse(data);
-
-              const content =
-                parsed
-                  ?.choices?.[0]
-                  ?.delta?.content;
-
-              if (content) {
-                controller.enqueue(
-                  encoder.encode(
-                    `data: ${JSON.stringify(
-                      {
-                        choices: [
-                          {
-                            delta: {
-                              content,
-                            },
-                          },
-                        ],
-                      }
-                    )}\n\n`
-                  )
-                );
-              }
-            } catch {
-              // Ignore incomplete SSE chunks.
-            }
-          }
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() || "";
+          for (const line of lines) processLine(line);
         }
-
-        if (buffer.trim()) {
-          const trimmed =
-            buffer.trim();
-
-          if (
-            trimmed.startsWith(
-              "data:"
-            )
-          ) {
-            const data =
-              trimmed
-                .slice(5)
-                .trim();
-
-            if (
-              data &&
-              data !== "[DONE]"
-            ) {
-              try {
-                const parsed =
-                  JSON.parse(data);
-
-                const content =
-                  parsed
-                    ?.choices?.[0]
-                    ?.delta?.content;
-
-                if (content) {
-                  controller.enqueue(
-                    encoder.encode(
-                      `data: ${JSON.stringify(
-                        {
-                          choices: [
-                            {
-                              delta: {
-                                content,
-                              },
-                            },
-                          ],
-                        }
-                      )}\n\n`
-                    )
-                  );
-                }
-              } catch {
-                // Ignore malformed final chunk.
-              }
-            }
-          }
+        buffer += decoder.decode();
+        if (buffer.trim()) processLine(buffer);
+        if (graphemeStream) {
+          for (const content of graphemeStream.finish()) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\\n\\n`));
         }
-
-        controller.enqueue(
-          encoder.encode(
-            "data: [DONE]\n\n"
-          )
-        );
-
+        controller.enqueue(encoder.encode("data: [DONE]\\n\\n"));
         controller.close();
       } catch (error) {
         controller.error(error);
@@ -451,34 +336,15 @@ function createStreamFromGroq(response) {
       }
     },
   });
-            }function createTextStream(text) {
-  const encoder =
-    new TextEncoder();
+}
 
+function createTextStream(text, graphemeSafe = false) {
+  const encoder = new TextEncoder();
   return new ReadableStream({
     start(controller) {
-      controller.enqueue(
-        encoder.encode(
-          `data: ${JSON.stringify(
-            {
-              choices: [
-                {
-                  delta: {
-                    content: text,
-                  },
-                },
-              ],
-            }
-          )}\n\n`
-        )
-      );
-
-      controller.enqueue(
-        encoder.encode(
-          "data: [DONE]\n\n"
-        )
-      );
-
+      const chunks = graphemeSafe ? chunkHindiText(text, 72) : [text];
+      for (const content of chunks) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\\n\\n`));
+      controller.enqueue(encoder.encode("data: [DONE]\\n\\n"));
       controller.close();
     },
   });
@@ -841,7 +707,7 @@ async function handleChatRequest(
   const memories = await resolveRequestMemories(request, body.memories, message);
 
   if (brand === "DHARM AI" && isDharmInternalPromptDisclosureRequest(message)) {
-    return streamResponse(createTextStream(DHARM_INTERNAL_PROMPT_SAFE_REPLY));
+    return streamResponse(createTextStream(DHARM_INTERNAL_PROMPT_SAFE_REPLY, brand === "DHARM AI"));
   }
 
   if (!message) {
@@ -859,20 +725,20 @@ async function handleChatRequest(
   }
 
   const projectFactsAnswer = brand === "DHARM AI" ? getDharmProjectFactsAnswer(message) : null;
-  if (projectFactsAnswer) return streamResponse(createTextStream(projectFactsAnswer));
+  if (projectFactsAnswer) return streamResponse(createTextStream(projectFactsAnswer, brand === "DHARM AI"));
 
   const creatorAnswer = getCreatorAnswer(message);
   if (creatorAnswer) {
     const answer = brand === "DHARM AI"
       ? "DHARM AI को Dharmraj Jat ने बनाया और विकसित किया है।"
       : creatorAnswer;
-    return streamResponse(createTextStream(answer));
+    return streamResponse(createTextStream(answer, brand === "DHARM AI"));
   }
 
   // Deterministic canonical devotional response is shared by Chat and Agent.
   const hanumanChalisaAnswer = getHanumanChalisaResponse(message);
   if (hanumanChalisaAnswer) {
-    return streamResponse(createTextStream(hanumanChalisaAnswer));
+    return streamResponse(createTextStream(hanumanChalisaAnswer, brand === "DHARM AI"));
   }
 
   // Common utility requests are answered locally without consuming provider
@@ -907,9 +773,7 @@ async function handleChatRequest(
     });
 
   return streamResponse(
-    createStreamFromGroq(
-      response
-    )
+    createStreamFromGroq(response, brand === "DHARM AI")
   );
 }
 
