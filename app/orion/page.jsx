@@ -143,6 +143,9 @@ function getText(content) {
 
 function renderInline(value) {
   return escapeHtml(value)
+    // Models sometimes emit HTML-style line breaks inside Markdown tables.
+    // Convert only the escaped <br> token; all other HTML remains escaped.
+    .replace(/&lt;br\\s*\\/?&gt;/gi, "<br>")
     .replace(
       /\*\*(.*?)\*\*/g,
       "<strong>$1</strong>"
