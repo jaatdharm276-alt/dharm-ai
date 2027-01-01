@@ -4,6 +4,7 @@ import { createUpstashRateLimiter } from "../../../lib/orion-upstash-rate-limit.
 import { getClientIdentifier } from "../../../lib/orion-rate-limit.mjs";
 import { getCreatorAnswer } from "../../../lib/orion-identity.mjs";
 import { getDharmProjectFactsAnswer } from "../../../lib/dharm-project-facts.mjs";
+import { getDharmCapabilitiesAnswer } from "../../../lib/dharm-capability-answer.mjs";
 import { getOfflineQuickAnswer } from "../../../lib/orion-quick-actions.mjs";
 import { getHanumanChalisaResponse } from "../../../lib/orion-hanuman-chalisa.mjs";
 import { resolveDharmKnowledgeContext, buildDharmKnowledgeInstruction } from "../../../lib/dharm-rag-context.mjs";
@@ -858,6 +859,9 @@ async function handleChatRequest(
       413
     );
   }
+
+  const capabilitiesAnswer = brand === "DHARM AI" ? getDharmCapabilitiesAnswer(message) : null;
+  if (capabilitiesAnswer) return streamResponse(createTextStream(capabilitiesAnswer));
 
   const projectFactsAnswer = brand === "DHARM AI" ? getDharmProjectFactsAnswer(message) : null;
   if (projectFactsAnswer) return streamResponse(createTextStream(projectFactsAnswer));
