@@ -1360,7 +1360,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
           // Avoid optional reasoning/JSON-mode fields that can trigger HTTP
           // 400 on provider/model combinations.
           temperature: 0.2,
-          max_tokens: isCurrentNewsObjective(message) ? 1800 : 700,
+          max_tokens: isCurrentNewsObjective(message) ? 1800 : 1400,
         },
         brand
       ), {
