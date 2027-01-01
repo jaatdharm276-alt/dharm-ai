@@ -299,7 +299,7 @@ function createStreamFromGroq(response, graphemeSafe = false) {
       const graphemeStream = graphemeSafe ? createHindiGraphemeStream() : null;
       const emitContent = (value) => {
         const chunks = graphemeStream ? graphemeStream.push(value) : [value];
-        for (const content of chunks) controller.enqueue(encoder.encode(\`data: \${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n\`));
+        for (const content of chunks) controller.enqueue(encoder.encode("data: " + JSON.stringify({ choices: [{ delta: { content } }] }) + "\n\n"));
       };
       const processLine = (line) => {
         const trimmed = line.trim();
@@ -309,9 +309,7 @@ function createStreamFromGroq(response, graphemeSafe = false) {
         try {
           const content = JSON.parse(data)?.choices?.[0]?.delta?.content;
           if (typeof content === "string" && content) emitContent(content);
-        } catch {
-          // Ignore malformed provider events.
-        }
+        } catch { /* Ignore malformed provider events. */ }
       };
       try {
         while (true) {
@@ -324,16 +322,11 @@ function createStreamFromGroq(response, graphemeSafe = false) {
         }
         buffer += decoder.decode();
         if (buffer.trim()) processLine(buffer);
-        if (graphemeStream) {
-        for (const content of chunks) controller.enqueue(encoder.encode(\`data: \${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n\`));
-        }
-        controller.enqueue(encoder.encode("data: [DONE]\\n\\n"));
+        if (graphemeStream) for (const content of graphemeStream.finish()) controller.enqueue(encoder.encode("data: " + JSON.stringify({ choices: [{ delta: { content } }] }) + "\n\n"));
+        controller.enqueue(encoder.encode("data: [DONE]\n\n"));
         controller.close();
-      } catch (error) {
-        controller.error(error);
-      } finally {
-        reader.releaseLock();
-      }
+      } catch (error) { controller.error(error); }
+      finally { reader.releaseLock(); }
     },
   });
 }
@@ -343,13 +336,12 @@ function createTextStream(text, graphemeSafe = false) {
   return new ReadableStream({
     start(controller) {
       const chunks = graphemeSafe ? chunkHindiText(text, 72) : [text];
-        for (const content of chunks) controller.enqueue(encoder.encode(\`data: \${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n\`));
-        controller.enqueue(encoder.encode("data: [DONE]\\n\\n"));
+      for (const content of chunks) controller.enqueue(encoder.encode("data: " + JSON.stringify({ choices: [{ delta: { content } }] }) + "\n\n"));
+      controller.enqueue(encoder.encode("data: [DONE]\n\n"));
       controller.close();
     },
   });
 }
-
 function streamResponse(stream) {
   return new Response(
     stream,
@@ -707,16 +699,12 @@ async function handleChatRequest(
   const memories = await resolveRequestMemories(request, body.memories, message);
 
   if (brand === "DHARM AI" && isDharmInternalPromptDisclosureRequest(message)) {
-    return streamResponse(createTextStream(DHARM_INTERNAL_PROMPT_SAFE_REPLY, brand === "DHARM AI"));
+    return streamResponse(createTextStream(DHARM_INTERNAL_PROMPT_SAFE_REPLY, true));
   }
-
   if (brand === "DHARM AI" && isDharmCapabilityQuestion(message)) {
-    return createErrorResponse(
-      "Message is required.",
-      400
-    );
+    return streamResponse(createTextStream(DHARM_CAPABILITY_SAFE_REPLY, true));
   }
-
+  if (!message) return createErrorResponse("Message is required.", 400);
   if (message.length > MAX_MESSAGE_CHARS) {
     return createErrorResponse(
       `Message is too long. Maximum ${MAX_MESSAGE_CHARS} characters are allowed.`,
