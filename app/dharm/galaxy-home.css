@@ -997,3 +997,89 @@
     background: transparent !important;
   }
 }
+
+/* Mobile content safety pass.
+   Intentionally does not target .dc-compose-area, .dc-composer, or its controls. */
+.dc-main,
+.dc-messages,
+.dc-message,
+.dc-assistant-content,
+.dc-assistant-content .dx-markdown {
+  min-width: 0;
+  max-width: 100%;
+}
+.dc-message {
+  overflow-wrap: anywhere;
+}
+.dc-assistant-content,
+.dc-assistant-content .dx-markdown,
+.dc-assistant-content .dx-markdown p,
+.dc-assistant-content .dx-markdown li {
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.dc-assistant-content .dx-markdown p {
+  white-space: pre-wrap;
+}
+.dc-assistant-content .dx-code-block {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin: 12px 0 16px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  tab-size: 2;
+  -webkit-overflow-scrolling: touch;
+}
+.dc-assistant-content .dx-code-block code {
+  white-space: inherit;
+  overflow-wrap: inherit;
+  word-break: inherit;
+}
+.dc-assistant-content .dx-table-wrap {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 760px) {
+  /* Reserve a real, safe-area-aware reading zone above the untouched glass dock. */
+  .dc-messages {
+    padding-bottom: calc(190px + env(safe-area-inset-bottom, 0px)) !important;
+    scroll-padding-bottom: calc(190px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .dc-message {
+    margin-bottom: 22px;
+  }
+  .dc-user-content {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: normal;
+  }
+  .dc-assistant-content {
+    width: 100%;
+    font-size: 15px;
+    line-height: 1.72;
+  }
+  .dc-assistant-content .dx-code-block {
+    font-size: 12px;
+    line-height: 1.55;
+    padding: 11px;
+    border-radius: 12px;
+  }
+  .dc-assistant-content .dx-markdown h3,
+  .dc-assistant-content .dx-markdown h4,
+  .dc-assistant-content .dx-markdown h5 {
+    overflow-wrap: anywhere;
+    word-break: normal;
+  }
+}
