@@ -231,3 +231,17 @@ test("aborted older chat requests cannot clear a newer request's UI state", asyn
   assert.match(dharm, /if \(abortRef\.current === controller\)/);
   assert.match(orion, /if \(abortRef\.current === controller\)/);
 });
+
+
+test("DHARM unified experience keeps internal Chat/Agent routing labels out of user-facing capability instructions", async () => {
+  const route = await readFile(new URL("../app/api/chat/route.js", import.meta.url), "utf8");
+  const promptStart = route.indexOf("function buildDharmSystemPrompt(");
+  const promptEnd = route.indexOf("\nasync function handleChatRequest(", promptStart);
+  assert.ok(promptStart >= 0 && promptEnd > promptStart, "DHARM system prompt should be present");
+  const prompt = route.slice(promptStart, promptEnd);
+  assert.match(prompt, /one unified conversation experience/);
+  assert.match(prompt, /automatically decides/);
+  assert.match(prompt, /Do not mention Chat mode, Agent mode/);
+  assert.doesNotMatch(prompt, /label which require Agent mode/);
+  assert.doesNotMatch(prompt, /explain that Agent mode is required/);
+});
