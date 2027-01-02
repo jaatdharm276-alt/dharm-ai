@@ -189,6 +189,9 @@ test("DHARM has a dedicated private cloud workspace and direct navigation", asyn
   assert.match(chat, /retryOfRunId/);
   assert.match(chat, /Retry Agent task/);
   assert.match(chat, /Stop current task/);
+  assert.match(chat, /createDharmVoiceOutputAdapter/);
+  assert.match(chat, /Read latest answer aloud/);
+  assert.match(chat, /voiceOutputStatus === "speaking"/);
   assert.match(chat, /abortRef\.current\?\.abort\(\)/);
   assert.doesNotMatch(page, /ORION AI/);
 });
