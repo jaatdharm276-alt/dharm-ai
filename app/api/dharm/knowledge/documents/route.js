@@ -16,7 +16,12 @@ function json(data, status = 200) {
 }
 async function context(request) {
   const identity = await resolveOrionTenantIdentity(request);
-  if (!identity?.ok) return { response: json({ error: "Sign in with an active account to use DHARM Knowledge." }, 401) };
+  if (!identity?.ok) {
+    console.warn("DHARM Knowledge access denied:", {
+      reason: String(identity?.reason || "active_tenant_membership_required").slice(0, 80),
+    });
+    return { response: json({ error: "Sign in with an active account to use DHARM Knowledge." }, 401) };
+  }
   return { identity, store: createPostgresKnowledgeStore({ pool: getOrionDatabase() }) };
 }
 async function readBoundedFormData(request) {
