@@ -68,3 +68,21 @@ test("event sequence is monotonic and details are sanitized", () => {
   assert.equal(done.event.detail, "Task completed");
   assert.equal(done.event.timestamp, 7);
 });
+
+
+test("durable lifecycle continues sequence after the database-created event", () => {
+  const lifecycle = createAgentTaskLifecycle({ runId: RUN_ID, initialSequence: 1 });
+  const planning = lifecycle.transition("planning", "Planning");
+  const running = lifecycle.transition("running", "Running");
+  const verifying = lifecycle.transition("verifying", "Verifying");
+  const completed = lifecycle.complete("Verified");
+  assert.deepEqual(
+    [planning.event.sequence, running.event.sequence, verifying.event.sequence, completed.event.sequence],
+    [2, 3, 4, 5],
+  );
+});
+
+test("rejects invalid persisted sequence offsets", () => {
+  assert.throws(() => createAgentTaskLifecycle({ runId: RUN_ID, initialSequence: -1 }), TypeError);
+  assert.throws(() => createAgentTaskLifecycle({ runId: RUN_ID, initialSequence: 1.5 }), TypeError);
+});
