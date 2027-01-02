@@ -94,6 +94,8 @@ jobs:
       - name: Resolve branch-specific Vercel Preview URL
         shell: bash
         run: |
+          # Vercel truncates long branch aliases and appends a stable suffix;
+          # use the verified alias returned by the exact-commit deployment.
           case "$GITHUB_HEAD_REF" in
             feat/dharm-enterprise-knowledge-rag-integration) preview_host="dharm-ai-git-feat-dharm-enterprise-knowledge-ra-30e510-dharm-ai.vercel.app" ;;
             *)
