@@ -1431,7 +1431,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
   const taskRunId = isDharm ? randomUUID() : null;
   const stream = new ReadableStream({
     start(controller) {
-      const emit = (payload) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\\n\\n`));
+      const emit = (payload) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
       const taskLifecycle = isDharm ? createAgentTaskLifecycle({
         runId: taskRunId,
         onEvent: (event) => emit({ dharm_task: event }),
