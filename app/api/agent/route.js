@@ -1275,6 +1275,9 @@ async function runAgent(body, request, brand = "ORION AI") {
 
   let durableRun = null;
   let durableRunStore = null;
+  if (isDharmRetryRequest && !requestContext?.ok) {
+    return errorResponse("Authenticated tenant membership is required to retry an Agent task.", 401);
+  }
   if (isDharm && requestContext?.ok) {
     try {
       durableRunStore = createPostgresAgentRunStore({ pool: getOrionDatabase() });
