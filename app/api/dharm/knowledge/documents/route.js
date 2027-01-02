@@ -16,7 +16,12 @@ function json(data, status = 200) {
 }
 async function context(request) {
   const identity = await resolveOrionTenantIdentity(request);
-  if (!identity?.ok) return { response: json({ error: "Sign in with an active account to use DHARM Knowledge." }, 401) };
+  if (!identity?.ok) {
+    console.warn("DHARM Knowledge access denied:", {
+      reason: String(identity?.reason || "active_tenant_membership_required").slice(0, 80),
+    });
+    return { response: json({ error: "Sign in with an active account to use DHARM Knowledge." }, 401) };
+  }
   return { identity, store: createPostgresKnowledgeStore({ pool: getOrionDatabase() }) };
 }
 async function readBoundedFormData(request) {
@@ -133,6 +138,11 @@ export async function GET(request) {
     return json({ results, count: results.length });
   } catch (error) {
     if (error instanceof TypeError || error instanceof RangeError) return json({ error: error.message }, 400);
+    console.error("DHARM Knowledge retrieval unavailable:", {
+      name: String(error?.name || "Error").slice(0, 40),
+      code: String(error?.code || "KNOWLEDGE_RETRIEVAL_UNAVAILABLE").slice(0, 80),
+      message: String(error?.message || "No diagnostic message").replace(/[\\r\\n]+/g, " ").slice(0, 180),
+    });
     return json({ error: "DHARM Knowledge retrieval is temporarily unavailable." }, 503);
   }
 }

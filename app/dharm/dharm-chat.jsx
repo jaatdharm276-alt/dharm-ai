@@ -1,6 +1,9 @@
 "use client";
 
 import { createElement, useEffect, useRef, useState } from "react";
+import { createDharmVoiceInputAdapter } from "../../lib/dharm-voice-input.mjs";
+import { createDharmVoiceOutputAdapter } from "../../lib/dharm-voice-output.mjs";
+import { routeDharmVoiceCommand } from "../../lib/dharm-voice-command.mjs";
 
 
 function renderInlineMarkdown(text, keyPrefix = "inline") {
@@ -138,7 +141,7 @@ const STARTER_PROMPTS = [
   "Research a topic and separate facts from assumptions",
 ];
 
-function readSseData(buffer, onText, onStatus = () => {}) {
+function readSseData(buffer, onText, onStatus = () => {}, onTask = () => {}) {
   const frames = buffer.split("\n\n");
   const remainder = frames.pop() || "";
   for (const frame of frames) {
@@ -151,6 +154,7 @@ function readSseData(buffer, onText, onStatus = () => {}) {
       const delta = parsed?.choices?.[0]?.delta?.content;
       if (typeof delta === "string" && delta) onText(delta);
       if (parsed?.orion_status && typeof parsed.orion_status.detail === "string") onStatus(parsed.orion_status);
+      if (parsed?.dharm_task && typeof parsed.dharm_task.runId === "string") onTask(parsed.dharm_task);
     } catch {
       // Ignore malformed provider frames; the stream remains open.
     }
@@ -167,11 +171,20 @@ export default function DharmChat() {
   const [error, setError] = useState("");
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [voiceListening, setVoiceListening] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState("idle");
+  const [voiceOutputStatus, setVoiceOutputStatus] = useState("idle");
+  const [voiceOutputSupported, setVoiceOutputSupported] = useState(false);
+  const [voiceDraft, setVoiceDraft] = useState(false);
   const [voiceSupported, setVoiceSupported] = useState(false);
   const [agentStatus, setAgentStatus] = useState("");
+  const [retryableRunId, setRetryableRunId] = useState("");
+  const [retryableMessage, setRetryableMessage] = useState("");
   const abortRef = useRef(null);
   const bottomRef = useRef(null);
-  const recognitionRef = useRef(null);
+  const voiceInputAdapterRef = useRef(null);
+  const voiceOutputAdapterRef = useRef(null);
+  const activeRunIdRef = useRef(null);
+  const activeRunDurableRef = useRef(false);
   const shouldAutoScrollRef = useRef(true);
 
   useEffect(() => {
@@ -205,37 +218,44 @@ export default function DharmChat() {
   }, [messages, historyLoaded]);
 
   useEffect(() => {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    setVoiceSupported(Boolean(SpeechRecognition));
-    if (!SpeechRecognition) return undefined;
-    const recognition = new SpeechRecognition();
-    recognition.lang = navigator.language || "hi-IN";
-    recognition.continuous = false;
-    recognition.interimResults = true;
-    recognition.onresult = (event) => {
-      const transcript = Array.from(event.results || [])
-        .filter((result) => result.isFinal)
-        .map((result) => result[0]?.transcript || "")
-        .join("");
-      if (transcript) setInput((current) => {
+    const outputAdapter = createDharmVoiceOutputAdapter({
+      environment: window,
+      onState: setVoiceOutputStatus,
+      onError: () => setError("Device voice playback failed. Please try again or read the response on screen."),
+    });
+    setVoiceOutputSupported(outputAdapter.supported);
+    voiceOutputAdapterRef.current = outputAdapter;
+    return () => {
+      outputAdapter.destroy();
+      voiceOutputAdapterRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const adapter = createDharmVoiceInputAdapter({
+      environment: window,
+      language: navigator.language || "hi-IN",
+      onTranscript: (transcript) => {
+        setVoiceDraft(true);
+        setVoiceStatus("transcribing");
+        setInput((current) => {
         const prefix = current.trim();
         return prefix ? prefix + " " + transcript : transcript;
-      });
-    };
-    recognition.onerror = (event) => {
-      setVoiceListening(false);
-      if (event.error !== "aborted" && event.error !== "no-speech") {
-        setError("Voice input failed: " + event.error + ". You can type your message instead.");
-      }
-    };
-    recognition.onend = () => setVoiceListening(false);
-    recognitionRef.current = recognition;
+        });
+      },
+      onState: (state) => { setVoiceListening(state === "listening"); setVoiceStatus(state); },
+      onError: (code) => {
+        setVoiceStatus(code === "aborted" ? "cancelled" : code === "no-speech" ? "idle" : "error");
+        if (code !== "aborted" && code !== "no-speech") {
+          setError("Voice input failed: " + code + ". You can type your message instead.");
+        }
+      },
+    });
+    setVoiceSupported(adapter.supported);
+    voiceInputAdapterRef.current = adapter;
     return () => {
-      recognition.onresult = null;
-      recognition.onerror = null;
-      recognition.onend = null;
-      recognition.abort();
-      recognitionRef.current = null;
+      adapter.destroy();
+      voiceInputAdapterRef.current = null;
     };
   }, []);
 
@@ -257,29 +277,63 @@ export default function DharmChat() {
     return () => { active = false; };
   }, []);
 
-  async function sendMessage(value = input) {
-    const message = value.trim();
+  async function sendMessage(value = input, options = {}) {
+    const message = typeof value === "string" ? value.trim() : "";
     if (!message || busy) return;
+    const retryOfRunId = typeof options.retryOfRunId === "string" ? options.retryOfRunId : null;
+    if (voiceOutputStatus === "speaking") voiceOutputAdapterRef.current?.stop();
+    const voiceRoute = !retryOfRunId && voiceDraft ? routeDharmVoiceCommand(message) : null;
+    if (voiceRoute?.route === "clarify") {
+      setError("Voice command स्पष्ट नहीं है। Transcript को edit करें या अपना सवाल टाइप करें।");
+      return;
+    }
+    if (voiceRoute?.route === "confirmation") {
+      setError("यह sensitive command voice से execute नहीं होगी। कृपया action को visual interface में review और confirm करें।");
+      return;
+    }
+    if (voiceRoute?.route === "workspace") {
+      window.location.href = "/dharm/workspace";
+      return;
+    }
+    const useAgentMode = Boolean(retryOfRunId) || agentMode || voiceRoute?.route === "agent";
+    if (useAgentMode && !agentMode) setAgentMode(true);
+    setVoiceDraft(false);
+    setRetryableRunId("");
+    setRetryableMessage(message);
+    activeRunIdRef.current = null;
+    activeRunDurableRef.current = false;
     const history = messages.slice(-20).map(({ role, content }) => ({ role, content }));
     setMessages((current) => [...current, { role: "user", content: message }, { role: "assistant", content: "" }]);
     setInput("");
     setError("");
-    setAgentStatus(agentMode ? "Agent शुरू हो रहा है…" : "");
+    setAgentStatus(useAgentMode ? "Agent शुरू हो रहा है…" : "");
     setBusy(true);
     const controller = new AbortController();
     abortRef.current = controller;
 
     try {
-      const response = await fetch(agentMode ? "/api/dharm/agent" : "/api/dharm/chat", {
+      const requestBody = { message, messages: history, taskMode: useAgentMode ? "agent" : "chat" };
+      if (retryOfRunId) requestBody.retryOfRunId = retryOfRunId;
+      const endpoint = retryOfRunId
+        ? "/api/v1/agents/runs/" + encodeURIComponent(retryOfRunId) + "/retry"
+        : useAgentMode ? "/api/dharm/agent" : "/api/dharm/chat";
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-        body: JSON.stringify({ message, messages: history, taskMode: agentMode ? "agent" : "chat" }),
+        body: JSON.stringify(requestBody),
         signal: controller.signal,
         cache: "no-store",
       });
+      const durableRunId = response.headers.get("x-dharm-agent-run-id");
+      if (durableRunId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(durableRunId)) {
+        activeRunIdRef.current = durableRunId;
+        activeRunDurableRef.current = true;
+      }
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
-        throw new Error(payload.error || "DHARM AI could not accept this request. Please try again.");
+        const requestError = new Error(payload.error || "DHARM AI could not accept this request. Please try again.");
+        requestError.status = response.status;
+        throw requestError;
       }
       if (!response.body) throw new Error("The chat stream is unavailable. Please retry.");
       const reader = response.body.getReader();
@@ -294,16 +348,43 @@ export default function DharmChat() {
         });
       };
       const updateStatus = (status) => setAgentStatus(status.detail);
+      const updateTask = (event) => {
+        if (event.durable !== true || typeof event.runId !== "string") return;
+        activeRunIdRef.current = event.runId;
+        activeRunDurableRef.current = true;
+        if (event.state === "failed" || event.state === "cancelled") {
+          setRetryableRunId(event.runId);
+          setRetryableMessage(message);
+        } else if (event.state === "completed") {
+          setRetryableRunId("");
+          setRetryableMessage("");
+        }
+      };
       while (true) {
-        const { value, done } = await reader.read();
+        const { value: chunk, done } = await reader.read();
         if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        buffer = readSseData(buffer, appendDelta, updateStatus);
+        buffer += decoder.decode(chunk, { stream: true });
+        buffer = readSseData(buffer, appendDelta, updateStatus, updateTask);
       }
       buffer += decoder.decode();
-      readSseData(buffer + "\n\n", appendDelta, updateStatus);
+      readSseData(buffer + "\n\n", appendDelta, updateStatus, updateTask);
     } catch (cause) {
-      if (cause?.name !== "AbortError") {
+      if (cause?.name === "AbortError") {
+        if (activeRunIdRef.current && activeRunDurableRef.current) {
+          setRetryableRunId(activeRunIdRef.current);
+          setRetryableMessage(message);
+        }
+      } else {
+        if (cause?.status === 409) {
+          setRetryableRunId("");
+          setRetryableMessage("");
+        } else if (activeRunIdRef.current && activeRunDurableRef.current) {
+          setRetryableRunId(activeRunIdRef.current);
+          setRetryableMessage(message);
+        } else if (retryOfRunId) {
+          setRetryableRunId(retryOfRunId);
+          setRetryableMessage(message);
+        }
         setError(cause?.message || "Something went wrong. Please try again.");
         setMessages((current) => current.map((item, index) =>
           index === current.length - 1 && item.role === "assistant" && !item.content
@@ -315,38 +396,95 @@ export default function DharmChat() {
       setBusy(false);
       setAgentStatus("");
       abortRef.current = null;
+      activeRunIdRef.current = null;
+      activeRunDurableRef.current = false;
       if (shouldAutoScrollRef.current) bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
     }
   }
+  async function stopCurrentTask() {
+    const runId = activeRunIdRef.current;
+    const isDurable = activeRunDurableRef.current;
+    if (isDurable && runId) {
+      try {
+        const response = await fetch("/api/dharm/agent/runs/" + encodeURIComponent(runId) + "/cancel", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason: "user_stop" }),
+          cache: "no-store",
+          keepalive: true,
+        });
+        if (response.ok) {
+          setRetryableRunId(runId);
+          setRetryableMessage(current => current || input.trim());
+          setAgentStatus("काम रोक दिया गया — task status सुरक्षित है");
+        } else if (response.status === 401) {
+          setError("Task रोकने की पुष्टि नहीं हुई: दोबारा sign in करें और task status जाँचें।");
+        } else if (response.status !== 409 && response.status !== 404) {
+          setError("Task cancellation database में confirm नहीं हो सकी। Status refresh करें।");
+        }
+      } catch {
+        setError("Task cancellation server तक नहीं पहुँच सकी। Status refresh करें।");
+      }
+    }
+    abortRef.current?.abort();
+  }
+
+  function toggleVoiceOutput() {
+    const adapter = voiceOutputAdapterRef.current;
+    if (!adapter?.supported) {
+      setError("इस browser में device voice playback उपलब्ध नहीं है।");
+      return;
+    }
+    if (voiceOutputStatus === "speaking") {
+      adapter.stop();
+      return;
+    }
+    const latestAssistant = [...messages].reverse().find(item => item.role === "assistant" && typeof item.content === "string" && item.content.trim());
+    if (!latestAssistant) return;
+    const result = adapter.speak(latestAssistant.content, { language: typeof navigator !== "undefined" ? navigator.language : "hi-IN" });
+    if (!result.ok) setError("इस response को voice में पढ़ा नहीं जा सका।");
+  }
 
   function toggleVoiceInput() {
-    const recognition = recognitionRef.current;
-    if (!recognition) {
+    if (voiceOutputStatus === "speaking") voiceOutputAdapterRef.current?.stop();
+    const adapter = voiceInputAdapterRef.current;
+    if (!adapter?.supported) {
       setError("Voice input is not supported in this browser. Please type your message.");
       return;
     }
     if (voiceListening) {
-      recognition.stop();
-      setVoiceListening(false);
+      const result = adapter.stop();
+      if (!result.ok) { setVoiceListening(false); setVoiceStatus("error"); }
       return;
     }
     setError("");
-    try {
-      recognition.start();
-      setVoiceListening(true);
-    } catch (cause) {
+    const result = adapter.start();
+    if (!result.ok && result.reason !== "already_active") {
       setVoiceListening(false);
-      setError(cause?.message || "Could not start voice input. Check microphone permission.");
+      setVoiceStatus("error");
+      if (result.reason === "unsupported") {
+        setError("Voice input is not supported in this browser. Please type your message.");
+      }
     }
   }
 
   function startNewChat() {
-    if (busy) abortRef.current?.abort();
+    if (voiceOutputStatus === "speaking") voiceOutputAdapterRef.current?.stop();
+    if (busy) {
+      activeRunIdRef.current = null;
+      activeRunDurableRef.current = false;
+      abortRef.current?.abort();
+    }
     setMessages([]);
     setInput("");
+    setVoiceDraft(false);
+    setRetryableRunId("");
+    setRetryableMessage("");
     setError("");
     setBusy(false);
   }
+
+  const latestAssistantText = [...messages].reverse().find(item => item.role === "assistant" && typeof item.content === "string" && item.content.trim())?.content || "";
 
   return (
     <main className="dharm-shell">
@@ -396,10 +534,17 @@ export default function DharmChat() {
 
       <footer className="dharm-composer-wrap">
         {error ? <p className="dharm-error" role="alert">{error}</p> : null}
+        {retryableRunId && retryableMessage && !busy ? (
+          <button
+            type="button"
+            className="dharm-retry-button"
+            onClick={() => sendMessage(retryableMessage, { retryOfRunId: retryableRunId })}
+          >↻ Retry Agent task</button>
+        ) : null}
         <form className="dharm-composer" onSubmit={(event) => { event.preventDefault(); sendMessage(); }}>
           <textarea
             value={input}
-            onChange={(event) => setInput(event.target.value)}
+            onChange={(event) => { setVoiceDraft(false); setInput(event.target.value); }}
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey) {
                 event.preventDefault();
@@ -414,9 +559,11 @@ export default function DharmChat() {
           />
           <div className="dharm-composer-bottom">
             <span>Enter to send · Shift + Enter for a new line · History saved on this device</span>
+            <span className="dharm-voice-state" aria-live="polite">{voiceStatus === "listening" ? "Listening…" : voiceStatus === "transcribing" ? "Transcribing…" : voiceStatus === "cancelled" ? "Voice input cancelled" : voiceStatus === "error" ? "Voice input error" : voiceOutputStatus === "speaking" ? "Speaking…" : voiceOutputStatus === "cancelled" ? "Speech playback stopped" : voiceOutputStatus === "error" ? "Voice playback error" : ""}</span>
             <div className="dharm-composer-actions">
+              <button type="button" className="dharm-tts-button" onClick={toggleVoiceOutput} disabled={!voiceOutputSupported || !latestAssistantText || busy} aria-label={voiceOutputStatus === "speaking" ? "Stop speech playback" : "Read latest answer aloud"} title={voiceOutputSupported ? "Read latest answer aloud" : "Device voice playback is unavailable"}>{voiceOutputStatus === "speaking" ? "■" : "🔊"}</button>
               <button type="button" className="dharm-mic-button" onClick={toggleVoiceInput} disabled={!voiceSupported || busy} aria-label={voiceListening ? "Stop voice input" : "Start voice input"} aria-pressed={voiceListening} title={voiceSupported ? (voiceListening ? "Stop voice input" : "Speak your message") : "Voice input is not supported in this browser"}>{voiceListening ? "■" : "🎙️"}</button>
-              <button type="submit" disabled={busy || !input.trim()} aria-label="Send message">{busy ? "…" : "↑"}</button>
+              {busy ? <button type="button" className="dharm-stop-button" onClick={stopCurrentTask} aria-label="Stop current task" title="Stop current task">■</button> : <button type="submit" disabled={!input.trim()} aria-label="Send message">↑</button>}
             </div>
           </div>
         </form>
@@ -471,12 +618,17 @@ export default function DharmChat() {
         .dharm-table th { background:#f4f8f6; color:#233d32; font-weight:700; }
         .dharm-table tr:last-child td { border-bottom:0; }
         .dharm-composer-wrap { position:sticky; bottom:0; z-index:5; width:min(850px,100%); margin:0 auto; padding:14px 22px 18px; background:linear-gradient(180deg,#ffffff00,#fff 18%); }
+        .dharm-tts-button { border:1px solid #d8e6de; border-radius:999px; min-width:40px; height:40px; background:#f7fbf8; color:#176b54; font-size:15px; cursor:pointer; }
+        .dharm-tts-button:disabled { opacity:.4; cursor:not-allowed; }
+        .dharm-stop-button { border:1px solid #f1c8c8; border-radius:999px; min-width:40px; height:40px; background:#fff7f7; color:#a33b3b; font-size:14px; cursor:pointer; }
+        .dharm-retry-button { margin:0 0 10px auto; display:block; border:1px solid #cfe0d6; border-radius:999px; padding:8px 13px; background:#f5faf7; color:#176b54; font-size:12px; font-weight:700; cursor:pointer; }
         .dharm-composer { border:1px solid #dfe8e3; border-radius:20px; padding:13px 14px 10px; box-shadow:0 8px 35px #203b2b0c; background:#fff; }
         .dharm-composer textarea { display:block; width:100%; resize:vertical; border:0; outline:0; font:inherit; font-size:15px; line-height:1.6; color:#1c2a23; min-height:50px; max-height:180px; background:transparent; }
         .dharm-composer textarea::placeholder { color:#9aa69f; }
         .dharm-composer-bottom { display:flex; align-items:center; justify-content:space-between; gap:12px; color:#9aa69f; font-size:11px; }
         .dharm-composer-bottom button { width:38px; height:38px; border:0; border-radius:13px; background:#176b54; color:white; font-size:24px; cursor:pointer; }
         .dharm-composer-bottom button:disabled { opacity:.4; cursor:not-allowed; }
+        .dharm-voice-state { color:#64736b; font-size:12px; }
         .dharm-composer-actions { display:flex; align-items:center; gap:8px; flex:0 0 auto; }
         .dharm-composer-actions .dharm-mic-button { width:38px; height:38px; border:1px solid #dce8e1; border-radius:13px; background:#f5faf7; color:#176b54; font-size:17px; cursor:pointer; }
         .dharm-composer-actions .dharm-mic-button[aria-pressed="true"] { background:#fff0ef; color:#b42318; border-color:#f3c4bf; }

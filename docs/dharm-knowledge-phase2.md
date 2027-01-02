@@ -23,7 +23,7 @@ Up to four chunks are embedded inline per document during ingestion. Remaining c
 
 The OCR adapter supports two modes:
 
-1. **Native mode (default):** reuses the existing server-side `GEMINI_API_KEY` credential and the `DHARM_OCR_MODEL` setting. The default OCR model setting is `gemini-2.5-flash`. No second OCR credential or endpoint is required.
+1. **Native mode (default):** reuses the existing server-side OCR credential and the `DHARM_OCR_MODEL` setting. The server supplies the default OCR model. No second OCR credential or endpoint is required.
 2. **Dedicated endpoint mode (optional override):** set both `DHARM_OCR_ENDPOINT` and `DHARM_OCR_API_KEY`. The endpoint must be a public HTTPS host and accepts JSON fields `filename`, `mimeType`, and `contentBase64`; it returns a JSON `text` field.
 
 Native OCR supports scanned PDF, PNG and JPEG. TIFF is rejected in native mode and requires the dedicated endpoint or conversion to PNG/JPEG. Inputs are limited to 12 MB; OCR output is limited to 250,000 characters. Requests use bounded timeouts, reject redirects and keep credentials server-side. Empty or truncated output is rejected rather than silently stored.

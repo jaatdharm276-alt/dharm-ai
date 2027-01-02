@@ -12,8 +12,10 @@ test("DHARM direct chat uses dedicated server routes", async () => {
 test("DHARM identity is selected from URL path, never request body", async () => {
   const chat = await readFile(new URL("../app/api/chat/route.js", import.meta.url), "utf8");
   const agent = await readFile(new URL("../app/api/agent/route.js", import.meta.url), "utf8");
-  assert.match(chat, /pathname\.startsWith\("\/api\/dharm\/"\)/);
-  assert.match(agent, /pathname\.startsWith\("\/api\/dharm\/"\)/);
+  assert.ok(chat.includes('requestPath.startsWith("/api/dharm/")'));
+  assert.ok(chat.includes('requestPath.startsWith("/api/v1/")'));
+  assert.ok(agent.includes('requestPath.startsWith("/api/dharm/")'));
+  assert.ok(agent.includes('requestPath.startsWith("/api/v1/")'));
   assert.match(chat, /DHARM AI को Dharmraj Jat ने बनाया और विकसित किया है/);
   assert.match(agent, /DHARM AI को Dharmraj Jat ने बनाया और विकसित किया है/);
 });
@@ -33,6 +35,14 @@ test("capability registry reports unavailable features honestly", () => {
   assert.deepEqual(registry.external_api_connectors.builtIn, ["open-meteo", "open-meteo-geocoding"]);
   assert.equal(registry.interactive_browser.status, "not_enabled");
   assert.equal(registry.identity_isolation.status, "enabled");
+  assert.equal(registry.voice_input.status, "browser_native_push_to_talk");
+  assert.equal(registry.voice_output.status, "browser_native");
+  assert.equal(registry.voice_output.mode, "device_speech_synthesis");
+  assert.equal(registry.voice_output.requiresUserGesture, true);
+  assert.equal(registry.voice_output.serverSide, "unavailable");
+  assert.equal(registry.agent_reasoning.provider, undefined);
+  assert.equal(registry.code_workspace.execution, "disabled");
+  for (const provider of ["Groq", "Gemini", "Wandbox", "OpenAI", "Claude", "GPT-"]) assert.equal(JSON.stringify(registry).includes(provider), false);
 });
 
 test("DHARM chat and Agent use independent shared-rate-limit buckets", async () => {
@@ -172,6 +182,17 @@ test("DHARM has a dedicated private cloud workspace and direct navigation", asyn
   assert.match(page, /session-isolated storage/);
   assert.match(page, /Back to DHARM AI/);
   assert.match(chat, /window\.location\.href = "\/dharm\/workspace"/);
+  assert.match(chat, /aria-live="polite"/);
+  assert.match(chat, /Transcribing…/);
+  assert.match(chat, /parsed\?\.dharm_task/);
+  assert.match(chat, /retryableRunId/);
+  assert.match(chat, /retryOfRunId/);
+  assert.match(chat, /Retry Agent task/);
+  assert.match(chat, /Stop current task/);
+  assert.match(chat, /createDharmVoiceOutputAdapter/);
+  assert.match(chat, /Read latest answer aloud/);
+  assert.match(chat, /voiceOutputStatus === "speaking"/);
+  assert.match(chat, /abortRef\.current\?\.abort\(\)/);
   assert.doesNotMatch(page, /ORION AI/);
 });
 
@@ -188,10 +209,12 @@ test("DHARM manual scroll is measured against the document and auto-follow only 
 
 test("DHARM chat exposes real voice input and preserves manual scroll intent", async () => {
   const chat = await readFile(new URL("../app/dharm/dharm-chat.jsx", import.meta.url), "utf8");
-  assert.match(chat, /SpeechRecognition \|\| window\.webkitSpeechRecognition/);
-  assert.match(chat, /recognition\.start\(\)/);
-  assert.match(chat, /recognition\.stop\(\)/);
-  assert.match(chat, /result\.isFinal/);
+  assert.match(chat, /createDharmVoiceInputAdapter/);
+  assert.match(chat, /adapter\.start\(\)/);
+  assert.match(chat, /adapter\.stop\(\)/);
+  assert.match(chat, /routeDharmVoiceCommand/);
+  assert.match(chat, /voiceRoute\?\.route === "confirmation"/);
+  assert.match(chat, /window\.location\.href = "\/dharm\/workspace"/);
   assert.match(chat, /shouldAutoScrollRef\.current/);
   assert.match(chat, /aria-label=\{voiceListening \? "Stop voice input" : "Start voice input"\}/);
 });

@@ -113,6 +113,8 @@ jobs:
           GRANT SELECT, INSERT, UPDATE ON dharm_knowledge_documents TO orion_runtime;
           GRANT SELECT, INSERT ON dharm_knowledge_chunks TO orion_runtime;
           GRANT UPDATE (embedding, embedding_model, embedding_updated_at) ON dharm_knowledge_chunks TO orion_runtime;
+          GRANT SELECT, INSERT, UPDATE ON dharm_agent_runs TO orion_runtime;
+          GRANT SELECT, INSERT ON dharm_agent_run_events TO orion_runtime;
           GRANT SELECT ON orion_schema_migrations TO orion_runtime;
           SQL
       - name: Run complete test suite including PostgreSQL RLS integration

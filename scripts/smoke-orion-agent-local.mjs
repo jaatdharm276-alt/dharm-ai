@@ -12,6 +12,10 @@ for (const [name, value] of [["ORION_CHAT_URL", endpoint], ["ORION_HEALTH_URL", 
 
 const health = await fetch(healthUrl, { cache: "no-store" });
 if (!health.ok) throw new Error("Local ORION health check returned HTTP " + health.status);
+const healthPayload = await health.clone().json();
+if (JSON.stringify(healthPayload).includes("Groq") || JSON.stringify(healthPayload).includes("Gemini")) {
+  throw new Error("DHARM health response exposed an external model provider name.");
+}
 const actualSha = health.headers.get("x-orion-deployment-sha") || "";
 if (actualSha.toLowerCase() !== expectedSha.toLowerCase()) {
   throw new Error("Local server SHA mismatch. Expected " + expectedSha + ", received " + (actualSha || "missing") + ".");
@@ -108,4 +112,65 @@ if (capabilityPayload.product !== "DHARM AI" ||
     capabilityPayload.capabilities?.code_workspace?.status !== "disabled" ||
     capabilityPayload.capabilities?.interactive_browser?.status !== "not_enabled") {
   throw new Error("DHARM capability registry returned an inaccurate product/capability state.");
+}
+
+const versionedModelsResponse = await fetch("http://127.0.0.1:3000/api/v1/models", { cache: "no-store" });
+if (!versionedModelsResponse.ok) throw new Error("Versioned DHARM model catalogue returned HTTP " + versionedModelsResponse.status);
+const versionedModels = await versionedModelsResponse.json();
+if (versionedModels.product !== "DHARM AI" ||
+    !versionedModels.models?.some(model => model.id === "dharm-chat") ||
+    !versionedModels.models?.some(model => model.id === "dharm-agent") ||
+    JSON.stringify(versionedModels).includes("Groq") ||
+    JSON.stringify(versionedModels).includes("Gemini")) {
+  throw new Error("Versioned DHARM model catalogue exposed an invalid or provider-specific response.");
+}
+
+const versionedCapabilitiesResponse = await fetch("http://127.0.0.1:3000/api/v1/capabilities", { cache: "no-store" });
+if (!versionedCapabilitiesResponse.ok) throw new Error("Versioned DHARM capabilities returned HTTP " + versionedCapabilitiesResponse.status);
+const versionedCapabilities = await versionedCapabilitiesResponse.json();
+if (versionedCapabilities.product !== "DHARM AI" ||
+    versionedCapabilities.capabilities?.voice_input?.status !== "browser_native_push_to_talk" ||
+    versionedCapabilities.capabilities?.voice_output?.status !== "browser_native") {
+  throw new Error("Versioned DHARM capabilities returned inaccurate voice availability.");
+}
+
+const versionedChatAnswer = await readSseAnswer(await fetch("http://127.0.0.1:3000/api/v1/chat/completions", {
+  method: "POST",
+  headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+  body: JSON.stringify({ message: "Who created DHARM AI?", messages: [], taskMode: "chat" }),
+  signal: AbortSignal.timeout(20_000),
+}), "Versioned DHARM Chat API");
+if (!versionedChatAnswer.includes("DHARM AI को Dharmraj Jat ने बनाया और विकसित किया है")) {
+  throw new Error("Versioned Chat API did not preserve DHARM identity routing.");
+}
+
+const versionedAgentAnswer = await readSseAnswer(await fetch("http://127.0.0.1:3000/api/v1/agents/runs", {
+  method: "POST",
+  headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+  body: JSON.stringify({ message: "Who created DHARM AI?", messages: [] }),
+  signal: AbortSignal.timeout(20_000),
+}), "Versioned DHARM Agent API");
+if (!versionedAgentAnswer.includes("DHARM AI को Dharmraj Jat ने बनाया और विकसित किया है")) {
+  throw new Error("Versioned Agent API did not preserve DHARM identity routing.");
+}
+
+const protectedRunResponse = await fetch("http://127.0.0.1:3000/api/v1/agents/runs/00000000-0000-4000-8000-000000000099", { cache: "no-store" });
+if (protectedRunResponse.status !== 401) {
+  throw new Error("Versioned Agent run status endpoint must deny unauthenticated access; received HTTP " + protectedRunResponse.status);
+}
+const invalidRetryResponse = await fetch("http://127.0.0.1:3000/api/v1/agents/runs/not-a-uuid/retry", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ message: "retry test" }),
+});
+if (invalidRetryResponse.status !== 400) {
+  throw new Error("Versioned Agent retry endpoint must reject malformed run IDs; received HTTP " + invalidRetryResponse.status);
+}
+const protectedRetrievalResponse = await fetch("http://127.0.0.1:3000/api/v1/retrieval/query", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ query: "tenant private knowledge", limit: 5 }),
+});
+if (![401, 503].includes(protectedRetrievalResponse.status)) {
+  throw new Error("Versioned retrieval endpoint must fail closed for unauthenticated access; received HTTP " + protectedRetrievalResponse.status);
 }

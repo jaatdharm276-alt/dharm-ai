@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import MarkdownMessage from "./experience/markdown-message";
 import { getDharmAssistantDelta } from "../../lib/dharm-stream-events.mjs";
-import { selectDharmTaskMode } from "../../lib/dharm-task-mode.mjs";
 import "./galaxy-home.css";
 
 const STORAGE_KEY = "dharm-ai:conversations:v2";
@@ -26,6 +25,11 @@ export default function DharmGalaxyHome() {
   const [indiaDate, setIndiaDate] = useState("");
   const [error, setError] = useState("");
   const [retryMessage, setRetryMessage] = useState("");
+  const [taskMode, setTaskMode] = useState("chat");
+  const [activeRunId, setActiveRunId] = useState("");
+  const [retryableRunId, setRetryableRunId] = useState("");
+  const [stopping, setStopping] = useState(false);
+  const [agentTaskState, setAgentTaskState] = useState("");
   const [voiceSupported, setVoiceSupported] = useState(false);
   const [listening, setListening] = useState(false);
   const [ready, setReady] = useState(false);
@@ -39,6 +43,9 @@ export default function DharmGalaxyHome() {
   const [capabilities, setCapabilities] = useState(null);
   const recognitionRef = useRef(null);
   const readerRef = useRef(null);
+  const requestAbortRef = useRef(null);
+  const activeRunIdRef = useRef(null);
+  const activeRunMessageRef = useRef("");
   const messagePaneRef = useRef(null);
   const stickToBottom = useRef(true);
   const textareaRef = useRef(null);
@@ -121,7 +128,7 @@ export default function DharmGalaxyHome() {
   }, [messages]);
 
   function createNewChat() {
-    if (busy) readerRef.current?.cancel?.().catch?.(() => {});
+    if (busy) { requestAbortRef.current?.abort(); readerRef.current?.cancel?.().catch?.(() => {}); }
     const id = makeId();
     setChats(old => [{ id, title: "नई बातचीत", messages: [], updatedAt: Date.now(), pinned: false, archived: false, projectId: null }, ...old]);
     setActiveId(id);
@@ -131,7 +138,7 @@ export default function DharmGalaxyHome() {
   }
 
   function selectChat(id) {
-    if (busy) readerRef.current?.cancel?.().catch?.(() => {});
+    if (busy) { requestAbortRef.current?.abort(); readerRef.current?.cancel?.().catch?.(() => {}); }
     setActiveId(id); setDrawerOpen(false); setChatMenuOpen(false); setSearchOpen(false);
     setError(""); setRetryMessage(""); setBusy(false); stickToBottom.current = true;
   }
@@ -157,15 +164,33 @@ export default function DharmGalaxyHome() {
       return next;
     });
     setInput(""); setError(""); setRetryMessage(""); setNotice(""); setBusy(true);
-    const selectedMode = selectDharmTaskMode(message);
+    const selectedMode = retry ? "agent" : taskMode;
     setStatus(selectedMode === "agent" ? "Agent is working" : "Thinking");
+    activeRunIdRef.current = null;
+    setActiveRunId("");
+    activeRunMessageRef.current = message;
+    setAgentTaskState(selectedMode === "agent" ? "starting" : "");
+    if (!retry) setRetryableRunId("");
     stickToBottom.current = true;
+    const requestController = new AbortController();
+    requestAbortRef.current = requestController;
     try {
-      const response = await fetch(selectedMode === "agent" ? "/api/dharm/agent" : "/api/dharm/chat", {
+      const endpoint = retry && retryableRunId
+        ? "/api/v1/agents/runs/" + encodeURIComponent(retryableRunId) + "/retry"
+        : selectedMode === "agent" ? "/api/dharm/agent" : "/api/dharm/chat";
+      const response = await fetch(endpoint, {
         method: "POST", headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-        body: JSON.stringify({ message, messages: prior, taskMode: selectedMode }), cache: "no-store",
+        body: JSON.stringify({ message, messages: prior, taskMode: selectedMode }), cache: "no-store", signal: requestController.signal,
       });
-      if (!response.ok) throw new Error("अभी जवाब प्राप्त नहीं हो पाया। कृपया थोड़ी देर बाद दोबारा प्रयास करें।");
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload.error || "अभी जवाब प्राप्त नहीं हो पाया। कृपया थोड़ी देर बाद दोबारा प्रयास करें।");
+      }
+      const headerRunId = response.headers.get("x-dharm-agent-run-id");
+      if (selectedMode === "agent" && headerRunId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(headerRunId)) {
+        activeRunIdRef.current = headerRunId;
+        setActiveRunId(headerRunId);
+      }
       if (!response.body) throw new Error("Streaming response उपलब्ध नहीं है।");
       const reader = response.body.getReader(); readerRef.current = reader;
       const decoder = new TextDecoder(); let buffer = ""; let full = "";
@@ -181,22 +206,82 @@ export default function DharmGalaxyHome() {
           if (!line) continue;
           const data = line.slice(5).trim();
           if (!data || data === "[DONE]") continue;
-          try { const delta = getDharmAssistantDelta(JSON.parse(data)); if (delta) append(delta); } catch {}
+          try {
+            const payload = JSON.parse(data);
+            const task = payload?.dharm_task;
+            if (task?.durable === true && typeof task.runId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(task.runId)) {
+              activeRunIdRef.current = task.runId;
+              setActiveRunId(task.runId);
+              setAgentTaskState(task.state || "running");
+              if (task.state === "failed" || task.state === "cancelled") {
+                setRetryableRunId(task.runId);
+                setRetryMessage(message);
+              } else if (task.state === "completed") {
+                setRetryableRunId("");
+                setRetryMessage("");
+                setActiveRunId("");
+                activeRunIdRef.current = null;
+              }
+            }
+            const delta = getDharmAssistantDelta(payload);
+            if (delta) append(delta);
+          } catch {}
         }
       };
       while (true) { const { value, done } = await reader.read(); if (done) break; parseFrames(decoder.decode(value, { stream: true })); }
       parseFrames(decoder.decode() + "\n\n");
       if (!full.trim()) append("इस बार उपयोगी जवाब प्राप्त नहीं हुआ। कृपया दोबारा प्रयास करें।");
       setStatus("Ready");
-      setRetryMessage("");
     } catch (cause) {
-      const networkFailure = cause?.name === "TypeError" || /failed to fetch|networkerror|load failed/i.test(String(cause?.message || ""));
-      setError(networkFailure ? "कनेक्शन बीच में टूट गया। इंटरनेट जाँचें और फिर से कोशिश करें।" : (cause?.message || "Request पूरा नहीं हो पाया। कृपया दोबारा प्रयास करें।"));
-      setRetryMessage(message);
-      setChats(old => old.map(c => c.id === chatId ? { ...c, messages: c.messages.map((m, i) => i === c.messages.length - 1 && !m.content ? { ...m, content: "माफ़ कीजिए, अभी जवाब प्राप्त नहीं हो पाया। कृपया थोड़ी देर बाद दोबारा प्रयास करें।" } : m) } : c));
-      setStatus("Connection issue");
-    } finally { setBusy(false); readerRef.current = null; textareaRef.current?.focus(); }
-  }, [input, busy, activeId, chats]);
+      if (cause?.name === "AbortError") {
+        setError("");
+        setStatus("Stopped");
+      } else {
+        const networkFailure = cause?.name === "TypeError" || /failed to fetch|networkerror|load failed/i.test(String(cause?.message || ""));
+        setError(networkFailure ? "कनेक्शन बीच में टूट गया। इंटरनेट जाँचें और फिर से कोशिश करें।" : (cause?.message || "Request पूरा नहीं हो पाया। कृपया दोबारा प्रयास करें."));
+        setChats(old => old.map(c => c.id === chatId ? { ...c, messages: c.messages.map((m, i) => i === c.messages.length - 1 && !m.content ? { ...m, content: "माफ़ कीजिए, अभी जवाब प्राप्त नहीं हो पाया। कृपया थोड़ी देर बाद दोबारा प्रयास करें।" } : m) } : c));
+        setStatus("Connection issue");
+      }
+      if (activeRunIdRef.current && (agentTaskState === "failed" || agentTaskState === "cancelled")) {
+        setRetryableRunId(activeRunIdRef.current);
+        setRetryMessage(message);
+      }
+    } finally {
+      setBusy(false); readerRef.current = null; requestAbortRef.current = null;
+      setActiveRunId(""); activeRunIdRef.current = null;
+      textareaRef.current?.focus();
+    }
+  }, [input, busy, activeId, chats, taskMode, retryableRunId, agentTaskState]);
+
+  async function cancelAgentTask() {
+    const runId = activeRunIdRef.current;
+    if (!runId) {
+      requestAbortRef.current?.abort();
+      await readerRef.current?.cancel?.().catch?.(() => {});
+      setBusy(false); setStatus("Stopped");
+      return;
+    }
+    setStopping(true);
+    try {
+      const response = await fetch("/api/dharm/agent/runs/" + encodeURIComponent(runId) + "/cancel", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: "user_stop" }), cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload?.run?.status !== "cancelled") throw new Error(payload.error || "Task cancellation database में confirm नहीं हुई।");
+      setRetryableRunId(runId);
+      setRetryMessage(activeRunMessageRef.current);
+      setAgentTaskState("cancelled");
+      setNotice("Agent task रोक दिया गया। अब इसे सुरक्षित रूप से retry कर सकते हैं।");
+      requestAbortRef.current?.abort();
+      await readerRef.current?.cancel?.().catch?.(() => {});
+    } catch (cause) {
+      setError(cause?.message || "Task cancellation server तक नहीं पहुँच सकी।");
+    } finally {
+      setStopping(false); setBusy(false); setActiveRunId(""); activeRunIdRef.current = null;
+      requestAbortRef.current = null; readerRef.current = null; setStatus("Stopped");
+    }
+  }
 
   function toggleMic() {
     if (!recognitionRef.current) { setError("इस browser में voice input उपलब्ध नहीं है। आप typing कर सकते हैं।"); return; }
@@ -323,8 +408,15 @@ export default function DharmGalaxyHome() {
             </article>)}
         </div>
         <div className="dc-compose-area">
+          <div className="dc-mode-selector" role="group" aria-label="Response mode">
+            <button type="button" className={taskMode === "chat" ? "active" : ""} aria-pressed={taskMode === "chat"} disabled={busy} onClick={() => setTaskMode("chat")}>Chat Mode</button>
+            <button type="button" className={taskMode === "agent" ? "active" : ""} aria-pressed={taskMode === "agent"} disabled={busy} onClick={() => setTaskMode("agent")}>Agent Mode</button>
+            <span className="dc-mode-status">{taskMode === "agent" ? "Multi-step task execution" : "Direct conversation"}</span>
+          </div>
           {notice && <div className="dc-notice" role="status"><span>{notice}</span><button type="button" onClick={() => setNotice("")} aria-label="Dismiss">×</button></div>}
-          {error && <div className="dc-error" role="alert"><span>{error}</span>{retryMessage && <button type="button" onClick={() => sendMessage(retryMessage, true)} disabled={busy}>फिर कोशिश करें</button>}</div>}
+          {error && <div className="dc-error" role="alert"><span>{error}</span></div>}
+          {busy && taskMode === "agent" && <button type="button" className="dc-stop-task" onClick={cancelAgentTask} disabled={stopping}>{stopping ? "Stopping…" : "Stop Agent task"}</button>}
+          {retryableRunId && retryMessage && !busy && <button type="button" className="dc-retry-task" onClick={() => sendMessage(retryMessage, true)}>↻ Retry Agent task</button>}
           <form className="dc-composer" onSubmit={e => { e.preventDefault(); sendMessage(); }}>
             <textarea ref={textareaRef} value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }} placeholder="DHARM AI से कुछ भी पूछें" aria-label="Message DHARM AI" rows={1} maxLength={12000} disabled={busy} />
             <button type="button" className={"dc-icon-button dc-mic " + (listening ? "listening" : "")} onClick={toggleMic} aria-label={listening ? "Stop voice input" : "Start voice input"} disabled={!voiceSupported || busy}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg></button>

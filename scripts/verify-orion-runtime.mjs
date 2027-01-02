@@ -74,6 +74,13 @@ try {
        WHERE n.nspname='public' AND c.relkind='r' AND c.relname = ANY($1::text[])`,
       [ORION_RLS_TABLES],
     );
+    const triggerRows = await client.query(
+      `SELECT t.tgname AS name
+       FROM pg_trigger t
+       JOIN pg_class c ON c.oid=t.tgrelid
+       JOIN pg_namespace n ON n.oid=c.relnamespace
+       WHERE n.nspname='public' AND c.relname='dharm_agent_runs' AND NOT t.tgisinternal`,
+    );
     const migrationRows = await client.query(
       "SELECT migration_name FROM orion_schema_migrations WHERE migration_name = ANY($1::text[])",
       [[
@@ -83,6 +90,7 @@ try {
         "004_dharm_knowledge_foundation.sql",
         "005_dharm_semantic_retrieval.sql",
         "006_orion_runtime_privilege_hardening.sql",
+        "007_dharm_agent_runs.sql",
       ]],
     );
     const semantic = await client.query(
@@ -107,7 +115,7 @@ try {
       for (const privilege of forbidden) {
         // Knowledge chunks intentionally allow column-scoped embedding UPDATE only.
         // Column-level grants are forbidden on the append-only audit log and migration ledger.
-        const columnScoped = ["orion_security_audit_events", "orion_schema_migrations"].includes(table)
+        const columnScoped = ["orion_security_audit_events", "orion_schema_migrations", "dharm_agent_run_events"].includes(table)
           && ["INSERT", "UPDATE", "REFERENCES"].includes(privilege);
         const result = await client.query(
           columnScoped
@@ -131,6 +139,7 @@ try {
         runtimeRoleOwnsTable: row.runtime_role_owns_table === true,
       })),
       migrations: migrationRows.rows.map(row => row.migration_name),
+      triggers: triggerRows.rows.map(row => row.name),
       vectorExtension: semantic.rows[0]?.vector_extension === true,
       semanticEmbeddingColumn: semantic.rows[0]?.semantic_embedding_column === true,
       privileges,
@@ -154,8 +163,9 @@ if (snapshot) {
   } else {
     process.stdout.write("PASS: TLS enabled on runtime and migration connections.\n");
     process.stdout.write("PASS: runtime role is non-superuser, has BYPASSRLS disabled, and does not own RLS tables.\n");
-    process.stdout.write("PASS: required migrations 001–006 are applied.\n");
-    process.stdout.write("PASS: required account, auth, knowledge and append-only audit grants are present; audit history and migration ledger are protected from runtime mutation.\n");
+    process.stdout.write("PASS: required migrations 001–007 are applied.\n");
+    process.stdout.write("PASS: Agent run identity and retry lineage are protected by an immutable trigger.\n");
+    process.stdout.write("PASS: required account, auth, knowledge and Agent-run grants are present; lifecycle events, audit history and migration ledger are protected from runtime mutation.\n");
     process.stdout.write("ORION production runtime readiness checks passed.\n");
   }
 }

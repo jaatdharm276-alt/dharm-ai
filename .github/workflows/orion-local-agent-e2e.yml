@@ -17,10 +17,24 @@ concurrency:
 
 jobs:
   local-agent-e2e:
-    # The live Agent research and Gemini fallback are tested by the Preview E2E.
-    # This local check covers the production Chat route without consuming model quota.
+    # Live Agent research is covered by Preview E2E when a fresh Preview is available.
+    # This local check covers ORION Chat, DHARM Chat/Agent identity, versioned API routes and auth boundaries without model quota.
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 18
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: dharm_test
+          POSTGRES_PASSWORD: test_only_password
+          POSTGRES_DB: dharm_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dharm_test -d dharm_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - name: Checkout exact tested commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,6 +50,32 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Provision disposable PostgreSQL for authenticated Agent lifecycle E2E
+        env:
+          PGPASSWORD: test_only_password
+          DATABASE_URL: postgres://dharm_test:test_only_password@127.0.0.1:5432/dharm_test
+          DATABASE_SSL: disable
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          psql -h 127.0.0.1 -U dharm_test -d dharm_test -v ON_ERROR_STOP=1 -c "CREATE ROLE orion_runtime LOGIN PASSWORD 'test_only_orion_runtime_password' NOSUPERUSER NOBYPASSRLS;"
+          psql -h 127.0.0.1 -U dharm_test -d dharm_test -v ON_ERROR_STOP=1 -c "CREATE ROLE dharm_runtime LOGIN PASSWORD 'test_only_runtime_password' NOSUPERUSER NOBYPASSRLS;"
+          npm run db:migrate
+          psql -h 127.0.0.1 -U dharm_test -d dharm_test -v ON_ERROR_STOP=1 <<'SQL'
+          GRANT USAGE ON SCHEMA public TO dharm_runtime;
+          GRANT SELECT, INSERT, UPDATE ON orion_users, orion_tenants TO dharm_runtime;
+          GRANT SELECT, INSERT ON orion_tenant_memberships TO dharm_runtime;
+          GRANT SELECT, INSERT, UPDATE ON orion_auth_sessions TO dharm_runtime;
+          GRANT SELECT, INSERT, UPDATE, DELETE ON orion_memory_sync_preferences, orion_user_memories TO dharm_runtime;
+          GRANT SELECT, INSERT, UPDATE ON dharm_knowledge_documents TO dharm_runtime;
+          GRANT SELECT, INSERT ON dharm_knowledge_chunks TO dharm_runtime;
+          GRANT UPDATE (embedding, embedding_model, embedding_updated_at) ON dharm_knowledge_chunks TO dharm_runtime;
+          GRANT SELECT, INSERT, UPDATE ON dharm_agent_runs TO dharm_runtime;
+          GRANT SELECT, INSERT ON dharm_agent_run_events TO dharm_runtime;
+          GRANT SELECT ON orion_schema_migrations TO dharm_runtime;
+          SQL
 
       - name: Verify DHARM external API connectors against live Open-Meteo
         run: node scripts/smoke-dharm-external-api.mjs
@@ -63,6 +103,11 @@ jobs:
           UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
           ORION_EXPECTED_DEPLOYMENT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           VERCEL_GIT_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          DATABASE_URL: postgres://dharm_runtime:test_only_runtime_password@127.0.0.1:5432/dharm_test
+          DATABASE_SSL: disable
+          CI: "true"
+          ORION_ALLOW_INSECURE_TEST_DATABASE: "true"
+          GROQ_API_KEY: phase1-e2e-no-provider-call
           PORT: "3000"
         run: |
           npm run start -- --hostname 127.0.0.1 > /tmp/orion-next-start.log 2>&1 &
@@ -89,12 +134,19 @@ jobs:
           fi
           echo "Local server is healthy on exact commit $actual_sha"
 
-      - name: Run local deterministic Chat API E2E
+      - name: Run local Chat, DHARM and versioned API E2E
         env:
           ORION_CHAT_URL: http://127.0.0.1:3000/api/chat
           ORION_HEALTH_URL: http://127.0.0.1:3000/api/health
           ORION_EXPECTED_DEPLOYMENT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: node scripts/smoke-orion-agent-local.mjs
+
+      - name: Verify authenticated Agent creation, cancellation, status and retry persistence
+        env:
+          ORION_TEST_DATABASE_URL: postgres://dharm_test:test_only_password@127.0.0.1:5432/dharm_test
+          DHARM_E2E_RUNTIME_DATABASE_URL: postgres://dharm_runtime:test_only_runtime_password@127.0.0.1:5432/dharm_test
+          DHARM_E2E_BASE_URL: http://127.0.0.1:3000
+        run: node scripts/smoke-dharm-agent-runs-authenticated.mjs
 
       - name: Show server logs on failure
         if: failure()

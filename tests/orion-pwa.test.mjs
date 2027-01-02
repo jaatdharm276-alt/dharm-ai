@@ -94,6 +94,9 @@ test("DHARM chat provides a safe retry action after a connection failure", async
   assert.ok(home.includes("const baseMessages = retry ? (chat?.messages || []).slice(0, -2)"));
   assert.ok(home.includes("setRetryMessage(message);"));
   assert.ok(home.includes("sendMessage(retryMessage, true)"));
-  assert.ok(home.includes("फिर कोशिश करें"));
+  assert.ok(home.includes("Retry Agent task"));
+  assert.ok(home.includes("/api/v1/agents/runs/"));
+  assert.ok(home.includes("x-dharm-agent-run-id"));
+  assert.ok(home.includes("Stop Agent task"));
   assert.ok(home.includes("कनेक्शन बीच में टूट गया। इंटरनेट जाँचें और फिर से कोशिश करें।"));
 });

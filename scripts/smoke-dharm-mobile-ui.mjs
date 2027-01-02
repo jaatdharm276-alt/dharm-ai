@@ -58,7 +58,9 @@ try {
     await page.locator(".dc-composer-footer").waitFor({ state: "hidden" });
     const composerStyle = await page.locator(".dc-composer textarea").evaluate(el => getComputedStyle(el).resize);
     assert.equal(composerStyle, "none", "Composer textarea resize handle must be hidden");
-    assert.equal(await page.getByRole("group", { name: "Response mode" }).count(), 0, "Chat/Agent mode selector must be removed");
+    assert.equal(await page.getByRole("group", { name: "Response mode" }).count(), 1, "Chat and Agent mode selector must be visible");
+    assert.equal(await page.getByRole("button", { name: "Chat Mode" }).getAttribute("aria-pressed"), "true", "Chat Mode must be active by default");
+    assert.equal(await page.getByRole("button", { name: "Agent Mode" }).getAttribute("aria-pressed"), "false", "Agent Mode must be visibly inactive by default");
     assert.equal(await page.getByText("Read replies aloud", { exact: true }).count(), 0, "Read-aloud control must be removed");
     await page.getByRole("button", { name: "New chat" }).waitFor();
     await page.getByRole("button", { name: "Open sidebar" }).click();
@@ -95,6 +97,91 @@ try {
     results.push({ viewport: viewport.width + "x" + viewport.height, chat: "PASS", verticalMessageScroll: "PASS", composerVisible: true, horizontalOverflow: false });
     await page.close();
   }
+
+  // Exercise the active chat's durable Agent failure -> retry UI against
+  // deterministic mocked SSE responses; the database lifecycle itself is
+  // covered by the authenticated PostgreSQL E2E workflow.
+  {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const parentRunId = "11111111-1111-4111-8111-111111111111";
+    const childRunId = "22222222-2222-4222-8222-222222222222";
+    let retryRequest = null;
+    const sse = events => events.map(event => "data: " + JSON.stringify(event) + "\n\n").join("") + "data: [DONE]\n\n";
+    await page.route("**/api/dharm/agent", async route => {
+      await route.fulfill({
+        status: 200,
+        headers: { "content-type": "text/event-stream", "x-dharm-agent-run-id": parentRunId },
+        body: sse([
+          { dharm_task: { runId: parentRunId, state: "created", durable: true } },
+          { dharm_task: { runId: parentRunId, state: "running", durable: true } },
+          { dharm_task: { runId: parentRunId, state: "failed", durable: true } },
+          { choices: [{ delta: { content: "Agent task failed safely." } }] },
+        ]),
+      });
+    });
+    await page.route("**/api/v1/agents/runs/*/retry", async route => {
+      retryRequest = {
+        url: route.request().url(),
+        body: route.request().postDataJSON(),
+      };
+      await route.fulfill({
+        status: 200,
+        headers: { "content-type": "text/event-stream", "x-dharm-agent-run-id": childRunId },
+        body: sse([
+          { dharm_task: { runId: childRunId, state: "created", durable: true } },
+          { dharm_task: { runId: childRunId, state: "running", durable: true } },
+          { dharm_task: { runId: childRunId, state: "verifying", durable: true } },
+          { dharm_task: { runId: childRunId, state: "completed", durable: true } },
+          { choices: [{ delta: { content: "Agent retry completed." } }] },
+        ]),
+      });
+    });
+    await page.goto(base + "/dharm/", { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "Agent Mode" }).click();
+    assert.equal(await page.getByRole("button", { name: "Agent Mode" }).getAttribute("aria-pressed"), "true");
+    const composer = page.getByRole("textbox", { name: "Message DHARM AI" });
+    await composer.fill("Run a bounded Agent task");
+    await page.getByRole("button", { name: "Send message" }).click();
+    await page.getByRole("button", { name: "Retry Agent task" }).waitFor({ state: "visible" });
+    await page.getByRole("button", { name: "Retry Agent task" }).click();
+    await page.getByText("Agent retry completed.", { exact: false }).waitFor({ state: "visible" });
+    assert.ok(retryRequest, "Retry UI must call the durable retry endpoint");
+    assert.ok(retryRequest.url.includes(parentRunId), "Retry request must be bound to the failed parent run");
+    assert.equal(retryRequest.body.message, "Run a bounded Agent task");
+    assert.equal(retryRequest.body.taskMode, "agent");
+    assert.equal(await page.getByRole("button", { name: "Retry Agent task" }).count(), 0, "Successful retry must clear the retry action");
+    results.push({ agentMode: "PASS", durableFailure: "PASS", retryResubmission: "PASS", parentRunBinding: "PASS" });
+    await page.close();
+  }
+
+
+  // Stop is available immediately for Agent work and aborts a request even
+  // before the server has returned its durable run ID.
+  {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.route("**/api/dharm/agent", async route => {
+      try {
+        await new Promise(resolve => setTimeout(resolve, 8000));
+        await route.fulfill({
+          status: 200,
+          headers: { "content-type": "text/event-stream" },
+          body: "data: [DONE]\\n\\n",
+        });
+      } catch { /* The browser request is expected to be aborted by Stop. */ }
+    });
+    await page.goto(base + "/dharm/", { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "Agent Mode" }).click();
+    await page.getByRole("textbox", { name: "Message DHARM AI" }).fill("Stop this Agent task");
+    await page.getByRole("button", { name: "Send message" }).click();
+    await page.getByRole("button", { name: "Stop Agent task" }).waitFor({ state: "visible" });
+    await page.getByRole("button", { name: "Stop Agent task" }).click();
+    await page.getByRole("button", { name: "Stop Agent task" }).waitFor({ state: "hidden" });
+    assert.equal(await page.getByRole("button", { name: "Send message" }).isEnabled(), false, "Empty composer must remain non-submittable after stop");
+    assert.equal(await page.getByRole("textbox", { name: "Message DHARM AI" }).isEnabled(), true, "Composer must unlock after stopping Agent work");
+    results.push({ agentStopControl: "PASS", requestAbort: "PASS", composerRecovered: "PASS" });
+    await page.close();
+  }
+
   console.log(JSON.stringify({ status: "passed", results }, null, 2));
 } finally {
   await browser.close();

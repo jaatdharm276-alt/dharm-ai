@@ -27,6 +27,11 @@ import { createAgentDeadlineSignal, isAgentDeadlineExceeded } from "../../../lib
 import { inspectInstalledRepository } from "../../../lib/orion-github-read.mjs";
 import { readInstallationId } from "../../../lib/orion-github-app.mjs";
 import { isDharmInternalPromptDisclosureRequest, DHARM_INTERNAL_PROMPT_SAFE_REPLY } from "../../../lib/dharm-prompt-guard.mjs";
+import { createAgentTaskLifecycle } from "../../../lib/dharm-agent-task-lifecycle.mjs";
+import { randomUUID } from "node:crypto";
+import { resolveDharmRequestContext } from "../../../lib/dharm-request-context.mjs";
+import { createPostgresAgentRunStore } from "../../../lib/dharm-agent-run-store.mjs";
+import { getOrionDatabase } from "../../../lib/orion-db.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -189,7 +194,7 @@ const DHARM_TOOL_DEFINITIONS = [
     type: "function",
     function: {
       name: "run_code",
-      description: "Run a bounded Python or JavaScript snippet in Wandbox's separate remote sandbox. Never send passwords, API keys, private files, or sensitive source code. Available only when the server owner enables DHARM_ENABLE_CODE_EXECUTION.",
+      description: "Run a bounded Python or JavaScript snippet in an isolated remote sandbox. Never send passwords, API keys, private files, or sensitive source code. Available only when the server owner enables DHARM_ENABLE_CODE_EXECUTION.",
       parameters: {
         type: "object",
         properties: {
@@ -843,7 +848,7 @@ function waitForProviderRetry(ms, signal) {
 async function callGeminiModel(messages, options = {}, signal) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    const error = new Error("Gemini fallback is not configured.");
+    const error = new Error("Backup reasoning service is not configured.");
     error.code = "GEMINI_KEY_MISSING";
     throw error;
   }
@@ -868,7 +873,7 @@ async function callGeminiModel(messages, options = {}, signal) {
     signal: requestSignal,
   });
   if (!response.ok) {
-    const error = new Error("Gemini fallback returned HTTP " + response.status + ".");
+    const error = new Error("Backup reasoning service returned HTTP " + response.status + ".");
     error.code = response.status === 429 ? "GEMINI_RATE_LIMITED" : response.status === 401 || response.status === 403 ? "GEMINI_AUTH_REJECTED" : "GEMINI_PROVIDER_ERROR";
     error.providerStatus = response.status;
     throw error;
@@ -876,7 +881,7 @@ async function callGeminiModel(messages, options = {}, signal) {
   const data = await response.json();
   const message = data?.choices?.[0]?.message;
   if (!message) {
-    const error = new Error("Gemini fallback returned an empty response.");
+    const error = new Error("backup reasoning service returned an empty response.");
     error.code = "GEMINI_EMPTY_RESPONSE";
     throw error;
   }
@@ -952,10 +957,10 @@ async function callModel(messages, options = {}, signal) {
     }
     if (geminiFallbackEnabled && ["GROQ_RATE_LIMITED", "GROQ_PROVIDER_UNAVAILABLE", "GROQ_REQUEST_TIMEOUT"].includes(error?.code) && process.env.GEMINI_API_KEY) {
       try {
-        console.warn("ORION Groq unavailable; switching to Gemini free-tier fallback.");
+        console.warn("Primary reasoning service unavailable; switching to configured backup service.");
         return await callGeminiModel(messages, options, signal);
       } catch (fallbackError) {
-        console.error("ORION Gemini fallback unavailable:", fallbackError?.code || "GEMINI_PROVIDER_ERROR");
+        console.error("ORION backup reasoning service unavailable:", fallbackError?.code || "GEMINI_PROVIDER_ERROR");
         fallbackError.code = fallbackError.code || "GEMINI_PROVIDER_ERROR";
         throw fallbackError;
       }
@@ -1126,9 +1131,13 @@ async function runAgent(body, request, brand = "ORION AI") {
   let signal = request.signal;
   const cookieHeader = request.headers.get("cookie") || "";
   const message = typeof body.message === "string" ? body.message.trim() : "";
+  const isDharmRetryRequest = brand === "DHARM AI" && body.retryOfRunId !== undefined && body.retryOfRunId !== null;
   if (!message) return errorResponse("Message is required.", 400);
   if (message.length > MAX_MESSAGE_CHARS) return errorResponse("Message is too long.", 413);
-  if (brand === "DHARM AI" && isDharmInternalPromptDisclosureRequest(message)) return streamResponse(DHARM_INTERNAL_PROMPT_SAFE_REPLY);
+  if (brand === "DHARM AI" && isDharmInternalPromptDisclosureRequest(message)) {
+    if (isDharmRetryRequest) return errorResponse("This request is not a retryable Agent task.", 409);
+    return streamResponse(DHARM_INTERNAL_PROMPT_SAFE_REPLY);
+  }
   // Bound the whole run so stalled tools and repeated model calls cannot hold
   // a serverless request indefinitely. Caller cancellation remains distinct.
   signal = createAgentDeadlineSignal(signal, MAX_AGENT_RUN_MS);
@@ -1136,6 +1145,7 @@ async function runAgent(body, request, brand = "ORION AI") {
   // Architecture questions use a deterministic, repository-grounded answer in both Chat and Agent.
   const projectFactsAnswer = brand === "DHARM AI" ? getDharmProjectFactsAnswer(message) : null;
   if (projectFactsAnswer) {
+    if (isDharmRetryRequest) return errorResponse("This request is not a retryable Agent task.", 409);
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
       start(controller) {
@@ -1149,9 +1159,10 @@ async function runAgent(body, request, brand = "ORION AI") {
   }
 
   // Identity questions are deterministic project facts and must work even
-  // when the external Groq provider is temporarily unavailable.
+  // when the primary reasoning service is temporarily unavailable.
   const creatorAnswer = getCreatorAnswer(message);
   if (creatorAnswer) {
+    if (isDharmRetryRequest) return errorResponse("This request is not a retryable Agent task.", 409);
     const answer = brand === "DHARM AI" ? "DHARM AI को Dharmraj Jat ने बनाया और विकसित किया है।" : creatorAnswer;
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
@@ -1173,6 +1184,7 @@ async function runAgent(body, request, brand = "ORION AI") {
   // a generative model to reconstruct verses (which can omit or duplicate lines).
   const hanumanChalisaAnswer = getHanumanChalisaResponse(message);
   if (hanumanChalisaAnswer) {
+    if (isDharmRetryRequest) return errorResponse("This request is not a retryable Agent task.", 409);
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
       start(controller) {
@@ -1198,15 +1210,18 @@ async function runAgent(body, request, brand = "ORION AI") {
     );
   }
 
-  const memories = await resolveRequestMemories(request, body.memories, message);
+  const isDharm = brand === "DHARM AI";
+  const requestContext = isDharm
+    ? await resolveDharmRequestContext(request, "agent")
+    : null;
+  const trustedIdentity = requestContext?.ok ? requestContext.identity : (isDharm ? null : undefined);
+  const memories = await resolveRequestMemories(request, body.memories, message, trustedIdentity);
   const history = Array.isArray(body.messages)
     ? body.messages
         .filter((item) => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string")
         .slice(-MAX_HISTORY)
         .map((item) => ({ role: item.role, content: item.content.slice(0, 5000) }))
     : [];
-
-  const isDharm = brand === "DHARM AI";
   const system = [
     isDharm
       ? "You are DHARM AI, an independent AI platform created and developed by Dharmraj Jat. Do not mention ORION AI unless the user explicitly asks."
@@ -1241,6 +1256,8 @@ async function runAgent(body, request, brand = "ORION AI") {
   try { installationId = readInstallationId(cookieHeader); } catch { /* GitHub connection is optional for ordinary Agent tasks. */ }
   const context = {
     objective: message,
+    requestContext: requestContext?.ok ? requestContext.context : null,
+    tenantIdentity: trustedIdentity || null,
     installationId,
     signal,
     brand,
@@ -1256,6 +1273,49 @@ async function runAgent(body, request, brand = "ORION AI") {
   const collectedToolResults = [];
   let lastDraft = "";
 
+  let durableRun = null;
+  let durableRunStore = null;
+  if (isDharmRetryRequest && !requestContext?.ok) {
+    return errorResponse("Authenticated tenant membership is required to retry an Agent task.", 401);
+  }
+  if (isDharm && requestContext?.ok) {
+    try {
+      durableRunStore = createPostgresAgentRunStore({ pool: getOrionDatabase() });
+      if (body.retryOfRunId !== undefined && body.retryOfRunId !== null) {
+        const retry = await durableRunStore.createRetryRun(trustedIdentity, {
+          parentRunId: body.retryOfRunId,
+          requestId: requestContext.context.requestId,
+          taskMode: "agent",
+        });
+        if (!retry.ok) {
+          const retryMessages = {
+            invalid_parent_run_id: "The retry target is invalid.",
+            parent_run_not_found: "The Agent run was not found or is not accessible.",
+            parent_run_not_retryable: "Only failed or cancelled Agent runs can be retried.",
+            retry_limit_reached: "This Agent run has reached its retry limit.",
+            retry_already_created: "A retry has already been created for this Agent run.",
+            retry_creation_conflict: "The retry could not be created. Refresh the task status and try again.",
+          };
+          return errorResponse(retryMessages[retry.reason] || "This Agent run cannot be retried.", 409);
+        }
+        durableRun = retry.run;
+      } else {
+        durableRun = await durableRunStore.createRun(trustedIdentity, {
+          requestId: requestContext.context.requestId,
+          taskMode: "agent",
+        });
+      }
+      if (!durableRun?.id) throw new Error("Durable Agent run creation returned no record.");
+      context.durableRunId = durableRun.id;
+      context.retryCount = durableRun.retryCount || 0;
+    } catch (error) {
+      console.error("DHARM Agent durable run creation failed:", {
+        code: String(error?.code || "AGENT_RUN_STORE_UNAVAILABLE").slice(0, 80),
+      });
+      return errorResponse("DHARM AI Agent task storage is temporarily unavailable. Please retry shortly.", 503);
+    }
+  }
+
   // A direct, explicit web-search request does not need an LLM planning round.
   // Run the bounded search tool first and return its cited evidence directly;
   // this also keeps the search capability usable during model-provider 429s.
@@ -1268,8 +1328,46 @@ async function runAgent(body, request, brand = "ORION AI") {
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
       start(controller) {
-        const emit = (payload) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
-        const emitStatus = (stage, detail) => emit({ orion_status: { stage, detail, timestamp: Date.now() } });
+        const emit = (payload) => { try { controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`)); return true; } catch { return false; } };
+        let persistenceError = null;
+        let persistenceQueue = Promise.resolve();
+        const directLifecycle = isDharm ? createAgentTaskLifecycle({
+          runId: durableRun?.id || randomUUID(),
+          initialSequence: durableRun ? 1 : 0,
+          onEvent: event => {
+            if (durableRunStore && durableRun) {
+              persistenceQueue = persistenceQueue.then(async () => {
+                const persisted = await durableRunStore.transitionRun(
+                  trustedIdentity, durableRun.id, event.state, event.detail,
+                  event.state === "failed" ? "AGENT_RUN_FAILED" : null,
+                );
+                if (!persisted.ok) throw new Error("Agent lifecycle persistence rejected: " + persisted.reason);
+              }).catch(error => { persistenceError = error; });
+            }
+            // Queue the durable event before writing to the client stream: a
+            // disconnected browser must never suppress server-side persistence.
+            try { emit({ dharm_task: { ...event, durable: Boolean(durableRun) } }); } catch { /* Client disconnected; persistence continues. */ }
+          },
+        }) : null;
+        const emitStatus = (stage, detail) => {
+          if (directLifecycle) {
+            const current = directLifecycle.snapshot().state;
+            if (stage === "planning_done" && current === "created") {
+              directLifecycle.transition("planning", "Direct search plan");
+              directLifecycle.transition("running", detail);
+            } else if (stage === "verification" && current === "running") {
+              directLifecycle.transition("verifying", detail);
+            } else if (stage === "complete") {
+              if (current === "running") directLifecycle.transition("verifying", "Final response gate");
+              if (directLifecycle.snapshot().state === "verifying") directLifecycle.complete(detail);
+            } else if (stage === "partial_recovery") {
+              directLifecycle.fail(detail);
+            } else if (stage === "cancelled") {
+              directLifecycle.cancel(detail);
+            }
+          }
+          emit({ orion_status: { stage, detail, timestamp: Date.now() } });
+        };
         const emitText = (value) => {
           for (const chunk of String(value).match(/[\s\S]{1,72}/g) || [""]) {
             emit({ choices: [{ delta: { content: chunk } }] });
@@ -1301,11 +1399,21 @@ async function runAgent(body, request, brand = "ORION AI") {
               emitStatus("cancelled", "काम रोक दिया गया");
               return;
             }
-            console.error("ORION direct web search failed:", error);
+            console.error(isDharm ? "DHARM direct web search failed:" : "ORION direct web search failed:", error);
             emitStatus("tool_error", "वेब खोज पूरी नहीं हो सकी");
             emitStatus("partial_recovery", "वेब स्रोत उपलब्ध नहीं हुए — कोई अप्रमाणित लिंक नहीं दिया गया");
             emitText("इस समय वेब खोज सेवा उपलब्ध नहीं है। बिना सत्यापित स्रोत के मैं कोई लिंक नहीं बताऊँगा। कृपया थोड़ी देर बाद दोबारा प्रयास करें।");
           } finally {
+            if (directLifecycle && !directLifecycle.snapshot().terminal) {
+              directLifecycle.fail("Direct search ended without a verified terminal result");
+            }
+            await persistenceQueue;
+            if (persistenceError) {
+              console.error("DHARM Agent lifecycle persistence failed:", {
+                code: String(persistenceError?.code || "AGENT_RUN_EVENT_PERSISTENCE_FAILED").slice(0, 80),
+              });
+              emit({ dharm_task_persistence_error: { runId: durableRun?.id || null } });
+            }
             emit({ done: true });
             controller.close();
           }
@@ -1314,7 +1422,7 @@ async function runAgent(body, request, brand = "ORION AI") {
     });
     return new Response(stream, {
       status: 200,
-      headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" },
+      headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no", ...(isDharm && durableRun?.id ? { "X-Dharm-Agent-Run-Id": durableRun.id } : {}) },
     });
   }
 
@@ -1352,7 +1460,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
         message,
         signal,
         {
-          // Keep verifier requests on the same broadly supported Groq chat
+          // Keep verifier requests on the same broadly supported primary chat
           // contract as the primary agent. The prompt requests JSON, while
           // parseVerifierOutput also accepts the legacy line-based format.
           // Avoid optional reasoning/JSON-mode fields that can trigger HTTP
@@ -1426,10 +1534,51 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
   }
 
   const encoder = new TextEncoder();
+  const taskRunId = durableRun?.id || randomUUID();
   const stream = new ReadableStream({
     start(controller) {
-      const emit = (payload) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
-      const emitStatus = (stage, detail) => emit({ orion_status: { stage, detail, timestamp: Date.now() } });
+      const emit = (payload) => { try { controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`)); return true; } catch { return false; } };
+      let persistenceError = null;
+      let persistenceQueue = Promise.resolve();
+      const taskLifecycle = isDharm ? createAgentTaskLifecycle({
+        runId: taskRunId,
+        initialSequence: durableRun ? 1 : 0,
+        onEvent: (event) => {
+          if (durableRunStore && durableRun) {
+            persistenceQueue = persistenceQueue.then(async () => {
+              const persisted = await durableRunStore.transitionRun(
+                trustedIdentity,
+                durableRun.id,
+                event.state,
+                event.detail,
+                event.state === "failed" ? "AGENT_RUN_FAILED" : null,
+              );
+              if (!persisted.ok) throw new Error("Agent lifecycle persistence rejected: " + persisted.reason);
+            }).catch(error => {
+              persistenceError = error;
+            });
+          }
+          // Persist first so a disconnected stream cannot erase task history.
+          try { emit({ dharm_task: { ...event, durable: Boolean(durableRun) } }); } catch { /* Client disconnected; persistence continues. */ }
+        },
+      }) : null;
+      const emitStatus = (stage, detail) => {
+        if (taskLifecycle) {
+          const current = taskLifecycle.snapshot().state;
+          if (stage === "planning" && current === "created") taskLifecycle.transition("planning", detail);
+          else if (stage === "planning_done" && current === "planning") taskLifecycle.transition("running", detail);
+          else if (stage === "verification" && current === "running") taskLifecycle.transition("verifying", detail);
+          else if (stage === "complete") {
+            if (current === "running") taskLifecycle.transition("verifying", "Final response gate");
+            if (taskLifecycle.snapshot().state === "verifying") taskLifecycle.complete(detail);
+          } else if (stage === "partial_recovery" || stage === "deadline_exceeded") {
+            taskLifecycle.fail(detail);
+          } else if (stage === "cancelled") {
+            taskLifecycle.cancel(detail);
+          }
+        }
+        emit({ orion_status: { stage, detail, timestamp: Date.now() } });
+      };
       const emitText = (text) => {
         const chunks = String(text).match(/[\s\S]{1,72}/g) || [""];
         for (const chunk of chunks) emit({ choices: [{ delta: { content: chunk } }] });
@@ -1578,7 +1727,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
       if (context.searchResults?.results?.length) break;
     }
 
-    // Avoid a second free-form Groq completion without tools. GPT-OSS may
+    // Avoid a second free-form primary reasoning completion without tools. GPT-OSS may
     // still attempt a phantom tool call in that mode; use only collected evidence.
     const evidenceDraft = lastDraft || buildAgentEvidenceAnswer({
       toolResults: collectedToolResults,
@@ -1610,6 +1759,16 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
       emitText(buildPartialRecoveryAnswer({ draft: lastDraft, toolResults: collectedToolResults, failureStage: "agent", brand, objective: context.searchResults?.searchObjective || message }));
     }
   } finally {
+    if (taskLifecycle && !taskLifecycle.snapshot().terminal) {
+      taskLifecycle.fail("Agent run ended without a verified terminal result");
+    }
+    await persistenceQueue;
+    if (persistenceError) {
+      console.error("DHARM Agent lifecycle persistence failed:", {
+        code: String(persistenceError?.code || "AGENT_RUN_EVENT_PERSISTENCE_FAILED").slice(0, 80),
+      });
+      emit({ dharm_task_persistence_error: { runId: durableRun?.id || taskRunId } });
+    }
     emit({ done: true });
     controller.close();
   }
@@ -1618,12 +1777,13 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
   });
   return new Response(stream, {
     status: 200,
-    headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no", "X-ORION-Deployment-SHA": process.env.VERCEL_GIT_COMMIT_SHA || "unknown" },
+    headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no", "X-ORION-Deployment-SHA": process.env.VERCEL_GIT_COMMIT_SHA || "unknown", ...(isDharm && durableRun?.id ? { "X-Dharm-Agent-Run-Id": durableRun.id } : {}) },
   });
 }
 
 export async function POST(request) {
-  const brand = new URL(request.url).pathname.startsWith("/api/dharm/") ? "DHARM AI" : "ORION AI";
+  const requestPath = new URL(request.url).pathname;
+  const brand = requestPath.startsWith("/api/dharm/") || requestPath.startsWith("/api/v1/") ? "DHARM AI" : "ORION AI";
   try {
     const limiter = brand === "DHARM AI" ? dharmAgentRateLimiter : agentRateLimiter;
     const rate = await limiter.check(getClientIdentifier(request.headers));

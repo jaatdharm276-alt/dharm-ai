@@ -9,6 +9,7 @@ import { getHanumanChalisaResponse } from "../../../lib/orion-hanuman-chalisa.mj
 import { resolveDharmKnowledgeContext, buildDharmKnowledgeInstruction } from "../../../lib/dharm-rag-context.mjs";
 import { filterDharmConversationHistory } from "../../../lib/dharm-chat-context.mjs";
 import { isDharmInternalPromptDisclosureRequest, DHARM_INTERNAL_PROMPT_SAFE_REPLY } from "../../../lib/dharm-prompt-guard.mjs";
+import { resolveDharmRequestContext } from "../../../lib/dharm-request-context.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -521,7 +522,7 @@ function validateEnvironment() {
 async function callGeminiChat(payload, signal) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    const error = new Error("Gemini fallback is not configured.");
+    const error = new Error("Backup reasoning service is not configured.");
     error.code = "GEMINI_KEY_MISSING";
     throw error;
   }
@@ -533,13 +534,13 @@ async function callGeminiChat(payload, signal) {
     signal,
   });
   if (!response.ok) {
-    const error = new Error("Gemini fallback returned HTTP " + response.status + ".");
+    const error = new Error("Backup reasoning service returned HTTP " + response.status + ".");
     error.providerStatus = response.status;
     error.code = response.status === 429 ? "GEMINI_RATE_LIMITED" : response.status === 401 || response.status === 403 ? "GEMINI_AUTH_REJECTED" : "GEMINI_PROVIDER_ERROR";
     throw error;
   }
   if (!response.body) {
-    const error = new Error("Gemini fallback returned an empty response stream.");
+    const error = new Error("Backup reasoning service returned an empty response stream.");
     error.code = "GEMINI_EMPTY_RESPONSE";
     throw error;
   }
@@ -575,7 +576,7 @@ async function callGroq({
     });
     if (response.ok && response.body) return response;
     if (!response.ok) {
-      const error = new Error("Groq provider request failed.");
+      const error = new Error("Primary reasoning service request failed.");
       error.providerStatus = response.status;
       error.code = response.status === 401 || response.status === 403
         ? "GROQ_AUTH_REJECTED"
@@ -586,17 +587,17 @@ async function callGroq({
             : "GROQ_PROVIDER_HTTP_ERROR";
       throw error;
     }
-    const error = new Error("Groq returned an empty response stream.");
+    const error = new Error("Primary reasoning service returned an empty response stream.");
     error.code = "GROQ_EMPTY_RESPONSE";
     throw error;
   } catch (error) {
     if (error?.name === "AbortError" || signal?.aborted) throw error;
     if (process.env.GEMINI_FALLBACK_ENABLED === "true" && ["GROQ_RATE_LIMITED", "GROQ_PROVIDER_UNAVAILABLE"].includes(error?.code) && process.env.GEMINI_API_KEY) {
       try {
-        console.warn("ORION Groq unavailable; switching Chat to Gemini free-tier fallback.");
+        console.warn("Primary reasoning service unavailable; switching Chat to configured backup service.");
         return await callGeminiChat(payload, signal);
       } catch (fallbackError) {
-        console.error("ORION Gemini Chat fallback unavailable:", fallbackError?.code || "GEMINI_PROVIDER_ERROR");
+        console.error("Configured backup Chat reasoning service unavailable:", fallbackError?.code || "GEMINI_PROVIDER_ERROR");
         throw fallbackError;
       }
     }
@@ -839,7 +840,11 @@ async function handleChatRequest(
     history,
   } = getRequestData(body);
   const contextHistory = brand === "DHARM AI" ? filterDharmConversationHistory(history) : history;
-  const memories = await resolveRequestMemories(request, body.memories, message);
+  const requestContext = brand === "DHARM AI"
+    ? await resolveDharmRequestContext(request, taskMode)
+    : null;
+  const trustedIdentity = requestContext?.ok ? requestContext.identity : (brand === "DHARM AI" ? null : undefined);
+  const memories = await resolveRequestMemories(request, body.memories, message, trustedIdentity);
 
   if (brand === "DHARM AI" && isDharmInternalPromptDisclosureRequest(message)) {
     return streamResponse(createTextStream(DHARM_INTERNAL_PROMPT_SAFE_REPLY));
@@ -884,7 +889,7 @@ async function handleChatRequest(
   }
 
   const knowledge = brand === "DHARM AI"
-    ? await resolveDharmKnowledgeContext(request, message)
+    ? await resolveDharmKnowledgeContext(request, message, trustedIdentity)
     : { context: "", sources: [] };
 
   const baseSystemPrompt = brand === "DHARM AI"
@@ -917,7 +922,8 @@ async function handleChatRequest(
 export async function POST(
   request
 ) {
-  const brand = new URL(request.url).pathname.startsWith("/api/dharm/") ? "DHARM AI" : "ORION AI";
+  const requestPath = new URL(request.url).pathname;
+  const brand = requestPath.startsWith("/api/dharm/") || requestPath.startsWith("/api/v1/") ? "DHARM AI" : "ORION AI";
   try {
     const limiter = brand === "DHARM AI" ? dharmChatRateLimiter : chatRateLimiter;
     const rate = await limiter.check(getClientIdentifier(request.headers));
@@ -975,7 +981,7 @@ export async function POST(
       GROQ_PROVIDER_UNAVAILABLE: "ORION AI सेवा अस्थायी रूप से उपलब्ध नहीं है। कृपया थोड़ी देर बाद प्रयास करें.",
       GROQ_PROVIDER_HTTP_ERROR: "आपका अनुरोध अभी पूरा नहीं हो पाया। कृपया बाद में फिर प्रयास करें.",
       GEMINI_RATE_LIMITED: "अभी ORION AI के सभी free model limits पूरी हैं। कृपया कुछ देर बाद दोबारा प्रयास करें.",
-      GEMINI_AUTH_REJECTED: "Gemini fallback की API key स्वीकार नहीं हुई। Configuration जाँच आवश्यक है.",
+      GEMINI_AUTH_REJECTED: "Backup reasoning service की credential स्वीकार नहीं हुई। Configuration जाँच आवश्यक है.",
       GEMINI_PROVIDER_ERROR: "ORION AI का backup model अभी उपलब्ध नहीं है। कृपया थोड़ी देर बाद प्रयास करें.",
     };
     const safeMessage = brand === "DHARM AI"
