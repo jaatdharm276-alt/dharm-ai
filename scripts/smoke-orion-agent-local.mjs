@@ -12,6 +12,10 @@ for (const [name, value] of [["ORION_CHAT_URL", endpoint], ["ORION_HEALTH_URL", 
 
 const health = await fetch(healthUrl, { cache: "no-store" });
 if (!health.ok) throw new Error("Local ORION health check returned HTTP " + health.status);
+const healthPayload = await health.clone().json();
+if (JSON.stringify(healthPayload).includes("Groq") || JSON.stringify(healthPayload).includes("Gemini")) {
+  throw new Error("DHARM health response exposed an external model provider name.");
+}
 const actualSha = health.headers.get("x-orion-deployment-sha") || "";
 if (actualSha.toLowerCase() !== expectedSha.toLowerCase()) {
   throw new Error("Local server SHA mismatch. Expected " + expectedSha + ", received " + (actualSha || "missing") + ".");
