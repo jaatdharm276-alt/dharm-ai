@@ -13,6 +13,9 @@ test("health response reports provider configuration without exposing credential
   assert.equal(result.ready, true);
   assert.equal(result.commit, "1234567890ab");
   assert.equal(result.providers.chat.configured, true);
+  assert.equal(result.providers.chat.provider, undefined);
+  assert.equal(JSON.stringify(result).includes("Groq"), false);
+  assert.equal(JSON.stringify(result).includes("Tavily"), false);
   assert.equal(result.providers.search.mode, "public-rss-fallback");
   assert.equal(JSON.stringify(result).includes("secret-value"), false);
 });
