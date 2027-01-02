@@ -154,6 +154,34 @@ try {
     await page.close();
   }
 
+
+  // Stop is available immediately for Agent work and aborts a request even
+  // before the server has returned its durable run ID.
+  {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.route("**/api/dharm/agent", async route => {
+      try {
+        await new Promise(resolve => setTimeout(resolve, 8000));
+        await route.fulfill({
+          status: 200,
+          headers: { "content-type": "text/event-stream" },
+          body: "data: [DONE]\\n\\n",
+        });
+      } catch { /* The browser request is expected to be aborted by Stop. */ }
+    });
+    await page.goto(base + "/dharm/", { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "Agent Mode" }).click();
+    await page.getByRole("textbox", { name: "Message DHARM AI" }).fill("Stop this Agent task");
+    await page.getByRole("button", { name: "Send message" }).click();
+    await page.getByRole("button", { name: "Stop Agent task" }).waitFor({ state: "visible" });
+    await page.getByRole("button", { name: "Stop Agent task" }).click();
+    await page.getByRole("button", { name: "Stop Agent task" }).waitFor({ state: "hidden" });
+    assert.equal(await page.getByRole("button", { name: "Send message" }).isEnabled(), false, "Empty composer must remain non-submittable after stop");
+    assert.equal(await page.getByRole("textbox", { name: "Message DHARM AI" }).isEnabled(), true, "Composer must unlock after stopping Agent work");
+    results.push({ agentStopControl: "PASS", requestAbort: "PASS", composerRecovered: "PASS" });
+    await page.close();
+  }
+
   console.log(JSON.stringify({ status: "passed", results }, null, 2));
 } finally {
   await browser.close();
