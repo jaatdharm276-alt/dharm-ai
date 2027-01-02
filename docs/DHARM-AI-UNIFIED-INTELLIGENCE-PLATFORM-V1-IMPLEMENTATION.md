@@ -19,6 +19,7 @@ The repository already contains:
 - Versioned DHARM API routes for Chat, Agent runs, capabilities, models, file ingestion and tenant-scoped retrieval under `app/api/v1/`.
 - Canonical DHARM request context shared by Chat, Agent, account memory and tenant RAG: `lib/dharm-request-context.mjs`.
 - Durable Agent run schema/store and authorized status route: migration `007_dharm_agent_runs.sql`, `lib/dharm-agent-run-store.mjs`, and `app/api/dharm/agent/runs/route.js`.
+- Bounded, tenant-bound retry lineage: one child retry per parent, maximum three attempts, only from failed/cancelled runs, and client resubmission rather than storing prompts or replaying sensitive input. REST entry point: `POST /api/v1/agents/runs/:runId/retry`.
 - Tenant knowledge/RAG modules: `lib/dharm-knowledge-store.mjs`, `lib/dharm-rag-context.mjs`, document extraction and OCR modules.
 - Agent planning/coordination, tool guardrails, recovery, evidence and verification modules under `lib/orion-agent-*.mjs`.
 - Memory modules under `lib/orion-memory.mjs`, `lib/orion-request-memory.mjs` and PostgreSQL memory store.
