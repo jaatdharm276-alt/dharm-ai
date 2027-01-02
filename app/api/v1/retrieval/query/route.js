@@ -28,7 +28,7 @@ export async function POST(request) {
     return Response.json({ error: "Invalid retrieval request." }, { status: 400 });
   }
   const query = typeof body.query === "string" ? body.query.trim() : "";
-  if (!query || query.length > 4000 || /[\\u0000-\\u001f\\u007f]/.test(query)) {
+  if (!query || query.length > 4000 || /[\u0000-\u001f\u007f]/.test(query)) {
     return Response.json({ error: "A valid retrieval query of at most 4000 characters is required." }, { status: 400 });
   }
   const limit = body.limit === undefined ? 6 : Number(body.limit);
