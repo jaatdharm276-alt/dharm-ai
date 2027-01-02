@@ -106,7 +106,7 @@ try {
     const parentRunId = "11111111-1111-4111-8111-111111111111";
     const childRunId = "22222222-2222-4222-8222-222222222222";
     let retryRequest = null;
-    const sse = events => events.map(event => "data: " + JSON.stringify(event) + "\\n\\n").join("") + "data: [DONE]\\n\\n";
+    const sse = events => events.map(event => "data: " + JSON.stringify(event) + "\n\n").join("") + "data: [DONE]\n\n";
     await page.route("**/api/dharm/agent", async route => {
       await route.fulfill({
         status: 200,
