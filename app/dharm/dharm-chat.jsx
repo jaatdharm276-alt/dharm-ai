@@ -264,7 +264,7 @@ export default function DharmChat() {
       return;
     }
     if (voiceRoute?.route === "workspace") {
-      setError("File और document actions के लिए Workspace खोलें। Voice से कोई file action execute नहीं किया गया।");
+      window.location.href = "/dharm/workspace";
       return;
     }
     const useAgentMode = agentMode || voiceRoute?.route === "agent";
