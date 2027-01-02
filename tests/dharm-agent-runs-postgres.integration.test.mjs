@@ -130,6 +130,15 @@ test("PostgreSQL RLS isolates durable Agent runs and events by user and tenant",
         /identity and retry lineage are immutable/i,
       );
       await runtimeClient.query("ROLLBACK TO SAVEPOINT immutable_agent_run");
+      await runtimeClient.query("SAVEPOINT invalid_agent_transition");
+      await assert.rejects(
+        () => runtimeClient.query(
+          "UPDATE dharm_agent_runs SET status='completed',completed_at=now() WHERE id=$1",
+          [finalRetry.id],
+        ),
+        /Invalid Agent run state transition/i,
+      );
+      await runtimeClient.query("ROLLBACK TO SAVEPOINT invalid_agent_transition");
       await runtimeClient.query("COMMIT");
     } catch (error) {
       await runtimeClient.query("ROLLBACK").catch(() => {});
