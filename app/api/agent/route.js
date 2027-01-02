@@ -881,7 +881,7 @@ async function callGeminiModel(messages, options = {}, signal) {
   const data = await response.json();
   const message = data?.choices?.[0]?.message;
   if (!message) {
-    const error = new Error("Gemini fallback returned an empty response.");
+    const error = new Error("backup reasoning service returned an empty response.");
     error.code = "GEMINI_EMPTY_RESPONSE";
     throw error;
   }
@@ -957,10 +957,10 @@ async function callModel(messages, options = {}, signal) {
     }
     if (geminiFallbackEnabled && ["GROQ_RATE_LIMITED", "GROQ_PROVIDER_UNAVAILABLE", "GROQ_REQUEST_TIMEOUT"].includes(error?.code) && process.env.GEMINI_API_KEY) {
       try {
-        console.warn("ORION Groq unavailable; switching to Gemini free-tier fallback.");
+        console.warn("Primary reasoning service unavailable; switching to configured backup service.");
         return await callGeminiModel(messages, options, signal);
       } catch (fallbackError) {
-        console.error("ORION Gemini fallback unavailable:", fallbackError?.code || "GEMINI_PROVIDER_ERROR");
+        console.error("ORION backup reasoning service unavailable:", fallbackError?.code || "GEMINI_PROVIDER_ERROR");
         fallbackError.code = fallbackError.code || "GEMINI_PROVIDER_ERROR";
         throw fallbackError;
       }
@@ -1154,7 +1154,7 @@ async function runAgent(body, request, brand = "ORION AI") {
   }
 
   // Identity questions are deterministic project facts and must work even
-  // when the external Groq provider is temporarily unavailable.
+  // when the primary reasoning service is temporarily unavailable.
   const creatorAnswer = getCreatorAnswer(message);
   if (creatorAnswer) {
     const answer = brand === "DHARM AI" ? "DHARM AI को Dharmraj Jat ने बनाया और विकसित किया है।" : creatorAnswer;
@@ -1426,7 +1426,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
         message,
         signal,
         {
-          // Keep verifier requests on the same broadly supported Groq chat
+          // Keep verifier requests on the same broadly supported primary chat
           // contract as the primary agent. The prompt requests JSON, while
           // parseVerifierOutput also accepts the legacy line-based format.
           // Avoid optional reasoning/JSON-mode fields that can trigger HTTP
@@ -1691,7 +1691,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
       if (context.searchResults?.results?.length) break;
     }
 
-    // Avoid a second free-form Groq completion without tools. GPT-OSS may
+    // Avoid a second free-form primary reasoning completion without tools. GPT-OSS may
     // still attempt a phantom tool call in that mode; use only collected evidence.
     const evidenceDraft = lastDraft || buildAgentEvidenceAnswer({
       toolResults: collectedToolResults,
