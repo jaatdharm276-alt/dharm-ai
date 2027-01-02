@@ -16,12 +16,15 @@ The repository already contains:
 - Next.js App Router, React, Node.js runtime, PostgreSQL and object-storage dependencies.
 - Chat and Agent routes: `app/api/chat/route.js`, `app/api/agent/route.js`, and DHARM-facing wrappers under `app/api/dharm/`.
 - A capability registry and read-only capability endpoint: `lib/dharm-capabilities.mjs`, `app/api/dharm/capabilities/route.js`.
+- Versioned DHARM API routes for Chat, Agent runs, capabilities, models, file ingestion and tenant-scoped retrieval under `app/api/v1/`.
+- Canonical DHARM request context shared by Chat, Agent, account memory and tenant RAG: `lib/dharm-request-context.mjs`.
+- Durable Agent run schema/store and authorized status route: migration `007_dharm_agent_runs.sql`, `lib/dharm-agent-run-store.mjs`, and `app/api/dharm/agent/runs/route.js`.
 - Tenant knowledge/RAG modules: `lib/dharm-knowledge-store.mjs`, `lib/dharm-rag-context.mjs`, document extraction and OCR modules.
 - Agent planning/coordination, tool guardrails, recovery, evidence and verification modules under `lib/orion-agent-*.mjs`.
 - Memory modules under `lib/orion-memory.mjs`, `lib/orion-request-memory.mjs` and PostgreSQL memory store.
-- A browser-side speech-recognition helper `lib/orion-voice.mjs` and chat UI speech-recognition wiring in `app/dharm/dharm-chat.jsx`.
+- A governed browser-native push-to-talk adapter `lib/dharm-voice-input.mjs`, command classifier/router `lib/dharm-voice-command.mjs`, and DHARM chat integration in `app/dharm/dharm-chat.jsx`.
 
-Current voice evidence is limited: the chat UI uses browser `SpeechRecognition` / `webkitSpeechRecognition` for voice input and the helper merges duplicate/cumulative recognition segments. This does not prove server-side speech-to-text, text-to-speech playback, wake-word detection, continuous listening, or voice-command execution. Those remain separate capabilities to implement and verify.
+Current voice evidence includes microphone-gesture gating, cumulative transcript de-duplication, editable transcript routing to Chat/Agent/Workspace, high-impact voice-command blocking, and accessible listening/transcribing/error/cancelled states. Server-side speech-to-text and text-to-speech remain unavailable and are explicitly reported as such; wake-word and continuous listening are not enabled.
 
 ## 3. Target service map
 
