@@ -8,10 +8,16 @@ if (!adminUrl) throw new Error("ORION_TEST_DATABASE_URL is required for authenti
 const admin = new Pool({ connectionString: adminUrl, max: 1 });
 const userId = randomUUID();
 const tenantId = "dharm-e2e-" + randomUUID().replaceAll("-", "").slice(0, 20);
+const otherUserId = randomUUID();
+const otherTenantId = "dharm-e2e-" + randomUUID().replaceAll("-", "").slice(0, 20);
 const suffix = randomUUID().replaceAll("-", "");
 const token = randomBytes(32).toString("base64url");
 const tokenHash = createHash("sha256").update(token).digest("hex");
+const otherToken = randomBytes(32).toString("base64url");
+const otherTokenHash = createHash("sha256").update(otherToken).digest("hex");
 const cookie = "orion_auth_session=" + token;
+const otherCookie = "orion_auth_session=" + otherToken;
+const documentId = randomUUID();
 const requestId = prefix => prefix + "_" + suffix.slice(0, 24);
 
 async function readJson(response, label) {
@@ -39,13 +45,58 @@ try {
     [tenantId],
   );
   await admin.query(
-    "INSERT INTO orion_tenant_memberships (user_id,tenant_id,role,active) VALUES ($1,$2,'owner',true)",
-    [userId, tenantId],
+    "INSERT INTO orion_users (id,auth_provider,provider_subject) VALUES ($1,'phase1-auth-e2e',$2)",
+    [otherUserId, "phase1-other-" + suffix],
   );
   await admin.query(
-    "INSERT INTO orion_auth_sessions (user_id,token_hash,expires_at) VALUES ($1,$2,now()+interval '10 minutes')",
-    [userId, tokenHash],
+    "INSERT INTO orion_tenants (id,display_name) VALUES ($1,'DHARM Phase 1 isolated E2E tenant')",
+    [otherTenantId],
   );
+  await admin.query(
+    "INSERT INTO orion_tenant_memberships (user_id,tenant_id,role,active) VALUES ($1,$2,'owner',true),($3,$4,'owner',true)",
+    [userId, tenantId, otherUserId, otherTenantId],
+  );
+  await admin.query(
+    "INSERT INTO orion_auth_sessions (user_id,token_hash,expires_at) VALUES ($1,$2,now()+interval '10 minutes'),($3,$4,now()+interval '10 minutes')",
+    [userId, tokenHash, otherUserId, otherTokenHash],
+  );
+
+  const knowledgeText = "DHARM Phase 1 authenticated retrieval sentinel: employee handbook leave policy permits 24 days of annual leave.";
+  await admin.query(
+    `INSERT INTO dharm_knowledge_documents
+     (id,tenant_id,uploaded_by,title,source_name,mime_type,content_sha256,status)
+     VALUES ($1,$2,$3,'DHARM Phase 1 E2E Evidence','phase1-e2e.txt','text/plain',$4,'ready')`,
+    [documentId, tenantId, userId, createHash("sha256").update(knowledgeText).digest("hex")],
+  );
+  await admin.query(
+    "INSERT INTO dharm_knowledge_chunks (document_id,tenant_id,chunk_index,content) VALUES ($1,$2,0,$3)",
+    [documentId, tenantId, knowledgeText],
+  );
+
+  // Exercise authenticated tenant-scoped RAG retrieval and exact source provenance.
+  const retrievalResponse = await fetch(baseUrl + "/api/v1/retrieval/query", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ query: "employee handbook leave policy", limit: 5 }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(20_000),
+  });
+  const retrieval = await readJson(retrievalResponse, "Authenticated tenant RAG retrieval");
+  assert.ok(retrieval.results.some(item =>
+    item.documentId === documentId &&
+    item.title === "DHARM Phase 1 E2E Evidence" &&
+    item.sourceName === "phase1-e2e.txt" &&
+    item.content.includes("24 days of annual leave")
+  ), "RAG must return exact tenant source metadata and grounded chunk content.");
+  const crossTenantResponse = await fetch(baseUrl + "/api/v1/retrieval/query", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: otherCookie },
+    body: JSON.stringify({ query: "employee handbook leave policy", limit: 5 }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(20_000),
+  });
+  const crossTenant = await readJson(crossTenantResponse, "Cross-tenant RAG denial");
+  assert.equal(crossTenant.results.length, 0, "Another tenant must not retrieve this tenant's source.");
 
   // Exercise real Agent run creation and lifecycle persistence through the
   // authenticated Next.js route. The direct-search path does not call a model.
@@ -135,12 +186,14 @@ try {
     authenticatedRun: { id: runId, state: persisted.status, events: persisted.events.map(event => event.state) },
     cancellation: { id: cancelRunId, state: cancelledRun.status, events: cancelledRun.events.map(event => event.state) },
     retry: { id: retryRunId, parentRunId: retried.parentRunId, retryCount: retried.retryCount, state: retried.status },
+    rag: { documentId, title: "DHARM Phase 1 E2E Evidence", sourceName: "phase1-e2e.txt", crossTenantResults: crossTenant.results.length },
   }, null, 2));
 } finally {
-  await admin.query("DELETE FROM dharm_agent_runs WHERE user_id=$1 AND tenant_id=$2", [userId, tenantId]).catch(() => {});
-  await admin.query("DELETE FROM orion_auth_sessions WHERE user_id=$1", [userId]).catch(() => {});
-  await admin.query("DELETE FROM orion_tenant_memberships WHERE user_id=$1", [userId]).catch(() => {});
-  await admin.query("DELETE FROM orion_tenants WHERE id=$1", [tenantId]).catch(() => {});
-  await admin.query("DELETE FROM orion_users WHERE id=$1", [userId]).catch(() => {});
+  await admin.query("DELETE FROM dharm_agent_runs WHERE user_id IN ($1,$2) AND tenant_id IN ($3,$4)", [userId, otherUserId, tenantId, otherTenantId]).catch(() => {});
+  await admin.query("DELETE FROM dharm_knowledge_documents WHERE id=$1", [documentId]).catch(() => {});
+  await admin.query("DELETE FROM orion_auth_sessions WHERE user_id IN ($1,$2)", [userId, otherUserId]).catch(() => {});
+  await admin.query("DELETE FROM orion_tenant_memberships WHERE user_id IN ($1,$2)", [userId, otherUserId]).catch(() => {});
+  await admin.query("DELETE FROM orion_tenants WHERE id IN ($1,$2)", [tenantId, otherTenantId]).catch(() => {});
+  await admin.query("DELETE FROM orion_users WHERE id IN ($1,$2)", [userId, otherUserId]).catch(() => {});
   await admin.end();
 }
