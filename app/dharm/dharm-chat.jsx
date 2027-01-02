@@ -140,7 +140,7 @@ const STARTER_PROMPTS = [
   "Research a topic and separate facts from assumptions",
 ];
 
-function readSseData(buffer, onText, onStatus = () => {}) {
+function readSseData(buffer, onText, onStatus = () => {}, onTask = () => {}) {
   const frames = buffer.split("\n\n");
   const remainder = frames.pop() || "";
   for (const frame of frames) {
@@ -153,6 +153,7 @@ function readSseData(buffer, onText, onStatus = () => {}) {
       const delta = parsed?.choices?.[0]?.delta?.content;
       if (typeof delta === "string" && delta) onText(delta);
       if (parsed?.orion_status && typeof parsed.orion_status.detail === "string") onStatus(parsed.orion_status);
+      if (parsed?.dharm_task && typeof parsed.dharm_task.runId === "string") onTask(parsed.dharm_task);
     } catch {
       // Ignore malformed provider frames; the stream remains open.
     }
@@ -173,9 +174,13 @@ export default function DharmChat() {
   const [voiceDraft, setVoiceDraft] = useState(false);
   const [voiceSupported, setVoiceSupported] = useState(false);
   const [agentStatus, setAgentStatus] = useState("");
+  const [retryableRunId, setRetryableRunId] = useState("");
+  const [retryableMessage, setRetryableMessage] = useState("");
   const abortRef = useRef(null);
   const bottomRef = useRef(null);
   const voiceInputAdapterRef = useRef(null);
+  const activeRunIdRef = useRef(null);
+  const activeRunDurableRef = useRef(false);
   const shouldAutoScrollRef = useRef(true);
 
   useEffect(() => {
@@ -254,10 +259,11 @@ export default function DharmChat() {
     return () => { active = false; };
   }, []);
 
-  async function sendMessage(value = input) {
-    const message = value.trim();
+  async function sendMessage(value = input, options = {}) {
+    const message = typeof value === "string" ? value.trim() : "";
     if (!message || busy) return;
-    const voiceRoute = voiceDraft ? routeDharmVoiceCommand(message) : null;
+    const retryOfRunId = typeof options.retryOfRunId === "string" ? options.retryOfRunId : null;
+    const voiceRoute = !retryOfRunId && voiceDraft ? routeDharmVoiceCommand(message) : null;
     if (voiceRoute?.route === "clarify") {
       setError("Voice command स्पष्ट नहीं है। Transcript को edit करें या अपना सवाल टाइप करें।");
       return;
@@ -270,9 +276,13 @@ export default function DharmChat() {
       window.location.href = "/dharm/workspace";
       return;
     }
-    const useAgentMode = agentMode || voiceRoute?.route === "agent";
-    if (voiceRoute?.route === "agent" && !agentMode) setAgentMode(true);
+    const useAgentMode = Boolean(retryOfRunId) || agentMode || voiceRoute?.route === "agent";
+    if (useAgentMode && !agentMode) setAgentMode(true);
     setVoiceDraft(false);
+    setRetryableRunId("");
+    setRetryableMessage(message);
+    activeRunIdRef.current = null;
+    activeRunDurableRef.current = false;
     const history = messages.slice(-20).map(({ role, content }) => ({ role, content }));
     setMessages((current) => [...current, { role: "user", content: message }, { role: "assistant", content: "" }]);
     setInput("");
@@ -283,16 +293,23 @@ export default function DharmChat() {
     abortRef.current = controller;
 
     try {
-      const response = await fetch(useAgentMode ? "/api/dharm/agent" : "/api/dharm/chat", {
+      const requestBody = { message, messages: history, taskMode: useAgentMode ? "agent" : "chat" };
+      if (retryOfRunId) requestBody.retryOfRunId = retryOfRunId;
+      const endpoint = retryOfRunId
+        ? "/api/v1/agents/runs/" + encodeURIComponent(retryOfRunId) + "/retry"
+        : useAgentMode ? "/api/dharm/agent" : "/api/dharm/chat";
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-        body: JSON.stringify({ message, messages: history, taskMode: useAgentMode ? "agent" : "chat" }),
+        body: JSON.stringify(requestBody),
         signal: controller.signal,
         cache: "no-store",
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
-        throw new Error(payload.error || "DHARM AI could not accept this request. Please try again.");
+        const requestError = new Error(payload.error || "DHARM AI could not accept this request. Please try again.");
+        requestError.status = response.status;
+        throw requestError;
       }
       if (!response.body) throw new Error("The chat stream is unavailable. Please retry.");
       const reader = response.body.getReader();
@@ -307,16 +324,40 @@ export default function DharmChat() {
         });
       };
       const updateStatus = (status) => setAgentStatus(status.detail);
+      const updateTask = (event) => {
+        if (event.durable !== true || typeof event.runId !== "string") return;
+        activeRunIdRef.current = event.runId;
+        activeRunDurableRef.current = true;
+        if (event.state === "failed" || event.state === "cancelled") {
+          setRetryableRunId(event.runId);
+          setRetryableMessage(message);
+        } else if (event.state === "completed") {
+          setRetryableRunId("");
+          setRetryableMessage("");
+        }
+      };
       while (true) {
-        const { value, done } = await reader.read();
+        const { value: chunk, done } = await reader.read();
         if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        buffer = readSseData(buffer, appendDelta, updateStatus);
+        buffer += decoder.decode(chunk, { stream: true });
+        buffer = readSseData(buffer, appendDelta, updateStatus, updateTask);
       }
       buffer += decoder.decode();
-      readSseData(buffer + "\n\n", appendDelta, updateStatus);
+      readSseData(buffer + "\n\n", appendDelta, updateStatus, updateTask);
     } catch (cause) {
-      if (cause?.name !== "AbortError") {
+      if (cause?.name === "AbortError") {
+        if (activeRunIdRef.current && activeRunDurableRef.current) {
+          setRetryableRunId(activeRunIdRef.current);
+          setRetryableMessage(message);
+        }
+      } else {
+        if (retryOfRunId && cause?.status !== 409) {
+          setRetryableRunId(retryOfRunId);
+          setRetryableMessage(message);
+        } else if (cause?.status === 409) {
+          setRetryableRunId("");
+          setRetryableMessage("");
+        }
         setError(cause?.message || "Something went wrong. Please try again.");
         setMessages((current) => current.map((item, index) =>
           index === current.length - 1 && item.role === "assistant" && !item.content
@@ -328,10 +369,11 @@ export default function DharmChat() {
       setBusy(false);
       setAgentStatus("");
       abortRef.current = null;
+      activeRunIdRef.current = null;
+      activeRunDurableRef.current = false;
       if (shouldAutoScrollRef.current) bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
     }
   }
-
   function toggleVoiceInput() {
     const adapter = voiceInputAdapterRef.current;
     if (!adapter?.supported) {
