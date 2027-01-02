@@ -1,6 +1,7 @@
 "use client";
 
 import { createElement, useEffect, useRef, useState } from "react";
+import { truncateByGrapheme } from "../../lib/dharm-message-preview.mjs";
 
 
 function renderInlineMarkdown(text, keyPrefix = "inline") {
@@ -160,6 +161,7 @@ function readSseData(buffer, onText, onStatus = () => {}) {
 
 export default function DharmChat() {
   const [messages, setMessages] = useState([]);
+  const [expandedMessages, setExpandedMessages] = useState(() => new Set());
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [agentMode, setAgentMode] = useState(false);
@@ -385,7 +387,22 @@ export default function DharmChat() {
                 <div className="dharm-avatar">{item.role === "user" ? "You" : "D"}</div>
                 <div className="dharm-message-body">
                   <strong>{item.role === "user" ? "You" : "DHARM AI"}</strong>
-                  <div className="dharm-markdown">{item.content ? renderMarkdown(item.content) : (busy ? <p>Thinking…</p> : null)}{item.role === "assistant" && busy && agentMode && agentStatus ? <p className="dharm-agent-status" role="status" aria-live="polite">✦ {agentStatus}</p> : null}</div>
+                  <div className="dharm-markdown">
+                    {item.content ? (() => {
+                      const expanded = expandedMessages.has(index);
+                      const preview = item.role === "user" ? truncateByGrapheme(item.content, 900) : { text: item.content, truncated: false };
+                      const visibleText = preview.truncated && !expanded ? preview.text + "…" : item.content;
+                      return <>
+                        {renderMarkdown(visibleText)}
+                        {preview.truncated ? <button type="button" className="dharm-message-toggle" aria-expanded={expanded} onClick={() => setExpandedMessages((current) => {
+                          const next = new Set(current);
+                          if (next.has(index)) next.delete(index); else next.add(index);
+                          return next;
+                        })}>{expanded ? "Show less" : "Show more"}</button> : null}
+                      </>;
+                    })() : (busy ? <p>Thinking…</p> : null)}
+                    {item.role === "assistant" && busy && agentMode && agentStatus ? <p className="dharm-agent-status" role="status" aria-live="polite">✦ {agentStatus}</p> : null}
+                  </div>
                 </div>
               </article>
             ))}
@@ -460,6 +477,7 @@ export default function DharmChat() {
         .dharm-markdown h1 { font-size:22px; } .dharm-markdown h2 { font-size:19px; } .dharm-markdown h3 { font-size:16px; }
         .dharm-markdown ul,.dharm-markdown ol { margin:8px 0 14px; padding-left:24px; }
         .dharm-markdown li { margin:5px 0; padding-left:3px; }
+        .dharm-message-toggle { display:inline-flex; margin-top:8px; padding:5px 10px; border:1px solid #d9e6df; border-radius:999px; background:#fff; color:#176b54; font:600 12px Arial,Helvetica,sans-serif; cursor:pointer; }
         .dharm-markdown pre { overflow-x:auto; padding:13px; border-radius:12px; background:#f4f7f5; color:#23352c; font-size:13px; line-height:1.6; }
         .dharm-markdown .dharm-inline-code { padding:2px 5px; border-radius:5px; background:#eef3f0; font-size:.9em; }
         .dharm-content,.dharm-thread,.dharm-message,.dharm-message-body { min-width:0; max-width:100%; }
