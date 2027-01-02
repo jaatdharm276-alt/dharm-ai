@@ -169,6 +169,7 @@ export default function DharmChat() {
   const [error, setError] = useState("");
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [voiceListening, setVoiceListening] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState("idle");
   const [voiceDraft, setVoiceDraft] = useState(false);
   const [voiceSupported, setVoiceSupported] = useState(false);
   const [agentStatus, setAgentStatus] = useState("");
@@ -213,13 +214,15 @@ export default function DharmChat() {
       language: navigator.language || "hi-IN",
       onTranscript: (transcript) => {
         setVoiceDraft(true);
+        setVoiceStatus("transcribing");
         setInput((current) => {
         const prefix = current.trim();
         return prefix ? prefix + " " + transcript : transcript;
         });
       },
-      onState: (state) => setVoiceListening(state === "listening"),
+      onState: (state) => { setVoiceListening(state === "listening"); setVoiceStatus(state); },
       onError: (code) => {
+        setVoiceStatus(code === "aborted" ? "cancelled" : code === "no-speech" ? "idle" : "error");
         if (code !== "aborted" && code !== "no-speech") {
           setError("Voice input failed: " + code + ". You can type your message instead.");
         }
@@ -337,13 +340,14 @@ export default function DharmChat() {
     }
     if (voiceListening) {
       const result = adapter.stop();
-      if (!result.ok) setVoiceListening(false);
+      if (!result.ok) { setVoiceListening(false); setVoiceStatus("error"); }
       return;
     }
     setError("");
     const result = adapter.start();
     if (!result.ok && result.reason !== "already_active") {
       setVoiceListening(false);
+      setVoiceStatus("error");
       if (result.reason === "unsupported") {
         setError("Voice input is not supported in this browser. Please type your message.");
       }
@@ -425,6 +429,7 @@ export default function DharmChat() {
           />
           <div className="dharm-composer-bottom">
             <span>Enter to send · Shift + Enter for a new line · History saved on this device</span>
+            <span className="dharm-voice-state" aria-live="polite">{voiceStatus === "listening" ? "Listening…" : voiceStatus === "transcribing" ? "Transcribing…" : voiceStatus === "cancelled" ? "Voice input cancelled" : voiceStatus === "error" ? "Voice input error" : ""}</span>
             <div className="dharm-composer-actions">
               <button type="button" className="dharm-mic-button" onClick={toggleVoiceInput} disabled={!voiceSupported || busy} aria-label={voiceListening ? "Stop voice input" : "Start voice input"} aria-pressed={voiceListening} title={voiceSupported ? (voiceListening ? "Stop voice input" : "Speak your message") : "Voice input is not supported in this browser"}>{voiceListening ? "■" : "🎙️"}</button>
               <button type="submit" disabled={busy || !input.trim()} aria-label="Send message">{busy ? "…" : "↑"}</button>
@@ -488,6 +493,7 @@ export default function DharmChat() {
         .dharm-composer-bottom { display:flex; align-items:center; justify-content:space-between; gap:12px; color:#9aa69f; font-size:11px; }
         .dharm-composer-bottom button { width:38px; height:38px; border:0; border-radius:13px; background:#176b54; color:white; font-size:24px; cursor:pointer; }
         .dharm-composer-bottom button:disabled { opacity:.4; cursor:not-allowed; }
+        .dharm-voice-state { color:#64736b; font-size:12px; }
         .dharm-composer-actions { display:flex; align-items:center; gap:8px; flex:0 0 auto; }
         .dharm-composer-actions .dharm-mic-button { width:38px; height:38px; border:1px solid #dce8e1; border-radius:13px; background:#f5faf7; color:#176b54; font-size:17px; cursor:pointer; }
         .dharm-composer-actions .dharm-mic-button[aria-pressed="true"] { background:#fff0ef; color:#b42318; border-color:#f3c4bf; }
