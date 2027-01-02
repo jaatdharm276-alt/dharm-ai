@@ -134,7 +134,9 @@ export async function GET(request) {
   } catch (error) {
     if (error instanceof TypeError || error instanceof RangeError) return json({ error: error.message }, 400);
     console.error("DHARM Knowledge retrieval unavailable:", {
+      name: String(error?.name || "Error").slice(0, 40),
       code: String(error?.code || "KNOWLEDGE_RETRIEVAL_UNAVAILABLE").slice(0, 80),
+      message: String(error?.message || "No diagnostic message").replace(/[\\r\\n]+/g, " ").slice(0, 180),
     });
     return json({ error: "DHARM Knowledge retrieval is temporarily unavailable." }, 503);
   }
