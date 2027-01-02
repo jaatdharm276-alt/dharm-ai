@@ -158,6 +158,14 @@ const protectedRunResponse = await fetch("http://127.0.0.1:3000/api/v1/agents/ru
 if (protectedRunResponse.status !== 401) {
   throw new Error("Versioned Agent run status endpoint must deny unauthenticated access; received HTTP " + protectedRunResponse.status);
 }
+const invalidRetryResponse = await fetch("http://127.0.0.1:3000/api/v1/agents/runs/not-a-uuid/retry", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ message: "retry test" }),
+});
+if (invalidRetryResponse.status !== 400) {
+  throw new Error("Versioned Agent retry endpoint must reject malformed run IDs; received HTTP " + invalidRetryResponse.status);
+}
 const protectedRetrievalResponse = await fetch("http://127.0.0.1:3000/api/v1/retrieval/query", {
   method: "POST",
   headers: { "Content-Type": "application/json" },
