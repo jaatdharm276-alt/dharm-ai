@@ -11,6 +11,14 @@ test("durable Agent runs are bound to active tenant membership", () => {
   assert.match(sql, /status IN \('created','planning','running','verifying','completed','cancelled','failed'\)/);
 });
 
+test("Agent retry lineage is tenant-bound and capped at three attempts", () => {
+  assert.match(sql, /parent_run_id uuid/);
+  assert.match(sql, /retry_count smallint NOT NULL DEFAULT 0 CHECK \(retry_count BETWEEN 0 AND 3\)/);
+  assert.match(sql, /FOREIGN KEY \(parent_run_id, user_id, tenant_id\)/);
+  assert.match(sql, /ON DELETE CASCADE/);
+  assert.match(sql, /parent_run_id IS NULL AND retry_count = 0/);
+});
+
 test("Agent run events are ordered, tenant-scoped and terminal-event constrained", () => {
   assert.match(sql, /CREATE TABLE IF NOT EXISTS dharm_agent_run_events/);
   assert.match(sql, /UNIQUE \(run_id, sequence\)/);
