@@ -1334,7 +1334,6 @@ async function runAgent(body, request, brand = "ORION AI") {
         const directLifecycle = isDharm ? createAgentTaskLifecycle({
           runId: durableRun?.id || randomUUID(),
           onEvent: event => {
-            emit({ dharm_task: { ...event, durable: Boolean(durableRun) } });
             if (durableRunStore && durableRun) {
               persistenceQueue = persistenceQueue.then(async () => {
                 const persisted = await durableRunStore.transitionRun(
@@ -1344,6 +1343,9 @@ async function runAgent(body, request, brand = "ORION AI") {
                 if (!persisted.ok) throw new Error("Agent lifecycle persistence rejected: " + persisted.reason);
               }).catch(error => { persistenceError = error; });
             }
+            // Queue the durable event before writing to the client stream: a
+            // disconnected browser must never suppress server-side persistence.
+            try { emit({ dharm_task: { ...event, durable: Boolean(durableRun) } }); } catch { /* Client disconnected; persistence continues. */ }
           },
         }) : null;
         const emitStatus = (stage, detail) => {
@@ -1540,7 +1542,6 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
       const taskLifecycle = isDharm ? createAgentTaskLifecycle({
         runId: taskRunId,
         onEvent: (event) => {
-          emit({ dharm_task: { ...event, durable: Boolean(durableRun) } });
           if (durableRunStore && durableRun) {
             persistenceQueue = persistenceQueue.then(async () => {
               const persisted = await durableRunStore.transitionRun(
@@ -1555,6 +1556,8 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
               persistenceError = error;
             });
           }
+          // Persist first so a disconnected stream cannot erase task history.
+          try { emit({ dharm_task: { ...event, durable: Boolean(durableRun) } }); } catch { /* Client disconnected; persistence continues. */ }
         },
       }) : null;
       const emitStatus = (stage, detail) => {
