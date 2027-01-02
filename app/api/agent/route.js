@@ -1266,6 +1266,25 @@ async function runAgent(body, request, brand = "ORION AI") {
   const collectedToolResults = [];
   let lastDraft = "";
 
+  let durableRun = null;
+  let durableRunStore = null;
+  if (isDharm && requestContext?.ok) {
+    try {
+      durableRunStore = createPostgresAgentRunStore({ pool: getOrionDatabase() });
+      durableRun = await durableRunStore.createRun(trustedIdentity, {
+        requestId: requestContext.context.requestId,
+        taskMode: "agent",
+      });
+      if (!durableRun?.id) throw new Error("Durable Agent run creation returned no record.");
+      context.durableRunId = durableRun.id;
+    } catch (error) {
+      console.error("DHARM Agent durable run creation failed:", {
+        code: String(error?.code || "AGENT_RUN_STORE_UNAVAILABLE").slice(0, 80),
+      });
+      return errorResponse("DHARM AI Agent task storage is temporarily unavailable. Please retry shortly.", 503);
+    }
+  }
+
   // A direct, explicit web-search request does not need an LLM planning round.
   // Run the bounded search tool first and return its cited evidence directly;
   // this also keeps the search capability usable during model-provider 429s.
@@ -1279,7 +1298,42 @@ async function runAgent(body, request, brand = "ORION AI") {
     const stream = new ReadableStream({
       start(controller) {
         const emit = (payload) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
-        const emitStatus = (stage, detail) => emit({ orion_status: { stage, detail, timestamp: Date.now() } });
+        let persistenceError = null;
+        let persistenceQueue = Promise.resolve();
+        const directLifecycle = isDharm ? createAgentTaskLifecycle({
+          runId: durableRun?.id || randomUUID(),
+          onEvent: event => {
+            emit({ dharm_task: event });
+            if (durableRunStore && durableRun) {
+              persistenceQueue = persistenceQueue.then(async () => {
+                const persisted = await durableRunStore.transitionRun(
+                  trustedIdentity, durableRun.id, event.state, event.detail,
+                  event.state === "failed" ? "AGENT_RUN_FAILED" : null,
+                );
+                if (!persisted.ok) throw new Error("Agent lifecycle persistence rejected: " + persisted.reason);
+              }).catch(error => { persistenceError = error; });
+            }
+          },
+        }) : null;
+        const emitStatus = (stage, detail) => {
+          if (directLifecycle) {
+            const current = directLifecycle.snapshot().state;
+            if (stage === "planning_done" && current === "created") {
+              directLifecycle.transition("planning", "Direct search plan");
+              directLifecycle.transition("running", detail);
+            } else if (stage === "verification" && current === "running") {
+              directLifecycle.transition("verifying", detail);
+            } else if (stage === "complete") {
+              if (current === "running") directLifecycle.transition("verifying", "Final response gate");
+              if (directLifecycle.snapshot().state === "verifying") directLifecycle.complete(detail);
+            } else if (stage === "partial_recovery") {
+              directLifecycle.fail(detail);
+            } else if (stage === "cancelled") {
+              directLifecycle.cancel(detail);
+            }
+          }
+          emit({ orion_status: { stage, detail, timestamp: Date.now() } });
+        };
         const emitText = (value) => {
           for (const chunk of String(value).match(/[\s\S]{1,72}/g) || [""]) {
             emit({ choices: [{ delta: { content: chunk } }] });
@@ -1311,11 +1365,21 @@ async function runAgent(body, request, brand = "ORION AI") {
               emitStatus("cancelled", "काम रोक दिया गया");
               return;
             }
-            console.error("ORION direct web search failed:", error);
+            console.error(isDharm ? "DHARM direct web search failed:" : "ORION direct web search failed:", error);
             emitStatus("tool_error", "वेब खोज पूरी नहीं हो सकी");
             emitStatus("partial_recovery", "वेब स्रोत उपलब्ध नहीं हुए — कोई अप्रमाणित लिंक नहीं दिया गया");
             emitText("इस समय वेब खोज सेवा उपलब्ध नहीं है। बिना सत्यापित स्रोत के मैं कोई लिंक नहीं बताऊँगा। कृपया थोड़ी देर बाद दोबारा प्रयास करें।");
           } finally {
+            if (directLifecycle && !directLifecycle.snapshot().terminal) {
+              directLifecycle.fail("Direct search ended without a verified terminal result");
+            }
+            await persistenceQueue;
+            if (persistenceError) {
+              console.error("DHARM Agent lifecycle persistence failed:", {
+                code: String(persistenceError?.code || "AGENT_RUN_EVENT_PERSISTENCE_FAILED").slice(0, 80),
+              });
+              emit({ dharm_task_persistence_error: { runId: durableRun?.id || null } });
+            }
             emit({ done: true });
             controller.close();
           }
@@ -1433,25 +1497,6 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
       }),
       partial: true,
     };
-  }
-
-  let durableRun = null;
-  let durableRunStore = null;
-  if (isDharm && requestContext?.ok) {
-    try {
-      durableRunStore = createPostgresAgentRunStore({ pool: getOrionDatabase() });
-      durableRun = await durableRunStore.createRun(trustedIdentity, {
-        requestId: requestContext.context.requestId,
-        taskMode: "agent",
-      });
-      if (!durableRun?.id) throw new Error("Durable Agent run creation returned no record.");
-      context.durableRunId = durableRun.id;
-    } catch (error) {
-      console.error("DHARM Agent durable run creation failed:", {
-        code: String(error?.code || "AGENT_RUN_STORE_UNAVAILABLE").slice(0, 80),
-      });
-      return errorResponse("DHARM AI Agent task storage is temporarily unavailable. Please retry shortly.", 503);
-    }
   }
 
   const encoder = new TextEncoder();
