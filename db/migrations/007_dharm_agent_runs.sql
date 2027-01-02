@@ -16,15 +16,23 @@ CREATE TABLE IF NOT EXISTS dharm_agent_runs (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   completed_at timestamptz,
+  parent_run_id uuid,
+  retry_count smallint NOT NULL DEFAULT 0 CHECK (retry_count BETWEEN 0 AND 3),
   FOREIGN KEY (user_id, tenant_id)
     REFERENCES orion_tenant_memberships (user_id, tenant_id) ON DELETE RESTRICT,
   UNIQUE (id, user_id, tenant_id),
+  FOREIGN KEY (parent_run_id, user_id, tenant_id)
+    REFERENCES dharm_agent_runs (id, user_id, tenant_id) ON DELETE RESTRICT,
   UNIQUE (user_id, tenant_id, request_id),
+  CHECK ((parent_run_id IS NULL AND retry_count = 0) OR (parent_run_id IS NOT NULL AND retry_count > 0)),
+  CHECK (parent_run_id IS NULL OR parent_run_id <> id),
   CHECK ((status IN ('completed','cancelled','failed')) = (completed_at IS NOT NULL)),
   CHECK (failure_code IS NULL OR failure_code ~ '^[A-Z0-9_-]{1,80}$')
 );
 CREATE INDEX IF NOT EXISTS dharm_agent_runs_user_timeline_idx
   ON dharm_agent_runs (user_id, tenant_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS dharm_agent_runs_parent_idx
+  ON dharm_agent_runs (parent_run_id) WHERE parent_run_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS dharm_agent_runs_active_idx
   ON dharm_agent_runs (tenant_id, status, updated_at)
   WHERE status IN ('created','planning','running','verifying');
