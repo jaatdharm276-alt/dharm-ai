@@ -31,6 +31,7 @@ test("speech normalization removes code blocks and URLs and bounds output", () =
   const normalized = normalizeDharmSpeechText("उत्तर **ठीक** है https://example.com ```js\nsecret()\n```");
   assert.equal(normalized.includes("https://"), false);
   assert.equal(normalized.includes("secret()"), false);
+  assert.equal(normalizeDharmSpeechText("Run `dangerousCode()` now").includes("dangerousCode"), false);
   assert.equal(normalized.includes("उत्तर"), true);
   assert.equal(normalizeDharmSpeechText("x".repeat(7000)).length, 6000);
   assert.equal(normalizeDharmSpeechText("   "), "");
