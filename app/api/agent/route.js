@@ -194,7 +194,7 @@ const DHARM_TOOL_DEFINITIONS = [
     type: "function",
     function: {
       name: "run_code",
-      description: "Run a bounded Python or JavaScript snippet in Wandbox's separate remote sandbox. Never send passwords, API keys, private files, or sensitive source code. Available only when the server owner enables DHARM_ENABLE_CODE_EXECUTION.",
+      description: "Run a bounded Python or JavaScript snippet in an isolated remote sandbox. Never send passwords, API keys, private files, or sensitive source code. Available only when the server owner enables DHARM_ENABLE_CODE_EXECUTION.",
       parameters: {
         type: "object",
         properties: {
