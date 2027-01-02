@@ -56,6 +56,24 @@ export default function DharmWorkspacePage() {
     finally { setBusy(false); }
   }
 
+  async function importToKnowledge(pathname) {
+    setBusy(true); setNotice("");
+    try {
+      const response = await fetch("/api/dharm/knowledge/import-workspace", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pathname }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Could not import this file into DHARM Knowledge.");
+      setNotice("Knowledge import complete: " + data.document.title + " · " + data.document.chunkCount + " searchable chunk(s). You can now ask DHARM AI about this document.");
+    } catch (error) {
+      setNotice(error.message || "Knowledge import failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function removeFile(pathname) {
     if (!window.confirm("Delete this file from your private DHARM AI workspace?")) return;
     setBusy(true); setNotice("");
@@ -92,6 +110,7 @@ export default function DharmWorkspacePage() {
             <div style={{ minWidth: 0, flex: "1 1 180px" }}><div style={{ fontWeight: 700, overflowWrap: "anywhere" }}>{name}</div><div style={styles.muted}>{(file.size / 1024).toFixed(1)} KB · {new Date(file.uploadedAt).toLocaleString()}</div></div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <a style={styles.button} href={"/api/workspace/files/download?pathname=" + encodeURIComponent(file.pathname)}>Download</a>
+              <button type="button" style={styles.button} onClick={() => importToKnowledge(file.pathname)} disabled={busy}>Import to DHARM Knowledge</button>
               <button type="button" style={styles.button} onClick={() => removeFile(file.pathname)} disabled={busy}>Delete</button>
             </div>
           </div>;
