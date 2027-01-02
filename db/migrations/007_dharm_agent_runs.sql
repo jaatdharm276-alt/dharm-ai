@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS dharm_agent_runs (
     REFERENCES orion_tenant_memberships (user_id, tenant_id) ON DELETE RESTRICT,
   UNIQUE (id, user_id, tenant_id),
   FOREIGN KEY (parent_run_id, user_id, tenant_id)
-    REFERENCES dharm_agent_runs (id, user_id, tenant_id) ON DELETE RESTRICT,
+    REFERENCES dharm_agent_runs (id, user_id, tenant_id) ON DELETE CASCADE,
   UNIQUE (user_id, tenant_id, request_id),
   CHECK ((parent_run_id IS NULL AND retry_count = 0) OR (parent_run_id IS NOT NULL AND retry_count > 0)),
   CHECK (parent_run_id IS NULL OR parent_run_id <> id),
