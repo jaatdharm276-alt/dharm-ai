@@ -11,6 +11,10 @@ export async function POST(request, context) {
   if (!UUID.test(runId)) {
     return Response.json({ error: "A valid Agent run ID is required." }, { status: 400 });
   }
+  const contentType = request.headers.get("content-type") || "";
+  if (!contentType.toLowerCase().includes("application/json")) {
+    return Response.json({ error: "Content-Type must be application/json." }, { status: 415 });
+  }
   const declaredLength = Number(request.headers.get("content-length") || 0);
   if (declaredLength > MAX_RETRY_BODY_BYTES) {
     return Response.json({ error: "Retry request is too large." }, { status: 413 });
