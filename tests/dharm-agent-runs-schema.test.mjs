@@ -16,6 +16,7 @@ test("Agent retry lineage is tenant-bound and capped at three attempts", () => {
   assert.match(sql, /retry_count smallint NOT NULL DEFAULT 0 CHECK \(retry_count BETWEEN 0 AND 3\)/);
   assert.match(sql, /FOREIGN KEY \(parent_run_id, user_id, tenant_id\)/);
   assert.match(sql, /ON DELETE CASCADE/);
+  assert.match(sql, /CREATE UNIQUE INDEX IF NOT EXISTS dharm_agent_runs_one_retry_per_parent_idx/);
   assert.match(sql, /parent_run_id IS NULL AND retry_count = 0/);
 });
 
