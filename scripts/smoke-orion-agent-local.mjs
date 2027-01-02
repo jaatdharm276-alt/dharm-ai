@@ -130,7 +130,7 @@ if (!versionedCapabilitiesResponse.ok) throw new Error("Versioned DHARM capabili
 const versionedCapabilities = await versionedCapabilitiesResponse.json();
 if (versionedCapabilities.product !== "DHARM AI" ||
     versionedCapabilities.capabilities?.voice_input?.status !== "browser_native_push_to_talk" ||
-    versionedCapabilities.capabilities?.voice_output?.status !== "unavailable") {
+    versionedCapabilities.capabilities?.voice_output?.status !== "browser_native") {
   throw new Error("Versioned DHARM capabilities returned inaccurate voice availability.");
 }
 
