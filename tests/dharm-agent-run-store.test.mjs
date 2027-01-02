@@ -148,10 +148,15 @@ test("createRetryRun refuses active or missing parent runs", async () => {
     parentRunId: runId,
     requestId: "retry_1234567890123456",
   })).reason, "parent_run_not_retryable");
-  assert.equal((await store.createRetryRun(identity, {
+  const missingPool = mockPool(async sql => {
+    if (sql.includes("SELECT id::text AS id,status,retry_count")) return { rows: [], rowCount: 0 };
+    return { rows: [], rowCount: 0 };
+  });
+  const missingStore = createPostgresAgentRunStore({ pool: missingPool.pool });
+  assert.equal((await missingStore.createRetryRun(identity, {
     parentRunId: "00000000-0000-4000-8000-000000000098",
     requestId: "retry_1234567890123457",
-  })).reason, "parent_run_not_retryable");
+  })).reason, "parent_run_not_found");
 });
 
 test("createRetryRun enforces the three-attempt ceiling", async () => {
