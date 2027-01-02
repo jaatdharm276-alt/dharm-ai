@@ -401,6 +401,34 @@ export default function DharmChat() {
       if (shouldAutoScrollRef.current) bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
     }
   }
+  async function stopCurrentTask() {
+    const runId = activeRunIdRef.current;
+    const isDurable = activeRunDurableRef.current;
+    if (isDurable && runId) {
+      try {
+        const response = await fetch("/api/dharm/agent/runs/" + encodeURIComponent(runId) + "/cancel", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason: "user_stop" }),
+          cache: "no-store",
+          keepalive: true,
+        });
+        if (response.ok) {
+          setRetryableRunId(runId);
+          setRetryableMessage(current => current || input.trim());
+          setAgentStatus("काम रोक दिया गया — task status सुरक्षित है");
+        } else if (response.status === 401) {
+          setError("Task रोकने की पुष्टि नहीं हुई: दोबारा sign in करें और task status जाँचें।");
+        } else if (response.status !== 409 && response.status !== 404) {
+          setError("Task cancellation database में confirm नहीं हो सकी। Status refresh करें।");
+        }
+      } catch {
+        setError("Task cancellation server तक नहीं पहुँच सकी। Status refresh करें।");
+      }
+    }
+    abortRef.current?.abort();
+  }
+
   function toggleVoiceOutput() {
     const adapter = voiceOutputAdapterRef.current;
     if (!adapter?.supported) {
@@ -535,7 +563,7 @@ export default function DharmChat() {
             <div className="dharm-composer-actions">
               <button type="button" className="dharm-tts-button" onClick={toggleVoiceOutput} disabled={!voiceOutputSupported || !latestAssistantText || busy} aria-label={voiceOutputStatus === "speaking" ? "Stop speech playback" : "Read latest answer aloud"} title={voiceOutputSupported ? "Read latest answer aloud" : "Device voice playback is unavailable"}>{voiceOutputStatus === "speaking" ? "■" : "🔊"}</button>
               <button type="button" className="dharm-mic-button" onClick={toggleVoiceInput} disabled={!voiceSupported || busy} aria-label={voiceListening ? "Stop voice input" : "Start voice input"} aria-pressed={voiceListening} title={voiceSupported ? (voiceListening ? "Stop voice input" : "Speak your message") : "Voice input is not supported in this browser"}>{voiceListening ? "■" : "🎙️"}</button>
-              {busy ? <button type="button" className="dharm-stop-button" onClick={() => abortRef.current?.abort()} aria-label="Stop current task" title="Stop current task">■</button> : <button type="submit" disabled={!input.trim()} aria-label="Send message">↑</button>}
+              {busy ? <button type="button" className="dharm-stop-button" onClick={stopCurrentTask} aria-label="Stop current task" title="Stop current task">■</button> : <button type="submit" disabled={!input.trim()} aria-label="Send message">↑</button>}
             </div>
           </div>
         </form>
