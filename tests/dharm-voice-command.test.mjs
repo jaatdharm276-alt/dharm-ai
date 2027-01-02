@@ -43,4 +43,5 @@ test("routes voice commands to governed Chat, Agent, workspace or confirmation b
   assert.equal(sensitive.route, "confirmation");
   assert.equal(sensitive.requiresVisualConfirmation, true);
   assert.equal(routeDharmVoiceCommand(" ").route, "clarify");
+  assert.equal(routeDharmVoiceCommand({ command: "delete my account" }).route, "clarify");
 });
