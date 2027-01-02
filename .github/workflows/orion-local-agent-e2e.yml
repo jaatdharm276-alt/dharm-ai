@@ -144,6 +144,7 @@ jobs:
       - name: Verify authenticated Agent creation, cancellation, status and retry persistence
         env:
           ORION_TEST_DATABASE_URL: postgres://dharm_test:test_only_password@127.0.0.1:5432/dharm_test
+          DHARM_E2E_RUNTIME_DATABASE_URL: postgres://dharm_runtime:test_only_runtime_password@127.0.0.1:5432/dharm_test
           DHARM_E2E_BASE_URL: http://127.0.0.1:3000
         run: node scripts/smoke-dharm-agent-runs-authenticated.mjs
 
