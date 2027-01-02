@@ -34,7 +34,7 @@ CREATE INDEX IF NOT EXISTS dharm_agent_runs_user_timeline_idx
 CREATE OR REPLACE FUNCTION dharm_guard_agent_run_immutable_fields()
 RETURNS trigger
 LANGUAGE plpgsql
-AS $
+AS $function$
 BEGIN
   IF NEW.id IS DISTINCT FROM OLD.id
      OR NEW.user_id IS DISTINCT FROM OLD.user_id
@@ -49,7 +49,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$function$;
 
 DROP TRIGGER IF EXISTS dharm_agent_runs_immutable_fields ON dharm_agent_runs;
 CREATE TRIGGER dharm_agent_runs_immutable_fields
