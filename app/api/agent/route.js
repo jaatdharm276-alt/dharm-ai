@@ -1271,12 +1271,25 @@ async function runAgent(body, request, brand = "ORION AI") {
   if (isDharm && requestContext?.ok) {
     try {
       durableRunStore = createPostgresAgentRunStore({ pool: getOrionDatabase() });
-      durableRun = await durableRunStore.createRun(trustedIdentity, {
-        requestId: requestContext.context.requestId,
-        taskMode: "agent",
-      });
+      if (body.retryOfRunId !== undefined && body.retryOfRunId !== null) {
+        const retry = await durableRunStore.createRetryRun(trustedIdentity, {
+          parentRunId: body.retryOfRunId,
+          requestId: requestContext.context.requestId,
+          taskMode: "agent",
+        });
+        if (!retry.ok) {
+          return errorResponse("This Agent run cannot be retried: " + retry.reason + ".", 409);
+        }
+        durableRun = retry.run;
+      } else {
+        durableRun = await durableRunStore.createRun(trustedIdentity, {
+          requestId: requestContext.context.requestId,
+          taskMode: "agent",
+        });
+      }
       if (!durableRun?.id) throw new Error("Durable Agent run creation returned no record.");
       context.durableRunId = durableRun.id;
+      context.retryCount = durableRun.retryCount || 0;
     } catch (error) {
       console.error("DHARM Agent durable run creation failed:", {
         code: String(error?.code || "AGENT_RUN_STORE_UNAVAILABLE").slice(0, 80),
