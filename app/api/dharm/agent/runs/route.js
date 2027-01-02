@@ -38,6 +38,8 @@ export async function GET(request) {
         id: run.id,
         taskMode: run.taskMode,
         status: run.status,
+        parentRunId: run.parentRunId,
+        retryCount: run.retryCount,
         failureCode: run.failureCode,
         createdAt: run.createdAt,
         updatedAt: run.updatedAt,
