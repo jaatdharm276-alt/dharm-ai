@@ -74,6 +74,13 @@ try {
        WHERE n.nspname='public' AND c.relkind='r' AND c.relname = ANY($1::text[])`,
       [ORION_RLS_TABLES],
     );
+    const triggerRows = await client.query(
+      `SELECT t.tgname AS name
+       FROM pg_trigger t
+       JOIN pg_class c ON c.oid=t.tgrelid
+       JOIN pg_namespace n ON n.oid=c.relnamespace
+       WHERE n.nspname='public' AND c.relname='dharm_agent_runs' AND NOT t.tgisinternal`,
+    );
     const migrationRows = await client.query(
       "SELECT migration_name FROM orion_schema_migrations WHERE migration_name = ANY($1::text[])",
       [[
@@ -132,6 +139,7 @@ try {
         runtimeRoleOwnsTable: row.runtime_role_owns_table === true,
       })),
       migrations: migrationRows.rows.map(row => row.migration_name),
+      triggers: triggerRows.rows.map(row => row.name),
       vectorExtension: semantic.rows[0]?.vector_extension === true,
       semanticEmbeddingColumn: semantic.rows[0]?.semantic_embedding_column === true,
       privileges,
