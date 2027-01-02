@@ -12,14 +12,14 @@ test("Agent run status route resolves authenticated tenant context before databa
   const storeIndex = route.indexOf("const store = createPostgresAgentRunStore(");
   assert.ok(authIndex >= 0);
   assert.ok(storeIndex > authIndex);
-  assert.match(route, /if\\s*\\(!requestContext\\.ok\\)/);
-  assert.match(route, /status:\\s*401/);
+  assert.ok(route.includes("if (!requestContext.ok)"));
+  assert.ok(route.includes("status: 401"));
 });
 
 test("Agent run status route validates the run ID and disables caching", () => {
-  assert.match(route, /searchParams\\.get\\("runId"\\)/);
-  assert.match(route, /status:\\s*400/);
-  assert.match(route, /"Cache-Control":\\s*"no-store"/);
+  assert.ok(route.includes('searchParams.get("runId")'));
+  assert.ok(route.includes("status: 400"));
+  assert.ok(route.includes('"Cache-Control": "no-store"'));
 });
 
 test("Agent run status response does not disclose user or tenant identifiers", () => {
@@ -27,5 +27,5 @@ test("Agent run status response does not disclose user or tenant identifiers", (
   assert.ok(responseStart >= 0);
   const responseBody = route.slice(responseStart, route.indexOf("}, { headers:", responseStart));
   assert.doesNotMatch(responseBody, /userId|tenantId/);
-  assert.match(responseBody, /events:\\s*run\\.events/);
+  assert.ok(responseBody.includes("events: run.events"));
 });
