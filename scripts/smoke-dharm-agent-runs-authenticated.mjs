@@ -9,7 +9,7 @@ if (!adminUrl) throw new Error("ORION_TEST_DATABASE_URL is required for authenti
 const runtimeUrl = process.env.DHARM_E2E_RUNTIME_DATABASE_URL;
 if (!runtimeUrl) throw new Error("DHARM_E2E_RUNTIME_DATABASE_URL is required for runtime RLS verification.");
 const admin = new Pool({ connectionString: adminUrl, max: 1 });
-const runtime = new Pool({ connectionString: runtimeUrl, max: 1 });
+const runtime = new Pool({ connectionString: runtimeUrl, max: 2 });
 const userId = randomUUID();
 const tenantId = "dharm-e2e-" + randomUUID().replaceAll("-", "").slice(0, 20);
 const otherUserId = randomUUID();
