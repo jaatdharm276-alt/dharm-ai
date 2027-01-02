@@ -73,6 +73,12 @@ test("PostgreSQL RLS isolates durable Agent runs and events by user and tenant",
       taskMode: "agent",
     });
     assert.equal((await store.transitionRun(identityA, failedParent.id, "failed", "Initial run failed", "AGENT_RUN_FAILED")).ok, true);
+    const crossTenantRetry = await store.createRetryRun(identityB, {
+      parentRunId: failedParent.id,
+      requestId: "cross_tenant_retry_" + suffix.replaceAll("-", "").slice(0, 12),
+      taskMode: "agent",
+    });
+    assert.equal(crossTenantRetry.reason, "parent_run_not_found");
 
     let retryParent = failedParent;
     let finalRetry = null;
