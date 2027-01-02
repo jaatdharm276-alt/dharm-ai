@@ -26,6 +26,7 @@ test("versioned Agent API exposes run creation and authorized status", () => {
   assert.ok(agentRetry.includes("createAgentRun"));
   assert.ok(agentRetry.includes("retryOfRunId: runId"));
   assert.ok(agentRetry.includes("MAX_RETRY_BODY_BYTES"));
+  assert.ok(agentHandler.includes("isDharmRetryRequest && !requestContext?.ok"));
   assert.ok(agentHandler.includes('requestPath.startsWith("/api/v1/")'));
 });
 
