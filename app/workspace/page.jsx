@@ -78,6 +78,24 @@ export default function OrionWorkspacePage() {
     finally { setBusy(false); }
   }
 
+  async function importToDharmKnowledge(pathname) {
+    setBusy(true); setNotice("");
+    try {
+      const response = await fetch("/api/dharm/knowledge/import-workspace", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pathname }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not import this file into DHARM Knowledge.");
+      setNotice("Imported into DHARM Knowledge and indexed: " + data.document.title + " · " + data.document.chunkCount + " chunk(s). You can now ask Chat Mode questions about it.");
+    } catch (error) {
+      setNotice(error.message || "Import failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function removeFile(pathname) {
     if (!window.confirm("Delete this file from your ORION cloud workspace?")) return;
     setBusy(true);
@@ -123,6 +141,7 @@ export default function OrionWorkspacePage() {
             <div style={{ minWidth: 0 }}><div style={{ fontWeight: 700, overflowWrap: "anywhere" }}>{name}</div><div style={styles.muted}>{(file.size / 1024).toFixed(1)} KB · {new Date(file.uploadedAt).toLocaleString()}</div></div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <a style={styles.button} href={"/api/workspace/files/download?pathname=" + encodeURIComponent(file.pathname)}>Download</a>
+              <button style={styles.button} onClick={() => importToDharmKnowledge(file.pathname)} disabled={busy}>Import to DHARM Knowledge</button>
               <button style={styles.button} onClick={() => removeFile(file.pathname)} disabled={busy}>Delete</button>
             </div>
           </div>;
