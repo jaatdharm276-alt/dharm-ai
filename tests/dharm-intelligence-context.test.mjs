@@ -81,7 +81,7 @@ test("normalizes trusted principal text and defaults an invalid role", () => {
 });
 
 test("rejects control characters and oversized user identifiers", () => {
-  for (const userId of ["user\\u0000id", "u".repeat(257), "   "]) {
+  for (const userId of ["user\u0000id", "u".repeat(257), "   "]) {
     assert.equal(createDharmIntelligenceContext({
       identity: { ...identity, userId },
       requestIdFactory: () => "request_1234567890",
@@ -108,7 +108,7 @@ test("rejects forged contexts with malformed principal or request ID", () => {
   }), false);
   assert.equal(isDharmIntelligenceContext({
     ...valid,
-    principal: { ...valid.principal, userId: "bad\\u0000id" },
+    principal: { ...valid.principal, userId: "bad\u0000id" },
   }), false);
   assert.equal(isDharmIntelligenceContext({
     ...valid,
