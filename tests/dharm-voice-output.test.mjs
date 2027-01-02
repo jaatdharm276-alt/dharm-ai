@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createDharmVoiceOutputAdapter,
+  detectDharmSpeechLanguage,
   normalizeDharmSpeechText,
 } from "../lib/dharm-voice-output.mjs";
 
@@ -19,6 +20,12 @@ function createEnvironment() {
   };
   return { environment, spoken };
 }
+
+test("detects Hindi output from Devanagari and preserves fallback for English", () => {
+  assert.equal(detectDharmSpeechLanguage("नमस्ते दुनिया", "en-IN"), "hi-IN");
+  assert.equal(detectDharmSpeechLanguage("Hello world", "en-IN"), "en-IN");
+  assert.equal(detectDharmSpeechLanguage("plain text", "bad language"), "en-US");
+});
 
 test("speech normalization removes code blocks and URLs and bounds output", () => {
   const normalized = normalizeDharmSpeechText("उत्तर **ठीक** है https://example.com ```js\nsecret()\n```");
