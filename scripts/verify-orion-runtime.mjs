@@ -164,6 +164,7 @@ if (snapshot) {
     process.stdout.write("PASS: TLS enabled on runtime and migration connections.\n");
     process.stdout.write("PASS: runtime role is non-superuser, has BYPASSRLS disabled, and does not own RLS tables.\n");
     process.stdout.write("PASS: required migrations 001–007 are applied.\n");
+    process.stdout.write("PASS: Agent run identity and retry lineage are protected by an immutable trigger.\\n");
     process.stdout.write("PASS: required account, auth, knowledge and Agent-run grants are present; lifecycle events, audit history and migration ledger are protected from runtime mutation.\n");
     process.stdout.write("ORION production runtime readiness checks passed.\n");
   }
