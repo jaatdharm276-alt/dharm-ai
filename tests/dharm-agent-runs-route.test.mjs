@@ -42,7 +42,7 @@ test("Agent cancellation endpoint authenticates tenant context before durable st
   assert.ok(authIndex >= 0);
   assert.ok(storeIndex > authIndex);
   assert.ok(transitionIndex > storeIndex);
-  assert.match(cancel, /status === 401/);
+  assert.match(cancel, /status: 401/);
   assert.match(cancel, /"cancelled"/);
   assert.match(cancel, /"Cache-Control": "no-store"/);
 });
