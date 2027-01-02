@@ -18,6 +18,9 @@ export async function GET() {
     ...(capabilities.external_api_connectors.customConnectorCount === 0
       ? ["Only the built-in Open-Meteo forecast and geocoding connectors are configured; custom connectors require server-owner configuration."]
       : []),
+    ...(capabilities.voice_input.serverTranscription === "unavailable"
+      ? ["Voice input uses browser-native push-to-talk; server-side transcription is not configured."]
+      : []),
     ...(capabilities.voice_output.status !== "available"
       ? ["Voice output is unavailable until an approved speech playback adapter is configured."]
       : []),
