@@ -43,6 +43,17 @@ test("PostgreSQL RLS blocks cross-tenant knowledge reads and writes", { skip: !e
         "INSERT INTO dharm_knowledge_chunks (document_id,tenant_id,chunk_index,content) VALUES ($1,$2,0,'Tenant A private evidence')",
         [documentId, tenantA],
       );
+      await client.query("SAVEPOINT deny_cross_product_document");
+      await assert.rejects(
+        () => client.query(
+          `INSERT INTO dharm_knowledge_documents
+           (tenant_id,product_id,uploaded_by,title,source_name,mime_type,content_sha256,status)
+           VALUES ($1,'orion-ai',$2,'Cross product','x.txt','text/plain',$3,'processing')`,
+          [tenantA, userA, createHash("sha256").update("cross-product-" + suffix).digest("hex")],
+        ),
+        /check constraint|violates check constraint/i,
+      );
+      await client.query("ROLLBACK TO SAVEPOINT deny_cross_product_document");
       await client.query("UPDATE dharm_knowledge_documents SET status='ready' WHERE id=$1", [documentId]);
       const testVector = "[" + Array.from({ length: 1536 }, (_, index) => index === 0 ? 1 : 0).join(",") + "]";
       await client.query(
