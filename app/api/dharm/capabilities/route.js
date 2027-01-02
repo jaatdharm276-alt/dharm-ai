@@ -14,9 +14,12 @@ export async function GET() {
       : []),
     ...(capabilities.code_workspace.status !== "enabled"
       ? ["Remote code execution is disabled until the server owner explicitly opts in."]
-      : ["Code snippets are sent to the third-party Wandbox sandbox; never submit secrets or sensitive source code."]),
+      : ["Code snippets are sent to an isolated remote sandbox; never submit secrets or sensitive source code."]),
     ...(capabilities.external_api_connectors.customConnectorCount === 0
       ? ["Only the built-in Open-Meteo forecast and geocoding connectors are configured; custom connectors require server-owner configuration."]
+      : []),
+    ...(capabilities.voice_output.status !== "available"
+      ? ["Voice output is unavailable until an approved speech playback adapter is configured."]
       : []),
   ];
   return NextResponse.json({
