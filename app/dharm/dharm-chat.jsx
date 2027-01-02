@@ -1,6 +1,7 @@
 "use client";
 
 import { createElement, useEffect, useRef, useState } from "react";
+import { createDharmVoiceInputAdapter } from "../../lib/dharm-voice-input.mjs";
 
 
 function renderInlineMarkdown(text, keyPrefix = "inline") {
@@ -171,7 +172,7 @@ export default function DharmChat() {
   const [agentStatus, setAgentStatus] = useState("");
   const abortRef = useRef(null);
   const bottomRef = useRef(null);
-  const recognitionRef = useRef(null);
+  const voiceInputAdapterRef = useRef(null);
   const shouldAutoScrollRef = useRef(true);
 
   useEffect(() => {
@@ -205,37 +206,25 @@ export default function DharmChat() {
   }, [messages, historyLoaded]);
 
   useEffect(() => {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    setVoiceSupported(Boolean(SpeechRecognition));
-    if (!SpeechRecognition) return undefined;
-    const recognition = new SpeechRecognition();
-    recognition.lang = navigator.language || "hi-IN";
-    recognition.continuous = false;
-    recognition.interimResults = true;
-    recognition.onresult = (event) => {
-      const transcript = Array.from(event.results || [])
-        .filter((result) => result.isFinal)
-        .map((result) => result[0]?.transcript || "")
-        .join("");
-      if (transcript) setInput((current) => {
+    const adapter = createDharmVoiceInputAdapter({
+      environment: window,
+      language: navigator.language || "hi-IN",
+      onTranscript: (transcript) => setInput((current) => {
         const prefix = current.trim();
         return prefix ? prefix + " " + transcript : transcript;
-      });
-    };
-    recognition.onerror = (event) => {
-      setVoiceListening(false);
-      if (event.error !== "aborted" && event.error !== "no-speech") {
-        setError("Voice input failed: " + event.error + ". You can type your message instead.");
-      }
-    };
-    recognition.onend = () => setVoiceListening(false);
-    recognitionRef.current = recognition;
+      }),
+      onState: (state) => setVoiceListening(state === "listening"),
+      onError: (code) => {
+        if (code !== "aborted" && code !== "no-speech") {
+          setError("Voice input failed: " + code + ". You can type your message instead.");
+        }
+      },
+    });
+    setVoiceSupported(adapter.supported);
+    voiceInputAdapterRef.current = adapter;
     return () => {
-      recognition.onresult = null;
-      recognition.onerror = null;
-      recognition.onend = null;
-      recognition.abort();
-      recognitionRef.current = null;
+      adapter.destroy();
+      voiceInputAdapterRef.current = null;
     };
   }, []);
 
@@ -320,23 +309,23 @@ export default function DharmChat() {
   }
 
   function toggleVoiceInput() {
-    const recognition = recognitionRef.current;
-    if (!recognition) {
+    const adapter = voiceInputAdapterRef.current;
+    if (!adapter?.supported) {
       setError("Voice input is not supported in this browser. Please type your message.");
       return;
     }
     if (voiceListening) {
-      recognition.stop();
-      setVoiceListening(false);
+      const result = adapter.stop();
+      if (!result.ok) setVoiceListening(false);
       return;
     }
     setError("");
-    try {
-      recognition.start();
-      setVoiceListening(true);
-    } catch (cause) {
+    const result = adapter.start();
+    if (!result.ok && result.reason !== "already_active") {
       setVoiceListening(false);
-      setError(cause?.message || "Could not start voice input. Check microphone permission.");
+      if (result.reason === "unsupported") {
+        setError("Voice input is not supported in this browser. Please type your message.");
+      }
     }
   }
 
