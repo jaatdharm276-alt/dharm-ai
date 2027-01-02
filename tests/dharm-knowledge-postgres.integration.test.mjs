@@ -51,7 +51,8 @@ test("PostgreSQL RLS blocks cross-tenant knowledge reads and writes", { skip: !e
            VALUES ($1,'orion-ai',$2,'Cross product','x.txt','text/plain',$3,'processing')`,
           [tenantA, userA, createHash("sha256").update("cross-product-" + suffix).digest("hex")],
         ),
-        /check constraint|violates check constraint/i,
+        // PostgreSQL may reject this cross-product write at RLS before CHECK constraints run.
+        /row-level security policy|check constraint|violates check constraint/i,
       );
       await client.query("ROLLBACK TO SAVEPOINT deny_cross_product_document");
       await client.query("UPDATE dharm_knowledge_documents SET status='ready' WHERE id=$1", [documentId]);
