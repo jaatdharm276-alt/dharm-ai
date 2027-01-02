@@ -40,6 +40,10 @@ export async function POST(request) {
   url.search = "";
   url.searchParams.set("q", query);
   url.searchParams.set("limit", String(limit));
-  const delegatedRequest = new Request(url, { method: "GET", headers: request.headers });
+  const delegatedHeaders = new Headers(request.headers);
+  delegatedHeaders.delete("content-type");
+  delegatedHeaders.delete("content-length");
+  delegatedHeaders.delete("transfer-encoding");
+  const delegatedRequest = new Request(url, { method: "GET", headers: delegatedHeaders });
   return searchKnowledge(delegatedRequest);
 }
