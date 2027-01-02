@@ -30,6 +30,8 @@ import { isDharmInternalPromptDisclosureRequest, DHARM_INTERNAL_PROMPT_SAFE_REPL
 import { createAgentTaskLifecycle } from "../../../lib/dharm-agent-task-lifecycle.mjs";
 import { randomUUID } from "node:crypto";
 import { resolveDharmRequestContext } from "../../../lib/dharm-request-context.mjs";
+import { createPostgresAgentRunStore } from "../../../lib/dharm-agent-run-store.mjs";
+import { getOrionDatabase } from "../../../lib/orion-db.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -1433,14 +1435,51 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
     };
   }
 
+  let durableRun = null;
+  let durableRunStore = null;
+  if (isDharm && requestContext?.ok) {
+    try {
+      durableRunStore = createPostgresAgentRunStore({ pool: getOrionDatabase() });
+      durableRun = await durableRunStore.createRun(trustedIdentity, {
+        requestId: requestContext.context.requestId,
+        taskMode: "agent",
+      });
+      if (!durableRun?.id) throw new Error("Durable Agent run creation returned no record.");
+      context.durableRunId = durableRun.id;
+    } catch (error) {
+      console.error("DHARM Agent durable run creation failed:", {
+        code: String(error?.code || "AGENT_RUN_STORE_UNAVAILABLE").slice(0, 80),
+      });
+      return errorResponse("DHARM AI Agent task storage is temporarily unavailable. Please retry shortly.", 503);
+    }
+  }
+
   const encoder = new TextEncoder();
-  const taskRunId = isDharm ? randomUUID() : null;
+  const taskRunId = durableRun?.id || randomUUID();
   const stream = new ReadableStream({
     start(controller) {
       const emit = (payload) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
+      let persistenceError = null;
+      let persistenceQueue = Promise.resolve();
       const taskLifecycle = isDharm ? createAgentTaskLifecycle({
         runId: taskRunId,
-        onEvent: (event) => emit({ dharm_task: event }),
+        onEvent: (event) => {
+          emit({ dharm_task: event });
+          if (durableRunStore && durableRun) {
+            persistenceQueue = persistenceQueue.then(async () => {
+              const persisted = await durableRunStore.transitionRun(
+                trustedIdentity,
+                durableRun.id,
+                event.state,
+                event.detail,
+                event.state === "failed" ? "AGENT_RUN_FAILED" : null,
+              );
+              if (!persisted.ok) throw new Error("Agent lifecycle persistence rejected: " + persisted.reason);
+            }).catch(error => {
+              persistenceError = error;
+            });
+          }
+        },
       }) : null;
       const emitStatus = (stage, detail) => {
         if (taskLifecycle) {
@@ -1641,6 +1680,13 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
   } finally {
     if (taskLifecycle && !taskLifecycle.snapshot().terminal) {
       taskLifecycle.fail("Agent run ended without a verified terminal result");
+    }
+    await persistenceQueue;
+    if (persistenceError) {
+      console.error("DHARM Agent lifecycle persistence failed:", {
+        code: String(persistenceError?.code || "AGENT_RUN_EVENT_PERSISTENCE_FAILED").slice(0, 80),
+      });
+      emit({ dharm_task_persistence_error: { runId: durableRun?.id || taskRunId } });
     }
     emit({ done: true });
     controller.close();
