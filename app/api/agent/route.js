@@ -848,7 +848,7 @@ function waitForProviderRetry(ms, signal) {
 async function callGeminiModel(messages, options = {}, signal) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    const error = new Error("Gemini fallback is not configured.");
+    const error = new Error("Backup reasoning service is not configured.");
     error.code = "GEMINI_KEY_MISSING";
     throw error;
   }
@@ -873,7 +873,7 @@ async function callGeminiModel(messages, options = {}, signal) {
     signal: requestSignal,
   });
   if (!response.ok) {
-    const error = new Error("Gemini fallback returned HTTP " + response.status + ".");
+    const error = new Error("Backup reasoning service returned HTTP " + response.status + ".");
     error.code = response.status === 429 ? "GEMINI_RATE_LIMITED" : response.status === 401 || response.status === 403 ? "GEMINI_AUTH_REJECTED" : "GEMINI_PROVIDER_ERROR";
     error.providerStatus = response.status;
     throw error;
