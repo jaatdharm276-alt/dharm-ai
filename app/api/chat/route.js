@@ -9,6 +9,7 @@ import { getHanumanChalisaResponse } from "../../../lib/orion-hanuman-chalisa.mj
 import { resolveDharmKnowledgeContext, buildDharmKnowledgeInstruction } from "../../../lib/dharm-rag-context.mjs";
 import { filterDharmConversationHistory } from "../../../lib/dharm-chat-context.mjs";
 import { isDharmInternalPromptDisclosureRequest, DHARM_INTERNAL_PROMPT_SAFE_REPLY } from "../../../lib/dharm-prompt-guard.mjs";
+import { resolveDharmRequestContext } from "../../../lib/dharm-request-context.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -839,7 +840,11 @@ async function handleChatRequest(
     history,
   } = getRequestData(body);
   const contextHistory = brand === "DHARM AI" ? filterDharmConversationHistory(history) : history;
-  const memories = await resolveRequestMemories(request, body.memories, message);
+  const requestContext = brand === "DHARM AI"
+    ? await resolveDharmRequestContext(request, taskMode)
+    : null;
+  const trustedIdentity = requestContext?.ok ? requestContext.identity : (brand === "DHARM AI" ? null : undefined);
+  const memories = await resolveRequestMemories(request, body.memories, message, trustedIdentity);
 
   if (brand === "DHARM AI" && isDharmInternalPromptDisclosureRequest(message)) {
     return streamResponse(createTextStream(DHARM_INTERNAL_PROMPT_SAFE_REPLY));
@@ -884,7 +889,7 @@ async function handleChatRequest(
   }
 
   const knowledge = brand === "DHARM AI"
-    ? await resolveDharmKnowledgeContext(request, message)
+    ? await resolveDharmKnowledgeContext(request, message, trustedIdentity)
     : { context: "", sources: [] };
 
   const baseSystemPrompt = brand === "DHARM AI"
