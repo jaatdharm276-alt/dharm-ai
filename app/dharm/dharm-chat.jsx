@@ -324,6 +324,11 @@ export default function DharmChat() {
         signal: controller.signal,
         cache: "no-store",
       });
+      const durableRunId = response.headers.get("x-dharm-agent-run-id");
+      if (durableRunId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(durableRunId)) {
+        activeRunIdRef.current = durableRunId;
+        activeRunDurableRef.current = true;
+      }
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
         const requestError = new Error(payload.error || "DHARM AI could not accept this request. Please try again.");
