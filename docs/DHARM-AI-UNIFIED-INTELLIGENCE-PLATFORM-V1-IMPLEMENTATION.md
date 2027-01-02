@@ -25,7 +25,7 @@ The repository already contains:
 - Memory modules under `lib/orion-memory.mjs`, `lib/orion-request-memory.mjs` and PostgreSQL memory store.
 - A governed browser-native push-to-talk adapter `lib/dharm-voice-input.mjs`, command classifier/router `lib/dharm-voice-command.mjs`, and DHARM chat integration in `app/dharm/dharm-chat.jsx`.
 
-Current voice evidence includes microphone-gesture gating, cumulative transcript de-duplication, editable transcript routing to Chat/Agent/Workspace, high-impact voice-command blocking, and accessible listening/transcribing/error/cancelled states. Server-side speech-to-text and text-to-speech remain unavailable and are explicitly reported as such; wake-word and continuous listening are not enabled.
+Current voice evidence includes microphone-gesture gating, cumulative transcript de-duplication, editable transcript routing to Chat/Agent/Workspace, high-impact voice-command blocking, accessible listening/transcribing/error/cancelled states, and explicit device-native speech playback with a user-initiated read/stop control. Server-side speech-to-text and text-to-speech remain unavailable; device voice availability and language depend on the browser and installed voices. Wake-word and continuous listening are not enabled.
 
 ## 3. Target service map
 
@@ -72,7 +72,7 @@ Voice requirements:
 - Never execute purchases, transfers, account changes, deletion or other high-impact actions from voice alone; require the same explicit confirmation as the visual UI.
 - Hindi/English language selection must be explicit or safely detected; preserve Devanagari grapheme clusters.
 - Do not store raw audio by default. Transcript retention follows the same user/project memory policy as typed messages.
-- Speech-to-text and text-to-speech providers are adapters selected by server policy; secrets stay server-side. If no configured adapter exists, report unavailable and keep typed chat working.
+- Speech input and output must use explicit, privacy-reviewed adapters. Current input is browser-native push-to-talk; current output is device-native speech synthesis initiated by the user. No raw audio is stored. Server-side speech services remain unavailable and must be reported accurately.
 - Text-to-speech must be interruptible, cancellable, and must not read hidden prompts, secrets, tool arguments, or internal status messages aloud.
 - Browser-native speech support is a progressive enhancement, not a guaranteed platform capability.
 
@@ -142,7 +142,7 @@ V1 cannot be marked complete until:
 - Chat and Agent requests use server-derived authenticated tenant/product context.
 - Voice input produces a normalized transcript and does not duplicate cumulative hypotheses.
 - Voice commands route to the same policy-controlled Chat/Agent services as typed messages.
-- TTS is unavailable unless a configured adapter passes security and playback tests.
+- Device-native TTS is available only when the browser exposes speech synthesis and the user explicitly starts playback; server-side TTS remains unavailable.
 - User can stop listening and interrupt speech playback.
 - High-impact actions require explicit confirmation outside voice-only intent.
 - RAG citations point to tenant-authorized source records; cross-tenant retrieval is denied.
