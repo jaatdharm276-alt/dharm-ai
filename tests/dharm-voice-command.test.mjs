@@ -38,6 +38,7 @@ test("routes voice commands to governed Chat, Agent, workspace or confirmation b
   assert.equal(routeDharmVoiceCommand("आज की ताज़ा खबरें खोजो").route, "agent");
   assert.equal(routeDharmVoiceCommand("इस कोड को ठीक करो और टेस्ट चलाओ").route, "agent");
   assert.equal(routeDharmVoiceCommand("मेरी PDF अपलोड करो").route, "workspace");
+  assert.equal(routeDharmVoiceCommand("What is a PDF?").route, "chat");
   const sensitive = routeDharmVoiceCommand("delete my account");
   assert.equal(sensitive.route, "confirmation");
   assert.equal(sensitive.requiresVisualConfirmation, true);
