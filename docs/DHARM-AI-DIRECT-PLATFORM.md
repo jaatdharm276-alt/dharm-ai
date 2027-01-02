@@ -27,7 +27,7 @@ DHARM AI is the independent intelligence platform. ORION AI is a first-party pro
 
 ## Required deployment configuration
 
-The existing deployment must already have the server-side configuration required by ORION chat, including `GROQ_API_KEY` and the shared Upstash rate-limit environment. The Agent can optionally fail over to Gemini through its OpenAI-compatible API when `GEMINI_API_KEY` is set and `GEMINI_AGENT_FREE_TIER=true`. Keep that flag `false` unless the Gemini project is confirmed to have billing disabled and Free Tier access; this prevents accidental paid-tier requests. `GEMINI_AGENT_MODEL` defaults to `gemini-3.5-flash-lite`. Missing or exhausted providers return a safe partial/service error; they do not fall back to a fake response.
+The existing deployment must already have the server-side chat configuration and shared rate-limit environment. An optional fallback service can be enabled only after the server owner verifies its access policy and confirms that it cannot incur unintended charges. Missing or exhausted services return a safe partial/service error; they do not fall back to a fake response.
 
 ## Verification and release
 
