@@ -86,6 +86,14 @@ test("PostgreSQL RLS isolates durable Agent runs and events by user and tenant",
       assert.equal(retry.run.retryCount, attempt);
       assert.equal(retry.run.parentRunId, retryParent.id);
       finalRetry = retry.run;
+      if (attempt === 1) {
+        const duplicateRetry = await store.createRetryRun(identityA, {
+          parentRunId: failedParent.id,
+          requestId: "retry_duplicate_" + suffix.replaceAll("-", "").slice(0, 16),
+          taskMode: "agent",
+        });
+        assert.equal(duplicateRetry.reason, "retry_already_created");
+      }
       if (attempt < 3) {
         assert.equal((await store.transitionRun(identityA, retry.run.id, "failed", "Retry failed", "AGENT_RUN_FAILED")).ok, true);
       }
