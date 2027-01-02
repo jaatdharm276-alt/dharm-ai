@@ -69,3 +69,49 @@ test("recognizes only valid canonical contexts", () => {
   assert.equal(isDharmIntelligenceContext(null), false);
   assert.equal(isDharmIntelligenceContext({ ok: true }), false);
 });
+
+test("normalizes trusted principal text and defaults an invalid role", () => {
+  const context = createDharmIntelligenceContext({
+    identity: { ...identity, userId: " user-123 ", role: "  " },
+    requestIdFactory: () => "request_1234567890",
+  });
+  assert.equal(context.ok, true);
+  assert.equal(context.principal.userId, "user-123");
+  assert.equal(context.principal.role, "member");
+});
+
+test("rejects control characters and oversized user identifiers", () => {
+  for (const userId of ["user\\u0000id", "u".repeat(257), "   "]) {
+    assert.equal(createDharmIntelligenceContext({
+      identity: { ...identity, userId },
+      requestIdFactory: () => "request_1234567890",
+    }).ok, false);
+  }
+});
+
+test("handles request ID factory failures without throwing", () => {
+  assert.deepEqual(createDharmIntelligenceContext({
+    identity,
+    requestIdFactory: () => { throw new Error("entropy unavailable"); },
+  }), { ok: false, reason: "request_id_generation_failed" });
+});
+
+test("rejects forged contexts with malformed principal or request ID", () => {
+  const valid = createDharmIntelligenceContext({
+    identity,
+    requestIdFactory: () => "request_1234567890",
+  });
+  assert.equal(isDharmIntelligenceContext(valid), true);
+  assert.equal(isDharmIntelligenceContext({
+    ...valid,
+    requestId: "bad",
+  }), false);
+  assert.equal(isDharmIntelligenceContext({
+    ...valid,
+    principal: { ...valid.principal, userId: "bad\\u0000id" },
+  }), false);
+  assert.equal(isDharmIntelligenceContext({
+    ...valid,
+    principal: { ...valid.principal, tenantId: "../escape" },
+  }), false);
+});
