@@ -1701,7 +1701,8 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
 }
 
 export async function POST(request) {
-  const brand = new URL(request.url).pathname.startsWith("/api/dharm/") ? "DHARM AI" : "ORION AI";
+  const requestPath = new URL(request.url).pathname;
+  const brand = requestPath.startsWith("/api/dharm/") || requestPath.startsWith("/api/v1/") ? "DHARM AI" : "ORION AI";
   try {
     const limiter = brand === "DHARM AI" ? dharmAgentRateLimiter : agentRateLimiter;
     const rate = await limiter.check(getClientIdentifier(request.headers));
