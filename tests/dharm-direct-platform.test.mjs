@@ -39,7 +39,7 @@ test("capability registry reports unavailable features honestly", () => {
   assert.equal(registry.voice_output.status, "unavailable");
   assert.equal(registry.agent_reasoning.provider, undefined);
   assert.equal(registry.code_workspace.execution, "disabled");
-  assert.doesNotMatch(JSON.stringify(registry), /\\b(Groq|Gemini|Wandbox|OpenAI|Claude|GPT-\\d)\\b/i);
+  for (const provider of ["Groq", "Gemini", "Wandbox", "OpenAI", "Claude", "GPT-"]) assert.equal(JSON.stringify(registry).includes(provider), false);
 });
 
 test("DHARM chat and Agent use independent shared-rate-limit buckets", async () => {
