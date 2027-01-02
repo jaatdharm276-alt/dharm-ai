@@ -199,6 +199,7 @@ test("DHARM chat exposes real voice input and preserves manual scroll intent", a
   assert.match(chat, /adapter\.stop\(\)/);
   assert.match(chat, /routeDharmVoiceCommand/);
   assert.match(chat, /voiceRoute\?\.route === "confirmation"/);
+  assert.match(chat, /window\.location\.href = "\/dharm\/workspace"/);
   assert.match(chat, /shouldAutoScrollRef\.current/);
   assert.match(chat, /aria-label=\{voiceListening \? "Stop voice input" : "Start voice input"\}/);
 });
