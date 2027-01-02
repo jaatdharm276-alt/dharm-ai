@@ -60,5 +60,7 @@ test("interrupted Agent streams retain a durable retry handle and abort the acti
   assert.ok(dharmChat.includes("encodeURIComponent(retryOfRunId)"));
   assert.ok(dharmChat.includes("/retry"));
   assert.ok(dharmChat.includes("activeRunIdRef.current && activeRunDurableRef.current"));
+  assert.ok(dharmChat.includes('response.headers.get("x-dharm-agent-run-id")'));
+  assert.ok(agentHandler.includes('"X-Dharm-Agent-Run-Id": durableRun.id'));
   assert.ok(dharmChat.includes("abortRef.current?.abort()"));
 });
