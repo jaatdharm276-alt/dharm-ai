@@ -922,7 +922,8 @@ async function handleChatRequest(
 export async function POST(
   request
 ) {
-  const brand = new URL(request.url).pathname.startsWith("/api/dharm/") ? "DHARM AI" : "ORION AI";
+  const requestPath = new URL(request.url).pathname;
+  const brand = requestPath.startsWith("/api/dharm/") || requestPath.startsWith("/api/v1/") ? "DHARM AI" : "ORION AI";
   try {
     const limiter = brand === "DHARM AI" ? dharmChatRateLimiter : chatRateLimiter;
     const rate = await limiter.check(getClientIdentifier(request.headers));
