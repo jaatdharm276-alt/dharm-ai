@@ -36,7 +36,10 @@ test("capability registry reports unavailable features honestly", () => {
   assert.equal(registry.interactive_browser.status, "not_enabled");
   assert.equal(registry.identity_isolation.status, "enabled");
   assert.equal(registry.voice_input.status, "browser_native_push_to_talk");
-  assert.equal(registry.voice_output.status, "unavailable");
+  assert.equal(registry.voice_output.status, "browser_native");
+  assert.equal(registry.voice_output.mode, "device_speech_synthesis");
+  assert.equal(registry.voice_output.requiresUserGesture, true);
+  assert.equal(registry.voice_output.serverSide, "unavailable");
   assert.equal(registry.agent_reasoning.provider, undefined);
   assert.equal(registry.code_workspace.execution, "disabled");
   for (const provider of ["Groq", "Gemini", "Wandbox", "OpenAI", "Claude", "GPT-"]) assert.equal(JSON.stringify(registry).includes(provider), false);
