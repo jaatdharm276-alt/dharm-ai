@@ -397,10 +397,16 @@ export default function DharmChat() {
   }
 
   function startNewChat() {
-    if (busy) abortRef.current?.abort();
+    if (busy) {
+      activeRunIdRef.current = null;
+      activeRunDurableRef.current = false;
+      abortRef.current?.abort();
+    }
     setMessages([]);
     setInput("");
     setVoiceDraft(false);
+    setRetryableRunId("");
+    setRetryableMessage("");
     setError("");
     setBusy(false);
   }
@@ -453,6 +459,13 @@ export default function DharmChat() {
 
       <footer className="dharm-composer-wrap">
         {error ? <p className="dharm-error" role="alert">{error}</p> : null}
+        {retryableRunId && retryableMessage && !busy ? (
+          <button
+            type="button"
+            className="dharm-retry-button"
+            onClick={() => sendMessage(retryableMessage, { retryOfRunId: retryableRunId })}
+          >↻ Retry Agent task</button>
+        ) : null}
         <form className="dharm-composer" onSubmit={(event) => { event.preventDefault(); sendMessage(); }}>
           <textarea
             value={input}
@@ -529,6 +542,7 @@ export default function DharmChat() {
         .dharm-table th { background:#f4f8f6; color:#233d32; font-weight:700; }
         .dharm-table tr:last-child td { border-bottom:0; }
         .dharm-composer-wrap { position:sticky; bottom:0; z-index:5; width:min(850px,100%); margin:0 auto; padding:14px 22px 18px; background:linear-gradient(180deg,#ffffff00,#fff 18%); }
+        .dharm-retry-button { margin:0 0 10px auto; display:block; border:1px solid #cfe0d6; border-radius:999px; padding:8px 13px; background:#f5faf7; color:#176b54; font-size:12px; font-weight:700; cursor:pointer; }
         .dharm-composer { border:1px solid #dfe8e3; border-radius:20px; padding:13px 14px 10px; box-shadow:0 8px 35px #203b2b0c; background:#fff; }
         .dharm-composer textarea { display:block; width:100%; resize:vertical; border:0; outline:0; font:inherit; font-size:15px; line-height:1.6; color:#1c2a23; min-height:50px; max-height:180px; background:transparent; }
         .dharm-composer textarea::placeholder { color:#9aa69f; }
