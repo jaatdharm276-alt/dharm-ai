@@ -27,6 +27,8 @@ import { createAgentDeadlineSignal, isAgentDeadlineExceeded } from "../../../lib
 import { inspectInstalledRepository } from "../../../lib/orion-github-read.mjs";
 import { readInstallationId } from "../../../lib/orion-github-app.mjs";
 import { isDharmInternalPromptDisclosureRequest, DHARM_INTERNAL_PROMPT_SAFE_REPLY } from "../../../lib/dharm-prompt-guard.mjs";
+import { createAgentTaskLifecycle } from "../../../lib/dharm-agent-task-lifecycle.mjs";
+import { randomUUID } from "node:crypto";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -1426,10 +1428,31 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
   }
 
   const encoder = new TextEncoder();
+  const taskRunId = isDharm ? randomUUID() : null;
   const stream = new ReadableStream({
     start(controller) {
-      const emit = (payload) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
-      const emitStatus = (stage, detail) => emit({ orion_status: { stage, detail, timestamp: Date.now() } });
+      const emit = (payload) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\\n\\n`));
+      const taskLifecycle = isDharm ? createAgentTaskLifecycle({
+        runId: taskRunId,
+        onEvent: (event) => emit({ dharm_task: event }),
+      }) : null;
+      const emitStatus = (stage, detail) => {
+        if (taskLifecycle) {
+          const current = taskLifecycle.snapshot().state;
+          if (stage === "planning" && current === "created") taskLifecycle.transition("planning", detail);
+          else if (stage === "planning_done" && current === "planning") taskLifecycle.transition("running", detail);
+          else if (stage === "verification" && current === "running") taskLifecycle.transition("verifying", detail);
+          else if (stage === "complete") {
+            if (current === "running") taskLifecycle.transition("verifying", "Final response gate");
+            if (taskLifecycle.snapshot().state === "verifying") taskLifecycle.complete(detail);
+          } else if (stage === "partial_recovery" || stage === "deadline_exceeded") {
+            taskLifecycle.fail(detail);
+          } else if (stage === "cancelled") {
+            taskLifecycle.cancel(detail);
+          }
+        }
+        emit({ orion_status: { stage, detail, timestamp: Date.now() } });
+      };
       const emitText = (text) => {
         const chunks = String(text).match(/[\s\S]{1,72}/g) || [""];
         for (const chunk of chunks) emit({ choices: [{ delta: { content: chunk } }] });
@@ -1610,6 +1633,9 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
       emitText(buildPartialRecoveryAnswer({ draft: lastDraft, toolResults: collectedToolResults, failureStage: "agent", brand, objective: context.searchResults?.searchObjective || message }));
     }
   } finally {
+    if (taskLifecycle && !taskLifecycle.snapshot().terminal) {
+      taskLifecycle.fail("Agent run ended without a verified terminal result");
+    }
     emit({ done: true });
     controller.close();
   }
