@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const sql = await readFile(new URL("../db/migrations/005_dharm_agent_runs.sql", import.meta.url), "utf8");
+const sql = await readFile(new URL("../db/migrations/007_dharm_agent_runs.sql", import.meta.url), "utf8");
 
 test("durable Agent runs are bound to active tenant membership", () => {
   assert.match(sql, /CREATE TABLE IF NOT EXISTS dharm_agent_runs/);
