@@ -17,8 +17,8 @@ concurrency:
 
 jobs:
   local-agent-e2e:
-    # The live Agent research and Gemini fallback are tested by the Preview E2E.
-    # This local check covers the production Chat route without consuming model quota.
+    # Live Agent research is covered by Preview E2E when a fresh Preview is available.
+    # This local check covers ORION Chat, DHARM Chat/Agent identity, versioned API routes and auth boundaries without model quota.
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -89,7 +89,7 @@ jobs:
           fi
           echo "Local server is healthy on exact commit $actual_sha"
 
-      - name: Run local deterministic Chat API E2E
+      - name: Run local Chat, DHARM and versioned API E2E
         env:
           ORION_CHAT_URL: http://127.0.0.1:3000/api/chat
           ORION_HEALTH_URL: http://127.0.0.1:3000/api/health
