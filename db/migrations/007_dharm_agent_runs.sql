@@ -31,6 +31,31 @@ CREATE TABLE IF NOT EXISTS dharm_agent_runs (
 );
 CREATE INDEX IF NOT EXISTS dharm_agent_runs_user_timeline_idx
   ON dharm_agent_runs (user_id, tenant_id, created_at DESC);
+CREATE OR REPLACE FUNCTION dharm_guard_agent_run_immutable_fields()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $
+BEGIN
+  IF NEW.id IS DISTINCT FROM OLD.id
+     OR NEW.user_id IS DISTINCT FROM OLD.user_id
+     OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
+     OR NEW.request_id IS DISTINCT FROM OLD.request_id
+     OR NEW.task_mode IS DISTINCT FROM OLD.task_mode
+     OR NEW.parent_run_id IS DISTINCT FROM OLD.parent_run_id
+     OR NEW.retry_count IS DISTINCT FROM OLD.retry_count
+     OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
+    RAISE EXCEPTION 'Agent run identity and retry lineage are immutable'
+      USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END;
+$;
+
+DROP TRIGGER IF EXISTS dharm_agent_runs_immutable_fields ON dharm_agent_runs;
+CREATE TRIGGER dharm_agent_runs_immutable_fields
+  BEFORE UPDATE ON dharm_agent_runs
+  FOR EACH ROW EXECUTE FUNCTION dharm_guard_agent_run_immutable_fields();
+
 CREATE UNIQUE INDEX IF NOT EXISTS dharm_agent_runs_one_retry_per_parent_idx
   ON dharm_agent_runs (parent_run_id) WHERE parent_run_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS dharm_agent_runs_parent_idx
