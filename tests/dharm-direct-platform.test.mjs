@@ -178,6 +178,8 @@ test("DHARM has a dedicated private cloud workspace and direct navigation", asyn
   assert.match(page, /session-isolated storage/);
   assert.match(page, /Back to DHARM AI/);
   assert.match(chat, /window\.location\.href = "\/dharm\/workspace"/);
+  assert.match(chat, /aria-live="polite"/);
+  assert.match(chat, /Transcribing…/);
   assert.doesNotMatch(page, /ORION AI/);
 });
 
