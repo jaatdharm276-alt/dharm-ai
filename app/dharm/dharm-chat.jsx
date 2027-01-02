@@ -487,7 +487,7 @@ export default function DharmChat() {
             <span className="dharm-voice-state" aria-live="polite">{voiceStatus === "listening" ? "Listening…" : voiceStatus === "transcribing" ? "Transcribing…" : voiceStatus === "cancelled" ? "Voice input cancelled" : voiceStatus === "error" ? "Voice input error" : ""}</span>
             <div className="dharm-composer-actions">
               <button type="button" className="dharm-mic-button" onClick={toggleVoiceInput} disabled={!voiceSupported || busy} aria-label={voiceListening ? "Stop voice input" : "Start voice input"} aria-pressed={voiceListening} title={voiceSupported ? (voiceListening ? "Stop voice input" : "Speak your message") : "Voice input is not supported in this browser"}>{voiceListening ? "■" : "🎙️"}</button>
-              <button type="submit" disabled={busy || !input.trim()} aria-label="Send message">{busy ? "…" : "↑"}</button>
+              {busy ? <button type="button" className="dharm-stop-button" onClick={() => abortRef.current?.abort()} aria-label="Stop current task" title="Stop current task">■</button> : <button type="submit" disabled={!input.trim()} aria-label="Send message">↑</button>}
             </div>
           </div>
         </form>
@@ -542,6 +542,7 @@ export default function DharmChat() {
         .dharm-table th { background:#f4f8f6; color:#233d32; font-weight:700; }
         .dharm-table tr:last-child td { border-bottom:0; }
         .dharm-composer-wrap { position:sticky; bottom:0; z-index:5; width:min(850px,100%); margin:0 auto; padding:14px 22px 18px; background:linear-gradient(180deg,#ffffff00,#fff 18%); }
+        .dharm-stop-button { border:1px solid #f1c8c8; border-radius:999px; min-width:40px; height:40px; background:#fff7f7; color:#a33b3b; font-size:14px; cursor:pointer; }
         .dharm-retry-button { margin:0 0 10px auto; display:block; border:1px solid #cfe0d6; border-radius:999px; padding:8px 13px; background:#f5faf7; color:#176b54; font-size:12px; font-weight:700; cursor:pointer; }
         .dharm-composer { border:1px solid #dfe8e3; border-radius:20px; padding:13px 14px 10px; box-shadow:0 8px 35px #203b2b0c; background:#fff; }
         .dharm-composer textarea { display:block; width:100%; resize:vertical; border:0; outline:0; font:inherit; font-size:15px; line-height:1.6; color:#1c2a23; min-height:50px; max-height:180px; background:transparent; }
