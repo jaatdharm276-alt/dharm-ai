@@ -239,13 +239,13 @@ export default function DharmGalaxyHome() {
       } else {
         const networkFailure = cause?.name === "TypeError" || /failed to fetch|networkerror|load failed/i.test(String(cause?.message || ""));
         setError(networkFailure ? "कनेक्शन बीच में टूट गया। इंटरनेट जाँचें और फिर से कोशिश करें।" : (cause?.message || "Request पूरा नहीं हो पाया। कृपया दोबारा प्रयास करें."));
+        setChats(old => old.map(c => c.id === chatId ? { ...c, messages: c.messages.map((m, i) => i === c.messages.length - 1 && !m.content ? { ...m, content: "माफ़ कीजिए, अभी जवाब प्राप्त नहीं हो पाया। कृपया थोड़ी देर बाद दोबारा प्रयास करें।" } : m) } : c));
+        setStatus("Connection issue");
       }
       if (activeRunIdRef.current && (agentTaskState === "failed" || agentTaskState === "cancelled")) {
         setRetryableRunId(activeRunIdRef.current);
         setRetryMessage(message);
       }
-      setChats(old => old.map(c => c.id === chatId ? { ...c, messages: c.messages.map((m, i) => i === c.messages.length - 1 && !m.content ? { ...m, content: "माफ़ कीजिए, अभी जवाब प्राप्त नहीं हो पाया। कृपया थोड़ी देर बाद दोबारा प्रयास करें।" } : m) } : c));
-      setStatus("Connection issue");
     } finally {
       setBusy(false); readerRef.current = null; requestAbortRef.current = null;
       setActiveRunId(""); activeRunIdRef.current = null;
