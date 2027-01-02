@@ -21,6 +21,8 @@ test("Agent retry lineage is tenant-bound and capped at three attempts", () => {
   assert.match(sql, /LANGUAGE plpgsql\s+AS \$function\$[\s\S]*?\$function\$;/);
   assert.match(sql, /NEW\.parent_run_id IS DISTINCT FROM OLD\.parent_run_id/);
   assert.match(sql, /NEW\.retry_count IS DISTINCT FROM OLD\.retry_count/);
+  assert.ok(sql.includes("Invalid Agent run state transition"));
+  assert.ok(sql.includes("Agent run terminal metadata is immutable"));
   assert.match(sql, /parent_run_id IS NULL AND retry_count = 0/);
 });
 
