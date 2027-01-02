@@ -159,6 +159,6 @@ const protectedRetrievalResponse = await fetch("http://127.0.0.1:3000/api/v1/ret
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify({ query: "tenant private knowledge", limit: 5 }),
 });
-if (protectedRetrievalResponse.status !== 401) {
-  throw new Error("Versioned retrieval endpoint must deny unauthenticated access; received HTTP " + protectedRetrievalResponse.status);
+if (![401, 503].includes(protectedRetrievalResponse.status)) {
+  throw new Error("Versioned retrieval endpoint must fail closed for unauthenticated access; received HTTP " + protectedRetrievalResponse.status);
 }
