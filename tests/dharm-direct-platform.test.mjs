@@ -12,8 +12,10 @@ test("DHARM direct chat uses dedicated server routes", async () => {
 test("DHARM identity is selected from URL path, never request body", async () => {
   const chat = await readFile(new URL("../app/api/chat/route.js", import.meta.url), "utf8");
   const agent = await readFile(new URL("../app/api/agent/route.js", import.meta.url), "utf8");
-  assert.match(chat, /pathname\.startsWith\("\/api\/dharm\/"\)/);
-  assert.match(agent, /pathname\.startsWith\("\/api\/dharm\/"\)/);
+  assert.ok(chat.includes('requestPath.startsWith("/api/dharm/")'));
+  assert.ok(chat.includes('requestPath.startsWith("/api/v1/")'));
+  assert.ok(agent.includes('requestPath.startsWith("/api/dharm/")'));
+  assert.ok(agent.includes('requestPath.startsWith("/api/v1/")'));
   assert.match(chat, /DHARM AI को Dharmraj Jat ने बनाया और विकसित किया है/);
   assert.match(agent, /DHARM AI को Dharmraj Jat ने बनाया और विकसित किया है/);
 });
