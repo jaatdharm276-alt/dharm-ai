@@ -101,7 +101,7 @@ jobs:
           set -euo pipefail
           preview_url=""
           for attempt in $(seq 1 36); do
-            preview_url="$(gh api --paginate "repos/$REPOSITORY/issues/$PR_NUMBER/comments" --jq '.[].body' | grep -Eo 'https://[A-Za-z0-9.-]+\\.vercel\\.app' | tail -n 1 || true)"
+            preview_url="$(gh api --paginate "repos/$REPOSITORY/issues/$PR_NUMBER/comments" --jq '.[].body' | grep -Eo 'https://[A-Za-z0-9.-]+\.vercel\.app' | tail -n 1 || true)"
             if [ -n "$preview_url" ]; then
               break
             fi
