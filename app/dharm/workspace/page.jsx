@@ -65,7 +65,13 @@ export default function DharmWorkspacePage() {
         body: JSON.stringify({ pathname }),
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Could not import this file into DHARM Knowledge.");
+      if (!response.ok) {
+        if (response.status === 401) {
+          setNotice("Sign in is required before importing files into DHARM Knowledge. Sign in, then return here and press Import again.");
+          return;
+        }
+        throw new Error(data.error || "Could not import this file into DHARM Knowledge.");
+      }
       setNotice("Knowledge import complete: " + data.document.title + " · " + data.document.chunkCount + " searchable chunk(s). You can now ask DHARM AI about this document.");
     } catch (error) {
       setNotice(error.message || "Knowledge import failed.");
@@ -95,7 +101,12 @@ export default function DharmWorkspacePage() {
       <div><div style={styles.brand}>✦ DHARM AI Workspace</div><div style={styles.muted}>Private cloud files · session-isolated storage</div></div>
       <a href="/dharm/" style={styles.button}>← Back to DHARM AI</a>
     </header>
-    {notice ? <div role="status" aria-live="polite" style={{ ...styles.card, marginBottom: 12, color: "#334155" }}>{notice}</div> : null}
+    {notice ? <div role="status" aria-live="polite" style={{ ...styles.card, marginBottom: 12, color: "#334155" }}>
+      {notice}
+      {/Sign in is required/i.test(notice) ? <div style={{ marginTop: 12 }}>
+        <a href="/login" style={{ ...styles.button, ...styles.primary }}>Sign in securely</a>
+      </div> : null}
+    </div> : null}
     <section style={styles.card}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
         <div><h1 style={{ margin: 0, fontSize: 21 }}>My private files</h1><p style={styles.muted}>Only this browser session can list, download or delete its files.</p></div>
