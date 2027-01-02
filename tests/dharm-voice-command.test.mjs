@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifyDharmVoiceCommand } from "../lib/dharm-voice-command.mjs";
+import { classifyDharmVoiceCommand, routeDharmVoiceCommand } from "../lib/dharm-voice-command.mjs";
 
 test("routes ordinary Hindi speech to conversation", () => {
   const result = classifyDharmVoiceCommand("मुझे पानी का चक्र समझाओ");
@@ -31,4 +31,15 @@ test("empty speech is unclear and cannot execute anything", () => {
   const result = classifyDharmVoiceCommand("   ");
   assert.equal(result.intent, "unclear");
   assert.equal(result.confidence, 0);
+});
+
+test("routes voice commands to governed Chat, Agent, workspace or confirmation boundaries", () => {
+  assert.equal(routeDharmVoiceCommand("मुझे पानी का चक्र समझाओ").route, "chat");
+  assert.equal(routeDharmVoiceCommand("आज की ताज़ा खबरें खोजो").route, "agent");
+  assert.equal(routeDharmVoiceCommand("इस कोड को ठीक करो और टेस्ट चलाओ").route, "agent");
+  assert.equal(routeDharmVoiceCommand("मेरी PDF अपलोड करो").route, "workspace");
+  const sensitive = routeDharmVoiceCommand("delete my account");
+  assert.equal(sensitive.route, "confirmation");
+  assert.equal(sensitive.requiresVisualConfirmation, true);
+  assert.equal(routeDharmVoiceCommand(" ").route, "clarify");
 });
