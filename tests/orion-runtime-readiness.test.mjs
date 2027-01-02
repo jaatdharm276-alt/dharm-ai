@@ -152,6 +152,21 @@ test("rejects audit history mutation and migration ledger writes", () => {
   assert.ok(result.errors.some(issue => issue.includes("forbidden DELETE on orion_schema_migrations")));
 });
 
+test("requires durable Agent run migration, tenant RLS and least-privilege grants", () => {
+  assert.ok(ORION_REQUIRED_MIGRATIONS.includes("007_dharm_agent_runs.sql"));
+  assert.ok(ORION_RLS_TABLES.includes("dharm_agent_runs"));
+  assert.ok(ORION_RLS_TABLES.includes("dharm_agent_run_events"));
+  assert.ok(ORION_FORCE_RLS_TABLES.includes("dharm_agent_runs"));
+  const snapshot = safeSnapshot();
+  snapshot.migrations = snapshot.migrations.filter(name => name !== "007_dharm_agent_runs.sql");
+  snapshot.privileges.dharm_agent_run_events = ["SELECT"];
+  snapshot.privileges.dharm_agent_runs.push("DELETE");
+  const result = inspectOrionDatabaseReadiness(snapshot);
+  assert.ok(result.errors.some(issue => issue.includes("007_dharm_agent_runs.sql")));
+  assert.ok(result.errors.some(issue => issue.includes("INSERT on dharm_agent_run_events")));
+  assert.ok(result.errors.some(issue => issue.includes("forbidden DELETE on dharm_agent_runs")));
+});
+
 test("rejects excess write privileges on knowledge tables", () => {
   const snapshot = safeSnapshot();
   snapshot.privileges.dharm_knowledge_documents.push("DELETE");
