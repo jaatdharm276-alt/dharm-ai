@@ -281,6 +281,7 @@ export default function DharmChat() {
     const message = typeof value === "string" ? value.trim() : "";
     if (!message || busy) return;
     const retryOfRunId = typeof options.retryOfRunId === "string" ? options.retryOfRunId : null;
+    if (voiceOutputStatus === "speaking") voiceOutputAdapterRef.current?.stop();
     const voiceRoute = !retryOfRunId && voiceDraft ? routeDharmVoiceCommand(message) : null;
     if (voiceRoute?.route === "clarify") {
       setError("Voice command स्पष्ट नहीं है। Transcript को edit करें या अपना सवाल टाइप करें।");
@@ -412,6 +413,7 @@ export default function DharmChat() {
   }
 
   function toggleVoiceInput() {
+    if (voiceOutputStatus === "speaking") voiceOutputAdapterRef.current?.stop();
     const adapter = voiceInputAdapterRef.current;
     if (!adapter?.supported) {
       setError("Voice input is not supported in this browser. Please type your message.");
@@ -434,6 +436,7 @@ export default function DharmChat() {
   }
 
   function startNewChat() {
+    if (voiceOutputStatus === "speaking") voiceOutputAdapterRef.current?.stop();
     if (busy) {
       activeRunIdRef.current = null;
       activeRunDurableRef.current = false;
