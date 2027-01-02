@@ -117,18 +117,26 @@ test("PostgreSQL RLS isolates durable Agent runs and events by user and tenant",
     assert.equal(retryStatus.parentRunId !== null, true);
     assert.equal(await store.getRun(identityB, finalRetry.id), null);
 
-    await runtime.query("BEGIN");
-    await runtime.query(
-      "SELECT set_config('orion.user_id',$1,true),set_config('orion.tenant_id',$2,true)",
-      [userA, tenantA],
-    );
-    await runtime.query("SAVEPOINT immutable_agent_run");
-    await assert.rejects(
-      () => runtime.query("UPDATE dharm_agent_runs SET retry_count=2 WHERE id=$1", [finalRetry.id]),
-      /identity and retry lineage are immutable/i,
-    );
-    await runtime.query("ROLLBACK TO SAVEPOINT immutable_agent_run");
-    await runtime.query("COMMIT");
+    const runtimeClient = await runtime.connect();
+    try {
+      await runtimeClient.query("BEGIN");
+      await runtimeClient.query(
+        "SELECT set_config('orion.user_id',$1,true),set_config('orion.tenant_id',$2,true)",
+        [userA, tenantA],
+      );
+      await runtimeClient.query("SAVEPOINT immutable_agent_run");
+      await assert.rejects(
+        () => runtimeClient.query("UPDATE dharm_agent_runs SET retry_count=2 WHERE id=$1", [finalRetry.id]),
+        /identity and retry lineage are immutable/i,
+      );
+      await runtimeClient.query("ROLLBACK TO SAVEPOINT immutable_agent_run");
+      await runtimeClient.query("COMMIT");
+    } catch (error) {
+      await runtimeClient.query("ROLLBACK").catch(() => {});
+      throw error;
+    } finally {
+      runtimeClient.release();
+    }
 
     const noContext = await runtime.query("SELECT count(*)::int AS count FROM dharm_agent_runs");
     assert.equal(noContext.rows[0].count, 0);
