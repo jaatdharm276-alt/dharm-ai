@@ -1333,6 +1333,7 @@ async function runAgent(body, request, brand = "ORION AI") {
         let persistenceQueue = Promise.resolve();
         const directLifecycle = isDharm ? createAgentTaskLifecycle({
           runId: durableRun?.id || randomUUID(),
+          initialSequence: durableRun ? 1 : 0,
           onEvent: event => {
             if (durableRunStore && durableRun) {
               persistenceQueue = persistenceQueue.then(async () => {
@@ -1541,6 +1542,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
       let persistenceQueue = Promise.resolve();
       const taskLifecycle = isDharm ? createAgentTaskLifecycle({
         runId: taskRunId,
+        initialSequence: durableRun ? 1 : 0,
         onEvent: (event) => {
           if (durableRunStore && durableRun) {
             persistenceQueue = persistenceQueue.then(async () => {
