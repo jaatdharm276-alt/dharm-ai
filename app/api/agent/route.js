@@ -1419,7 +1419,7 @@ async function runAgent(body, request, brand = "ORION AI") {
     });
     return new Response(stream, {
       status: 200,
-      headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" },
+      headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no", ...(isDharm && durableRun?.id ? { "X-Dharm-Agent-Run-Id": durableRun.id } : {}) },
     });
   }
 
@@ -1772,7 +1772,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
   });
   return new Response(stream, {
     status: 200,
-    headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no", "X-ORION-Deployment-SHA": process.env.VERCEL_GIT_COMMIT_SHA || "unknown" },
+    headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no", "X-ORION-Deployment-SHA": process.env.VERCEL_GIT_COMMIT_SHA || "unknown", ...(isDharm && durableRun?.id ? { "X-Dharm-Agent-Run-Id": durableRun.id } : {}) },
   });
 }
 
