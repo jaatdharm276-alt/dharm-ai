@@ -540,7 +540,7 @@ async function callGeminiChat(payload, signal) {
     throw error;
   }
   if (!response.body) {
-    const error = new Error("Gemini fallback returned an empty response stream.");
+    const error = new Error("Backup reasoning service returned an empty response stream.");
     error.code = "GEMINI_EMPTY_RESPONSE";
     throw error;
   }
@@ -981,7 +981,7 @@ export async function POST(
       GROQ_PROVIDER_UNAVAILABLE: "ORION AI सेवा अस्थायी रूप से उपलब्ध नहीं है। कृपया थोड़ी देर बाद प्रयास करें.",
       GROQ_PROVIDER_HTTP_ERROR: "आपका अनुरोध अभी पूरा नहीं हो पाया। कृपया बाद में फिर प्रयास करें.",
       GEMINI_RATE_LIMITED: "अभी ORION AI के सभी free model limits पूरी हैं। कृपया कुछ देर बाद दोबारा प्रयास करें.",
-      GEMINI_AUTH_REJECTED: "Gemini fallback की API key स्वीकार नहीं हुई। Configuration जाँच आवश्यक है.",
+      GEMINI_AUTH_REJECTED: "Backup reasoning service की credential स्वीकार नहीं हुई। Configuration जाँच आवश्यक है.",
       GEMINI_PROVIDER_ERROR: "ORION AI का backup model अभी उपलब्ध नहीं है। कृपया थोड़ी देर बाद प्रयास करें.",
     };
     const safeMessage = brand === "DHARM AI"
