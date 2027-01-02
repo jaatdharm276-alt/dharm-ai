@@ -1328,7 +1328,7 @@ async function runAgent(body, request, brand = "ORION AI") {
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
       start(controller) {
-        const emit = (payload) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
+        const emit = (payload) => { try { controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`)); return true; } catch { return false; } };
         let persistenceError = null;
         let persistenceQueue = Promise.resolve();
         const directLifecycle = isDharm ? createAgentTaskLifecycle({
@@ -1537,7 +1537,7 @@ Return one JSON object only with keys "verdict", "answer", and "findings". "verd
   const taskRunId = durableRun?.id || randomUUID();
   const stream = new ReadableStream({
     start(controller) {
-      const emit = (payload) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
+      const emit = (payload) => { try { controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`)); return true; } catch { return false; } };
       let persistenceError = null;
       let persistenceQueue = Promise.resolve();
       const taskLifecycle = isDharm ? createAgentTaskLifecycle({
