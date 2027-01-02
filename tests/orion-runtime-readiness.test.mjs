@@ -6,6 +6,7 @@ import {
   ORION_FORCE_RLS_TABLES,
   ORION_RLS_TABLES,
   ORION_REQUIRED_MIGRATIONS,
+  ORION_REQUIRED_TRIGGERS,
   ORION_REQUIRED_RUNTIME_PRIVILEGES,
   inspectOrionDatabaseReadiness,
   inspectOrionRuntimeEnvironment,
@@ -36,6 +37,7 @@ function safeSnapshot() {
       name, rlsEnabled: true, forceRlsEnabled: ORION_FORCE_RLS_TABLES.includes(name), runtimeRoleOwnsTable: false,
     })),
     migrations: [...ORION_REQUIRED_MIGRATIONS],
+    triggers: [...ORION_REQUIRED_TRIGGERS],
     privileges: Object.fromEntries(
       Object.entries(ORION_REQUIRED_RUNTIME_PRIVILEGES).map(([table, privileges]) => [table, [...privileges]]),
     ),
@@ -96,6 +98,14 @@ test("requires read and append privileges for audit events", () => {
 
 test("accepts least-privilege runtime with DHARM knowledge tables, RLS and migration applied", () => {
   assert.deepEqual(inspectOrionDatabaseReadiness(safeSnapshot()).errors, []);
+});
+
+test("requires immutable Agent run identity and retry lineage trigger", () => {
+  assert.ok(ORION_REQUIRED_TRIGGERS.includes("dharm_agent_runs_immutable_fields"));
+  const snapshot = safeSnapshot();
+  snapshot.triggers = [];
+  const result = inspectOrionDatabaseReadiness(snapshot);
+  assert.ok(result.errors.some(issue => issue.includes("Required database trigger is missing: dharm_agent_runs_immutable_fields")));
 });
 
 test("rejects missing vector extension and semantic embedding schema", () => {
