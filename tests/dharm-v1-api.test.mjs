@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 const chat = await readFile(new URL("../app/api/v1/chat/completions/route.js", import.meta.url), "utf8");
 const agents = await readFile(new URL("../app/api/v1/agents/runs/route.js", import.meta.url), "utf8");
 const agentRunStatus = await readFile(new URL("../app/api/v1/agents/runs/[runId]/route.js", import.meta.url), "utf8");
+const agentRetry = await readFile(new URL("../app/api/v1/agents/runs/[runId]/retry/route.js", import.meta.url), "utf8");
 const capabilities = await readFile(new URL("../app/api/v1/capabilities/route.js", import.meta.url), "utf8");
 const files = await readFile(new URL("../app/api/v1/files/route.js", import.meta.url), "utf8");
 const retrieval = await readFile(new URL("../app/api/v1/retrieval/query/route.js", import.meta.url), "utf8");
@@ -22,6 +23,9 @@ test("versioned Agent API exposes run creation and authorized status", () => {
   assert.ok(agents.includes('export { GET } from "../../../dharm/agent/runs/route.js"'));
   assert.ok(agentRunStatus.includes("getRunStatus"));
   assert.ok(agentRunStatus.includes("params?.runId"));
+  assert.ok(agentRetry.includes("createAgentRun"));
+  assert.ok(agentRetry.includes("retryOfRunId: runId"));
+  assert.ok(agentRetry.includes("MAX_RETRY_BODY_BYTES"));
   assert.ok(agentHandler.includes('requestPath.startsWith("/api/v1/")'));
 });
 
