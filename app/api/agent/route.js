@@ -1131,9 +1131,13 @@ async function runAgent(body, request, brand = "ORION AI") {
   let signal = request.signal;
   const cookieHeader = request.headers.get("cookie") || "";
   const message = typeof body.message === "string" ? body.message.trim() : "";
+  const isDharmRetryRequest = brand === "DHARM AI" && body.retryOfRunId !== undefined && body.retryOfRunId !== null;
   if (!message) return errorResponse("Message is required.", 400);
   if (message.length > MAX_MESSAGE_CHARS) return errorResponse("Message is too long.", 413);
-  if (brand === "DHARM AI" && isDharmInternalPromptDisclosureRequest(message)) return streamResponse(DHARM_INTERNAL_PROMPT_SAFE_REPLY);
+  if (brand === "DHARM AI" && isDharmInternalPromptDisclosureRequest(message)) {
+    if (isDharmRetryRequest) return errorResponse("This request is not a retryable Agent task.", 409);
+    return streamResponse(DHARM_INTERNAL_PROMPT_SAFE_REPLY);
+  }
   // Bound the whole run so stalled tools and repeated model calls cannot hold
   // a serverless request indefinitely. Caller cancellation remains distinct.
   signal = createAgentDeadlineSignal(signal, MAX_AGENT_RUN_MS);
@@ -1141,6 +1145,7 @@ async function runAgent(body, request, brand = "ORION AI") {
   // Architecture questions use a deterministic, repository-grounded answer in both Chat and Agent.
   const projectFactsAnswer = brand === "DHARM AI" ? getDharmProjectFactsAnswer(message) : null;
   if (projectFactsAnswer) {
+    if (isDharmRetryRequest) return errorResponse("This request is not a retryable Agent task.", 409);
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
       start(controller) {
@@ -1157,6 +1162,7 @@ async function runAgent(body, request, brand = "ORION AI") {
   // when the primary reasoning service is temporarily unavailable.
   const creatorAnswer = getCreatorAnswer(message);
   if (creatorAnswer) {
+    if (isDharmRetryRequest) return errorResponse("This request is not a retryable Agent task.", 409);
     const answer = brand === "DHARM AI" ? "DHARM AI को Dharmraj Jat ने बनाया और विकसित किया है।" : creatorAnswer;
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
@@ -1178,6 +1184,7 @@ async function runAgent(body, request, brand = "ORION AI") {
   // a generative model to reconstruct verses (which can omit or duplicate lines).
   const hanumanChalisaAnswer = getHanumanChalisaResponse(message);
   if (hanumanChalisaAnswer) {
+    if (isDharmRetryRequest) return errorResponse("This request is not a retryable Agent task.", 409);
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
       start(controller) {
