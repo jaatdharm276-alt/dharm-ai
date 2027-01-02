@@ -106,3 +106,64 @@ test("getRun returns only the requested user's run and ordered events", async ()
   assert.deepEqual(result.events.map(event => event.sequence), [1, 2]);
   assert.equal(await store.getRun(identity, "bad"), null);
 });
+
+test("createRetryRun only creates bounded retries from failed or cancelled parents", async () => {
+  const retryId = "00000000-0000-4000-8000-000000000098";
+  const { pool, calls } = mockPool(async sql => {
+    if (sql.includes("SELECT id::text AS id,status,retry_count")) {
+      return { rows: [{ id: runId, status: "failed", retryCount: 0 }], rowCount: 1 };
+    }
+    if (sql.includes("INSERT INTO dharm_agent_runs")) {
+      return { rows: [{
+        id: retryId,
+        parentRunId: runId,
+        retryCount: 1,
+        status: "created",
+      }], rowCount: 1 };
+    }
+    if (sql.includes("INSERT INTO dharm_agent_run_events")) return { rows: [], rowCount: 1 };
+    return { rows: [], rowCount: 0 };
+  });
+  const store = createPostgresAgentRunStore({ pool });
+  const result = await store.createRetryRun(identity, {
+    parentRunId: runId,
+    requestId: "retry_1234567890123456",
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.run.parentRunId, runId);
+  assert.equal(result.run.retryCount, 1);
+  assert.equal(calls.some(call => call.sql.includes("FOR UPDATE")), true);
+  assert.equal(calls.some(call => call.values.includes("Retry 1 created; client resubmitted task input")), true);
+});
+
+test("createRetryRun refuses active or missing parent runs", async () => {
+  const { pool } = mockPool(async sql => {
+    if (sql.includes("SELECT id::text AS id,status,retry_count")) {
+      return { rows: [{ id: runId, status: "running", retryCount: 0 }], rowCount: 1 };
+    }
+    return { rows: [], rowCount: 0 };
+  });
+  const store = createPostgresAgentRunStore({ pool });
+  assert.equal((await store.createRetryRun(identity, {
+    parentRunId: runId,
+    requestId: "retry_1234567890123456",
+  })).reason, "parent_run_not_retryable");
+  assert.equal((await store.createRetryRun(identity, {
+    parentRunId: "00000000-0000-4000-8000-000000000098",
+    requestId: "retry_1234567890123457",
+  })).reason, "parent_run_not_retryable");
+});
+
+test("createRetryRun enforces the three-attempt ceiling", async () => {
+  const { pool } = mockPool(async sql => {
+    if (sql.includes("SELECT id::text AS id,status,retry_count")) {
+      return { rows: [{ id: runId, status: "failed", retryCount: 3 }], rowCount: 1 };
+    }
+    return { rows: [], rowCount: 0 };
+  });
+  const store = createPostgresAgentRunStore({ pool });
+  assert.equal((await store.createRetryRun(identity, {
+    parentRunId: runId,
+    requestId: "retry_1234567890123458",
+  })).reason, "retry_limit_reached");
+});
