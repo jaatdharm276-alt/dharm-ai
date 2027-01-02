@@ -2,6 +2,7 @@
 
 import { createElement, useEffect, useRef, useState } from "react";
 import { createDharmVoiceInputAdapter } from "../../lib/dharm-voice-input.mjs";
+import { routeDharmVoiceCommand } from "../../lib/dharm-voice-command.mjs";
 
 
 function renderInlineMarkdown(text, keyPrefix = "inline") {
@@ -168,6 +169,7 @@ export default function DharmChat() {
   const [error, setError] = useState("");
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [voiceListening, setVoiceListening] = useState(false);
+  const [voiceDraft, setVoiceDraft] = useState(false);
   const [voiceSupported, setVoiceSupported] = useState(false);
   const [agentStatus, setAgentStatus] = useState("");
   const abortRef = useRef(null);
@@ -209,10 +211,13 @@ export default function DharmChat() {
     const adapter = createDharmVoiceInputAdapter({
       environment: window,
       language: navigator.language || "hi-IN",
-      onTranscript: (transcript) => setInput((current) => {
+      onTranscript: (transcript) => {
+        setVoiceDraft(true);
+        setInput((current) => {
         const prefix = current.trim();
         return prefix ? prefix + " " + transcript : transcript;
-      }),
+        });
+      },
       onState: (state) => setVoiceListening(state === "listening"),
       onError: (code) => {
         if (code !== "aborted" && code !== "no-speech") {
@@ -249,20 +254,36 @@ export default function DharmChat() {
   async function sendMessage(value = input) {
     const message = value.trim();
     if (!message || busy) return;
+    const voiceRoute = voiceDraft ? routeDharmVoiceCommand(message) : null;
+    if (voiceRoute?.route === "clarify") {
+      setError("Voice command स्पष्ट नहीं है। Transcript को edit करें या अपना सवाल टाइप करें।");
+      return;
+    }
+    if (voiceRoute?.route === "confirmation") {
+      setError("यह sensitive command voice से execute नहीं होगी। कृपया action को visual interface में review और confirm करें।");
+      return;
+    }
+    if (voiceRoute?.route === "workspace") {
+      setError("File और document actions के लिए Workspace खोलें। Voice से कोई file action execute नहीं किया गया।");
+      return;
+    }
+    const useAgentMode = agentMode || voiceRoute?.route === "agent";
+    if (voiceRoute?.route === "agent" && !agentMode) setAgentMode(true);
+    setVoiceDraft(false);
     const history = messages.slice(-20).map(({ role, content }) => ({ role, content }));
     setMessages((current) => [...current, { role: "user", content: message }, { role: "assistant", content: "" }]);
     setInput("");
     setError("");
-    setAgentStatus(agentMode ? "Agent शुरू हो रहा है…" : "");
+    setAgentStatus(useAgentMode ? "Agent शुरू हो रहा है…" : "");
     setBusy(true);
     const controller = new AbortController();
     abortRef.current = controller;
 
     try {
-      const response = await fetch(agentMode ? "/api/dharm/agent" : "/api/dharm/chat", {
+      const response = await fetch(useAgentMode ? "/api/dharm/agent" : "/api/dharm/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-        body: JSON.stringify({ message, messages: history, taskMode: agentMode ? "agent" : "chat" }),
+        body: JSON.stringify({ message, messages: history, taskMode: useAgentMode ? "agent" : "chat" }),
         signal: controller.signal,
         cache: "no-store",
       });
@@ -333,6 +354,7 @@ export default function DharmChat() {
     if (busy) abortRef.current?.abort();
     setMessages([]);
     setInput("");
+    setVoiceDraft(false);
     setError("");
     setBusy(false);
   }
@@ -388,7 +410,7 @@ export default function DharmChat() {
         <form className="dharm-composer" onSubmit={(event) => { event.preventDefault(); sendMessage(); }}>
           <textarea
             value={input}
-            onChange={(event) => setInput(event.target.value)}
+            onChange={(event) => { setVoiceDraft(false); setInput(event.target.value); }}
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey) {
                 event.preventDefault();
