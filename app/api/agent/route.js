@@ -29,6 +29,7 @@ import { readInstallationId } from "../../../lib/orion-github-app.mjs";
 import { isDharmInternalPromptDisclosureRequest, DHARM_INTERNAL_PROMPT_SAFE_REPLY } from "../../../lib/dharm-prompt-guard.mjs";
 import { createAgentTaskLifecycle } from "../../../lib/dharm-agent-task-lifecycle.mjs";
 import { randomUUID } from "node:crypto";
+import { resolveDharmRequestContext } from "../../../lib/dharm-request-context.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -1200,15 +1201,18 @@ async function runAgent(body, request, brand = "ORION AI") {
     );
   }
 
-  const memories = await resolveRequestMemories(request, body.memories, message);
+  const isDharm = brand === "DHARM AI";
+  const requestContext = isDharm
+    ? await resolveDharmRequestContext(request, "agent")
+    : null;
+  const trustedIdentity = requestContext?.ok ? requestContext.identity : (isDharm ? null : undefined);
+  const memories = await resolveRequestMemories(request, body.memories, message, trustedIdentity);
   const history = Array.isArray(body.messages)
     ? body.messages
         .filter((item) => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string")
         .slice(-MAX_HISTORY)
         .map((item) => ({ role: item.role, content: item.content.slice(0, 5000) }))
     : [];
-
-  const isDharm = brand === "DHARM AI";
   const system = [
     isDharm
       ? "You are DHARM AI, an independent AI platform created and developed by Dharmraj Jat. Do not mention ORION AI unless the user explicitly asks."
@@ -1243,6 +1247,8 @@ async function runAgent(body, request, brand = "ORION AI") {
   try { installationId = readInstallationId(cookieHeader); } catch { /* GitHub connection is optional for ordinary Agent tasks. */ }
   const context = {
     objective: message,
+    requestContext: requestContext?.ok ? requestContext.context : null,
+    tenantIdentity: trustedIdentity || null,
     installationId,
     signal,
     brand,
