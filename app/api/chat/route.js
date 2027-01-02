@@ -522,7 +522,7 @@ function validateEnvironment() {
 async function callGeminiChat(payload, signal) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    const error = new Error("Gemini fallback is not configured.");
+    const error = new Error("Backup reasoning service is not configured.");
     error.code = "GEMINI_KEY_MISSING";
     throw error;
   }
@@ -534,7 +534,7 @@ async function callGeminiChat(payload, signal) {
     signal,
   });
   if (!response.ok) {
-    const error = new Error("Gemini fallback returned HTTP " + response.status + ".");
+    const error = new Error("Backup reasoning service returned HTTP " + response.status + ".");
     error.providerStatus = response.status;
     error.code = response.status === 429 ? "GEMINI_RATE_LIMITED" : response.status === 401 || response.status === 403 ? "GEMINI_AUTH_REJECTED" : "GEMINI_PROVIDER_ERROR";
     throw error;
@@ -576,7 +576,7 @@ async function callGroq({
     });
     if (response.ok && response.body) return response;
     if (!response.ok) {
-      const error = new Error("Groq provider request failed.");
+      const error = new Error("Primary reasoning service request failed.");
       error.providerStatus = response.status;
       error.code = response.status === 401 || response.status === 403
         ? "GROQ_AUTH_REJECTED"
@@ -587,17 +587,17 @@ async function callGroq({
             : "GROQ_PROVIDER_HTTP_ERROR";
       throw error;
     }
-    const error = new Error("Groq returned an empty response stream.");
+    const error = new Error("Primary reasoning service returned an empty response stream.");
     error.code = "GROQ_EMPTY_RESPONSE";
     throw error;
   } catch (error) {
     if (error?.name === "AbortError" || signal?.aborted) throw error;
     if (process.env.GEMINI_FALLBACK_ENABLED === "true" && ["GROQ_RATE_LIMITED", "GROQ_PROVIDER_UNAVAILABLE"].includes(error?.code) && process.env.GEMINI_API_KEY) {
       try {
-        console.warn("ORION Groq unavailable; switching Chat to Gemini free-tier fallback.");
+        console.warn("Primary reasoning service unavailable; switching Chat to configured backup service.");
         return await callGeminiChat(payload, signal);
       } catch (fallbackError) {
-        console.error("ORION Gemini Chat fallback unavailable:", fallbackError?.code || "GEMINI_PROVIDER_ERROR");
+        console.error("Configured backup Chat reasoning service unavailable:", fallbackError?.code || "GEMINI_PROVIDER_ERROR");
         throw fallbackError;
       }
     }
