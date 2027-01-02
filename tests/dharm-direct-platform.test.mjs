@@ -35,6 +35,10 @@ test("capability registry reports unavailable features honestly", () => {
   assert.deepEqual(registry.external_api_connectors.builtIn, ["open-meteo", "open-meteo-geocoding"]);
   assert.equal(registry.interactive_browser.status, "not_enabled");
   assert.equal(registry.identity_isolation.status, "enabled");
+  assert.equal(registry.voice_input.status, "browser_native_push_to_talk");
+  assert.equal(registry.voice_output.status, "unavailable");
+  assert.equal(registry.agent_reasoning.provider, undefined);
+  assert.equal(registry.code_workspace.execution, "disabled");
 });
 
 test("DHARM chat and Agent use independent shared-rate-limit buckets", async () => {
