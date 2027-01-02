@@ -91,18 +91,29 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
-      - name: Resolve branch-specific Vercel Preview URL
+      - name: Resolve Vercel Preview URL from the PR deployment comment
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPOSITORY: ${{ github.repository }}
         run: |
-          branch_slug="$(printf '%s' "$GITHUB_HEAD_REF" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9-]+/-/g; s/-+/-/g; s/^-|-$//g')"
-          if [ -z "$branch_slug" ]; then
-            echo "::error::Could not resolve the PR branch slug."
+          set -euo pipefail
+          preview_url=""
+          for attempt in $(seq 1 36); do
+            preview_url="$(gh api --paginate "repos/$REPOSITORY/issues/$PR_NUMBER/comments" --jq '.[].body' | grep -Eo 'https://[A-Za-z0-9.-]+\\.vercel\\.app' | tail -n 1 || true)"
+            if [ -n "$preview_url" ]; then
+              break
+            fi
+            sleep 10
+          done
+          if [ -z "$preview_url" ]; then
+            echo "::error::No Vercel Preview URL was published in the PR deployment comment."
             exit 1
           fi
-          preview_host="dharm-ai-git-${branch_slug}-dharm-ai.vercel.app"
-          echo "ORION_AGENT_URL=https://${preview_host}/api/dharm/agent" >> "$GITHUB_ENV"
-          echo "ORION_HEALTH_URL=https://${preview_host}/api/health" >> "$GITHUB_ENV"
-          echo "Resolved Preview host: ${preview_host}"
+          echo "Resolved Vercel Preview URL: $preview_url"
+          echo "ORION_AGENT_URL=${preview_url}/api/dharm/agent" >> "$GITHUB_ENV"
+          echo "ORION_HEALTH_URL=${preview_url}/api/health" >> "$GITHUB_ENV"
 
       - name: Wait for Vercel Preview to serve the exact PR commit
         shell: bash
