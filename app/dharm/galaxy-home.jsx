@@ -43,6 +43,7 @@ export default function DharmGalaxyHome() {
   const [capabilities, setCapabilities] = useState(null);
   const recognitionRef = useRef(null);
   const readerRef = useRef(null);
+  const requestAbortRef = useRef(null);
   const activeRunIdRef = useRef(null);
   const activeRunMessageRef = useRef("");
   const messagePaneRef = useRef(null);
@@ -127,7 +128,7 @@ export default function DharmGalaxyHome() {
   }, [messages]);
 
   function createNewChat() {
-    if (busy) readerRef.current?.cancel?.().catch?.(() => {});
+    if (busy) { requestAbortRef.current?.abort(); readerRef.current?.cancel?.().catch?.(() => {}); }
     const id = makeId();
     setChats(old => [{ id, title: "नई बातचीत", messages: [], updatedAt: Date.now(), pinned: false, archived: false, projectId: null }, ...old]);
     setActiveId(id);
@@ -137,7 +138,7 @@ export default function DharmGalaxyHome() {
   }
 
   function selectChat(id) {
-    if (busy) readerRef.current?.cancel?.().catch?.(() => {});
+    if (busy) { requestAbortRef.current?.abort(); readerRef.current?.cancel?.().catch?.(() => {}); }
     setActiveId(id); setDrawerOpen(false); setChatMenuOpen(false); setSearchOpen(false);
     setError(""); setRetryMessage(""); setBusy(false); stickToBottom.current = true;
   }
@@ -171,13 +172,15 @@ export default function DharmGalaxyHome() {
     setAgentTaskState(selectedMode === "agent" ? "starting" : "");
     if (!retry) setRetryableRunId("");
     stickToBottom.current = true;
+    const requestController = new AbortController();
+    requestAbortRef.current = requestController;
     try {
       const endpoint = retry && retryableRunId
         ? "/api/v1/agents/runs/" + encodeURIComponent(retryableRunId) + "/retry"
         : selectedMode === "agent" ? "/api/dharm/agent" : "/api/dharm/chat";
       const response = await fetch(endpoint, {
         method: "POST", headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-        body: JSON.stringify({ message, messages: prior, taskMode: selectedMode }), cache: "no-store",
+        body: JSON.stringify({ message, messages: prior, taskMode: selectedMode }), cache: "no-store", signal: requestController.signal,
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
@@ -230,8 +233,13 @@ export default function DharmGalaxyHome() {
       if (!full.trim()) append("इस बार उपयोगी जवाब प्राप्त नहीं हुआ। कृपया दोबारा प्रयास करें।");
       setStatus("Ready");
     } catch (cause) {
-      const networkFailure = cause?.name === "TypeError" || /failed to fetch|networkerror|load failed/i.test(String(cause?.message || ""));
-      setError(networkFailure ? "कनेक्शन बीच में टूट गया। इंटरनेट जाँचें और फिर से कोशिश करें।" : (cause?.message || "Request पूरा नहीं हो पाया। कृपया दोबारा प्रयास करें।"));
+      if (cause?.name === "AbortError") {
+        setError("");
+        setStatus("Stopped");
+      } else {
+        const networkFailure = cause?.name === "TypeError" || /failed to fetch|networkerror|load failed/i.test(String(cause?.message || ""));
+        setError(networkFailure ? "कनेक्शन बीच में टूट गया। इंटरनेट जाँचें और फिर से कोशिश करें।" : (cause?.message || "Request पूरा नहीं हो पाया। कृपया दोबारा प्रयास करें."));
+      }
       if (activeRunIdRef.current && (agentTaskState === "failed" || agentTaskState === "cancelled")) {
         setRetryableRunId(activeRunIdRef.current);
         setRetryMessage(message);
@@ -239,7 +247,7 @@ export default function DharmGalaxyHome() {
       setChats(old => old.map(c => c.id === chatId ? { ...c, messages: c.messages.map((m, i) => i === c.messages.length - 1 && !m.content ? { ...m, content: "माफ़ कीजिए, अभी जवाब प्राप्त नहीं हो पाया। कृपया थोड़ी देर बाद दोबारा प्रयास करें।" } : m) } : c));
       setStatus("Connection issue");
     } finally {
-      setBusy(false); readerRef.current = null;
+      setBusy(false); readerRef.current = null; requestAbortRef.current = null;
       setActiveRunId(""); activeRunIdRef.current = null;
       textareaRef.current?.focus();
     }
@@ -248,6 +256,7 @@ export default function DharmGalaxyHome() {
   async function cancelAgentTask() {
     const runId = activeRunIdRef.current;
     if (!runId) {
+      requestAbortRef.current?.abort();
       await readerRef.current?.cancel?.().catch?.(() => {});
       setBusy(false); setStatus("Stopped");
       return;
@@ -264,12 +273,13 @@ export default function DharmGalaxyHome() {
       setRetryMessage(activeRunMessageRef.current);
       setAgentTaskState("cancelled");
       setNotice("Agent task रोक दिया गया। अब इसे सुरक्षित रूप से retry कर सकते हैं।");
+      requestAbortRef.current?.abort();
       await readerRef.current?.cancel?.().catch?.(() => {});
     } catch (cause) {
       setError(cause?.message || "Task cancellation server तक नहीं पहुँच सकी।");
     } finally {
       setStopping(false); setBusy(false); setActiveRunId(""); activeRunIdRef.current = null;
-      readerRef.current = null; setStatus("Ready");
+      requestAbortRef.current = null; readerRef.current = null; setStatus("Stopped");
     }
   }
 
@@ -405,7 +415,7 @@ export default function DharmGalaxyHome() {
           </div>
           {notice && <div className="dc-notice" role="status"><span>{notice}</span><button type="button" onClick={() => setNotice("")} aria-label="Dismiss">×</button></div>}
           {error && <div className="dc-error" role="alert"><span>{error}</span></div>}
-          {busy && taskMode === "agent" && activeRunId && <button type="button" className="dc-stop-task" onClick={cancelAgentTask} disabled={stopping}>{stopping ? "Stopping…" : "Stop Agent task"}</button>}
+          {busy && taskMode === "agent" && <button type="button" className="dc-stop-task" onClick={cancelAgentTask} disabled={stopping}>{stopping ? "Stopping…" : "Stop Agent task"}</button>}
           {retryableRunId && retryMessage && !busy && <button type="button" className="dc-retry-task" onClick={() => sendMessage(retryMessage, true)}>↻ Retry Agent task</button>}
           <form className="dc-composer" onSubmit={e => { e.preventDefault(); sendMessage(); }}>
             <textarea ref={textareaRef} value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }} placeholder="DHARM AI से कुछ भी पूछें" aria-label="Message DHARM AI" rows={1} maxLength={12000} disabled={busy} />
