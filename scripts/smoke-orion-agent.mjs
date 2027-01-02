@@ -57,6 +57,7 @@ try {
   let buffer = "";
   let answer = "";
   const stages = [];
+  const taskEvents = [];
   let terminalStage = "";
   let searchSucceeded = false;
   let toolFailed = false;
@@ -74,6 +75,7 @@ try {
       if (!data || data === "[DONE]") continue;
       try {
         const event = JSON.parse(data);
+        if (event.dharm_task && typeof event.dharm_task === "object") taskEvents.push(event.dharm_task);
         if (event.orion_status?.detail) stages.push(event.orion_status.detail);
         if (event.orion_status?.stage) terminalStage = event.orion_status.stage;
         if (event.orion_status?.stage === "tool_error") toolFailed = true;
@@ -96,6 +98,21 @@ try {
       "Official DSEL page answer did not identify Samagra Shiksha. " +
       "Observed stages: " + [...new Set(stages)].join(" | ") +
       "\nAgent response: " + answer.slice(0, 1200),
+    );
+  }
+
+  const taskStates = taskEvents.map((event) => event.state);
+  const terminalEvents = taskEvents.filter((event) => event.type === "done");
+  if (
+    taskEvents.length < 4 ||
+    taskStates[0] !== "planning" ||
+    taskStates.at(-1) !== "completed" ||
+    terminalEvents.length !== 1 ||
+    taskEvents.some((event, index) => event.sequence !== index + 1)
+  ) {
+    throw new Error(
+      "DHARM task lifecycle did not emit one ordered completed terminal event. " +
+      "Observed lifecycle: " + JSON.stringify(taskEvents).slice(0, 1800),
     );
   }
 
@@ -168,6 +185,7 @@ try {
     matchingSourceHosts: evidence.matchingSourceHosts,
     responseCharacters: answer.length,
     observedStages: [...new Set(stages)].slice(0, 12),
+    taskLifecycle: taskEvents,
     answer: answer.slice(0, 1400),
   }, null, 2));
 } finally {
