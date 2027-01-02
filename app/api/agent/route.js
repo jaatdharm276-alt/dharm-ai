@@ -1288,7 +1288,15 @@ async function runAgent(body, request, brand = "ORION AI") {
           taskMode: "agent",
         });
         if (!retry.ok) {
-          return errorResponse("This Agent run cannot be retried: " + retry.reason + ".", 409);
+          const retryMessages = {
+            invalid_parent_run_id: "The retry target is invalid.",
+            parent_run_not_found: "The Agent run was not found or is not accessible.",
+            parent_run_not_retryable: "Only failed or cancelled Agent runs can be retried.",
+            retry_limit_reached: "This Agent run has reached its retry limit.",
+            retry_already_created: "A retry has already been created for this Agent run.",
+            retry_creation_conflict: "The retry could not be created. Refresh the task status and try again.",
+          };
+          return errorResponse(retryMessages[retry.reason] || "This Agent run cannot be retried.", 409);
         }
         durableRun = retry.run;
       } else {
