@@ -108,7 +108,7 @@ try {
       for (const privilege of forbidden) {
         // Knowledge chunks intentionally allow column-scoped embedding UPDATE only.
         // Column-level grants are forbidden on the append-only audit log and migration ledger.
-        const columnScoped = ["orion_security_audit_events", "orion_schema_migrations"].includes(table)
+        const columnScoped = ["orion_security_audit_events", "orion_schema_migrations", "dharm_agent_run_events"].includes(table)
           && ["INSERT", "UPDATE", "REFERENCES"].includes(privilege);
         const result = await client.query(
           columnScoped
@@ -156,7 +156,7 @@ if (snapshot) {
     process.stdout.write("PASS: TLS enabled on runtime and migration connections.\n");
     process.stdout.write("PASS: runtime role is non-superuser, has BYPASSRLS disabled, and does not own RLS tables.\n");
     process.stdout.write("PASS: required migrations 001–007 are applied.\n");
-    process.stdout.write("PASS: required account, auth, knowledge and append-only audit grants are present; audit history and migration ledger are protected from runtime mutation.\n");
+    process.stdout.write("PASS: required account, auth, knowledge and Agent-run grants are present; lifecycle events, audit history and migration ledger are protected from runtime mutation.\n");
     process.stdout.write("ORION production runtime readiness checks passed.\n");
   }
 }
