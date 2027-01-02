@@ -12,6 +12,7 @@ const retrieval = await readFile(new URL("../app/api/v1/retrieval/query/route.js
 const models = await readFile(new URL("../app/api/v1/models/route.js", import.meta.url), "utf8");
 const chatHandler = await readFile(new URL("../app/api/chat/route.js", import.meta.url), "utf8");
 const agentHandler = await readFile(new URL("../app/api/agent/route.js", import.meta.url), "utf8");
+const dharmChat = await readFile(new URL("../app/dharm/dharm-chat.jsx", import.meta.url), "utf8");
 
 test("versioned Chat API delegates to the existing DHARM Chat handler", () => {
   assert.ok(chat.includes('export { POST } from "../../../dharm/chat/route.js"'));
@@ -50,4 +51,13 @@ test("versioned model catalogue exposes only DHARM product aliases and capabilit
   assert.ok(models.includes('id: "dharm-agent"'));
   assert.ok(models.includes('Cache-Control": "no-store"'));
   assert.doesNotMatch(models, /provider|api[_-]?key|secret/i);
+});
+
+
+test("interrupted Agent streams retain a durable retry handle and abort the active request", () => {
+  assert.ok(dharmChat.includes("new AbortController()"));
+  assert.ok(dharmChat.includes("signal: controller.signal"));
+  assert.ok(dharmChat.includes("/api/v1/agents/runs/" + encodeURIComponent(retryOfRunId) + "/retry"));
+  assert.ok(dharmChat.includes("activeRunIdRef.current && activeRunDurableRef.current"));
+  assert.ok(dharmChat.includes("abortRef.current?.abort()"));
 });
