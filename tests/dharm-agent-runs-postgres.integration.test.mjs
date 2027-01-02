@@ -63,11 +63,50 @@ test("PostgreSQL RLS isolates durable Agent runs and events by user and tenant",
 
     assert.equal(await store.getRun(identityB, runId), null);
     assert.equal(await store.getRun({ userId: userA, tenantId: tenantB }, runId), null);
+    assert.equal((await store.createRetryRun(identityA, {
+      parentRunId: runId,
+      requestId: "retry_completed_" + suffix.replaceAll("-", "").slice(0, 16),
+    })).reason, "parent_run_not_retryable");
+
+    const failedParent = await store.createRun(identityA, {
+      requestId: "failed_parent_" + suffix.replaceAll("-", "").slice(0, 16),
+      taskMode: "agent",
+    });
+    assert.equal((await store.transitionRun(identityA, failedParent.id, "failed", "Initial run failed", "AGENT_RUN_FAILED")).ok, true);
+
+    let retryParent = failedParent;
+    let finalRetry = null;
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      const retry = await store.createRetryRun(identityA, {
+        parentRunId: retryParent.id,
+        requestId: "retry_" + attempt + "_" + suffix.replaceAll("-", "").slice(0, 16),
+        taskMode: "agent",
+      });
+      assert.equal(retry.ok, true);
+      assert.equal(retry.run.retryCount, attempt);
+      assert.equal(retry.run.parentRunId, retryParent.id);
+      finalRetry = retry.run;
+      if (attempt < 3) {
+        assert.equal((await store.transitionRun(identityA, retry.run.id, "failed", "Retry failed", "AGENT_RUN_FAILED")).ok, true);
+      }
+      retryParent = retry.run;
+    }
+    assert.equal((await store.transitionRun(identityA, finalRetry.id, "failed", "Retry failed", "AGENT_RUN_FAILED")).ok, true);
+    const retryLimit = await store.createRetryRun(identityA, {
+      parentRunId: finalRetry.id,
+      requestId: "retry_4_" + suffix.replaceAll("-", "").slice(0, 16),
+      taskMode: "agent",
+    });
+    assert.equal(retryLimit.reason, "retry_limit_reached");
+    const retryStatus = await store.getRun(identityA, finalRetry.id);
+    assert.equal(retryStatus.retryCount, 3);
+    assert.equal(retryStatus.parentRunId !== null, true);
+    assert.equal(await store.getRun(identityB, finalRetry.id), null);
 
     const noContext = await runtime.query("SELECT count(*)::int AS count FROM dharm_agent_runs");
     assert.equal(noContext.rows[0].count, 0);
   } finally {
-    if (runId) await admin.query("DELETE FROM dharm_agent_runs WHERE id=$1", [runId]).catch(() => {});
+    await admin.query("DELETE FROM dharm_agent_runs WHERE user_id=$1 AND tenant_id=$2", [userA, tenantA]).catch(() => {});
     await admin.query("DELETE FROM orion_tenant_memberships WHERE user_id IN ($1,$2)", [userA, userB]).catch(() => {});
     await admin.query("DELETE FROM orion_tenants WHERE id IN ($1,$2)", [tenantA, tenantB]).catch(() => {});
     await admin.query("DELETE FROM orion_users WHERE id IN ($1,$2)", [userA, userB]).catch(() => {});
