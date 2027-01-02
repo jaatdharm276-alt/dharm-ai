@@ -9,7 +9,7 @@ const route = await readFile(
 
 test("Agent run status route resolves authenticated tenant context before database access", () => {
   const authIndex = route.indexOf("resolveDharmRequestContext(request,");
-  const storeIndex = route.indexOf("createPostgresAgentRunStore(");
+  const storeIndex = route.indexOf("const store = createPostgresAgentRunStore(");
   assert.ok(authIndex >= 0);
   assert.ok(storeIndex > authIndex);
   assert.match(route, /if\\s*\\(!requestContext\\.ok\\)/);
