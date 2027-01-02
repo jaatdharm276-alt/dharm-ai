@@ -31,6 +31,8 @@ CREATE TABLE IF NOT EXISTS dharm_agent_runs (
 );
 CREATE INDEX IF NOT EXISTS dharm_agent_runs_user_timeline_idx
   ON dharm_agent_runs (user_id, tenant_id, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS dharm_agent_runs_one_retry_per_parent_idx
+  ON dharm_agent_runs (parent_run_id) WHERE parent_run_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS dharm_agent_runs_parent_idx
   ON dharm_agent_runs (parent_run_id) WHERE parent_run_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS dharm_agent_runs_active_idx
