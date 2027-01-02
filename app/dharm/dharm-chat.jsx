@@ -351,12 +351,15 @@ export default function DharmChat() {
           setRetryableMessage(message);
         }
       } else {
-        if (retryOfRunId && cause?.status !== 409) {
-          setRetryableRunId(retryOfRunId);
-          setRetryableMessage(message);
-        } else if (cause?.status === 409) {
+        if (cause?.status === 409) {
           setRetryableRunId("");
           setRetryableMessage("");
+        } else if (activeRunIdRef.current && activeRunDurableRef.current) {
+          setRetryableRunId(activeRunIdRef.current);
+          setRetryableMessage(message);
+        } else if (retryOfRunId) {
+          setRetryableRunId(retryOfRunId);
+          setRetryableMessage(message);
         }
         setError(cause?.message || "Something went wrong. Please try again.");
         setMessages((current) => current.map((item, index) =>
