@@ -68,6 +68,26 @@ test("PostgreSQL RLS isolates durable Agent runs and events by user and tenant",
       requestId: "retry_completed_" + suffix.replaceAll("-", "").slice(0, 16),
     })).reason, "parent_run_not_retryable");
 
+    const cancelledParent = await store.createRun(identityA, {
+      requestId: "cancelled_parent_" + suffix.replaceAll("-", "").slice(0, 14),
+      taskMode: "agent",
+    });
+    assert.equal((await store.transitionRun(identityA, cancelledParent.id, "planning", "Planning cancellation test")).ok, true);
+    const cancelled = await store.transitionRun(identityA, cancelledParent.id, "cancelled", "User pressed Stop");
+    assert.equal(cancelled.ok, true);
+    assert.equal(cancelled.event.eventType, "done");
+    const cancelledStatus = await store.getRun(identityA, cancelledParent.id);
+    assert.equal(cancelledStatus.status, "cancelled");
+    assert.deepEqual(cancelledStatus.events.map(event => event.state), ["created", "planning", "cancelled"]);
+    const retryAfterCancel = await store.createRetryRun(identityA, {
+      parentRunId: cancelledParent.id,
+      requestId: "retry_cancelled_" + suffix.replaceAll("-", "").slice(0, 12),
+      taskMode: "agent",
+    });
+    assert.equal(retryAfterCancel.ok, true);
+    assert.equal(retryAfterCancel.run.parentRunId, cancelledParent.id);
+    assert.equal(retryAfterCancel.run.retryCount, 1);
+
     const failedParent = await store.createRun(identityA, {
       requestId: "failed_parent_" + suffix.replaceAll("-", "").slice(0, 16),
       taskMode: "agent",
