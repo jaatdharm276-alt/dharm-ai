@@ -188,10 +188,11 @@ test("DHARM manual scroll is measured against the document and auto-follow only 
 
 test("DHARM chat exposes real voice input and preserves manual scroll intent", async () => {
   const chat = await readFile(new URL("../app/dharm/dharm-chat.jsx", import.meta.url), "utf8");
-  assert.match(chat, /SpeechRecognition \|\| window\.webkitSpeechRecognition/);
-  assert.match(chat, /recognition\.start\(\)/);
-  assert.match(chat, /recognition\.stop\(\)/);
-  assert.match(chat, /result\.isFinal/);
+  assert.match(chat, /createDharmVoiceInputAdapter/);
+  assert.match(chat, /adapter\.start\(\)/);
+  assert.match(chat, /adapter\.stop\(\)/);
+  assert.match(chat, /routeDharmVoiceCommand/);
+  assert.match(chat, /voiceRoute\?\.route === "confirmation"/);
   assert.match(chat, /shouldAutoScrollRef\.current/);
   assert.match(chat, /aria-label=\{voiceListening \? "Stop voice input" : "Start voice input"\}/);
 });
