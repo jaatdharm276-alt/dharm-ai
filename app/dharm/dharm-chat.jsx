@@ -2,6 +2,7 @@
 
 import { createElement, useEffect, useRef, useState } from "react";
 import { createDharmVoiceInputAdapter } from "../../lib/dharm-voice-input.mjs";
+import { createDharmVoiceOutputAdapter } from "../../lib/dharm-voice-output.mjs";
 import { routeDharmVoiceCommand } from "../../lib/dharm-voice-command.mjs";
 
 
@@ -171,6 +172,8 @@ export default function DharmChat() {
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [voiceListening, setVoiceListening] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState("idle");
+  const [voiceOutputStatus, setVoiceOutputStatus] = useState("idle");
+  const [voiceOutputSupported, setVoiceOutputSupported] = useState(false);
   const [voiceDraft, setVoiceDraft] = useState(false);
   const [voiceSupported, setVoiceSupported] = useState(false);
   const [agentStatus, setAgentStatus] = useState("");
@@ -179,6 +182,7 @@ export default function DharmChat() {
   const abortRef = useRef(null);
   const bottomRef = useRef(null);
   const voiceInputAdapterRef = useRef(null);
+  const voiceOutputAdapterRef = useRef(null);
   const activeRunIdRef = useRef(null);
   const activeRunDurableRef = useRef(false);
   const shouldAutoScrollRef = useRef(true);
@@ -212,6 +216,20 @@ export default function DharmChat() {
       // Storage quota/private browsing must not block chat.
     }
   }, [messages, historyLoaded]);
+
+  useEffect(() => {
+    const outputAdapter = createDharmVoiceOutputAdapter({
+      environment: window,
+      onState: setVoiceOutputStatus,
+      onError: () => setError("Device voice playback failed. Please try again or read the response on screen."),
+    });
+    setVoiceOutputSupported(outputAdapter.supported);
+    voiceOutputAdapterRef.current = outputAdapter;
+    return () => {
+      outputAdapter.destroy();
+      voiceOutputAdapterRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     const adapter = createDharmVoiceInputAdapter({
@@ -377,6 +395,22 @@ export default function DharmChat() {
       if (shouldAutoScrollRef.current) bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
     }
   }
+  function toggleVoiceOutput() {
+    const adapter = voiceOutputAdapterRef.current;
+    if (!adapter?.supported) {
+      setError("इस browser में device voice playback उपलब्ध नहीं है।");
+      return;
+    }
+    if (voiceOutputStatus === "speaking") {
+      adapter.stop();
+      return;
+    }
+    const latestAssistant = [...messages].reverse().find(item => item.role === "assistant" && typeof item.content === "string" && item.content.trim());
+    if (!latestAssistant) return;
+    const result = adapter.speak(latestAssistant.content, { language: typeof navigator !== "undefined" ? navigator.language : "hi-IN" });
+    if (!result.ok) setError("इस response को voice में पढ़ा नहीं जा सका।");
+  }
+
   function toggleVoiceInput() {
     const adapter = voiceInputAdapterRef.current;
     if (!adapter?.supported) {
@@ -413,6 +447,8 @@ export default function DharmChat() {
     setError("");
     setBusy(false);
   }
+
+  const latestAssistantText = [...messages].reverse().find(item => item.role === "assistant" && typeof item.content === "string" && item.content.trim())?.content || "";
 
   return (
     <main className="dharm-shell">
@@ -487,8 +523,9 @@ export default function DharmChat() {
           />
           <div className="dharm-composer-bottom">
             <span>Enter to send · Shift + Enter for a new line · History saved on this device</span>
-            <span className="dharm-voice-state" aria-live="polite">{voiceStatus === "listening" ? "Listening…" : voiceStatus === "transcribing" ? "Transcribing…" : voiceStatus === "cancelled" ? "Voice input cancelled" : voiceStatus === "error" ? "Voice input error" : ""}</span>
+            <span className="dharm-voice-state" aria-live="polite">{voiceStatus === "listening" ? "Listening…" : voiceStatus === "transcribing" ? "Transcribing…" : voiceStatus === "cancelled" ? "Voice input cancelled" : voiceStatus === "error" ? "Voice input error" : voiceOutputStatus === "speaking" ? "Speaking…" : voiceOutputStatus === "error" ? "Voice playback error" : ""}</span>
             <div className="dharm-composer-actions">
+              <button type="button" className="dharm-tts-button" onClick={toggleVoiceOutput} disabled={!voiceOutputSupported || !latestAssistantText || busy} aria-label={voiceOutputStatus === "speaking" ? "Stop speech playback" : "Read latest answer aloud"} title={voiceOutputSupported ? "Read latest answer aloud" : "Device voice playback is unavailable"}>{voiceOutputStatus === "speaking" ? "■" : "🔊"}</button>
               <button type="button" className="dharm-mic-button" onClick={toggleVoiceInput} disabled={!voiceSupported || busy} aria-label={voiceListening ? "Stop voice input" : "Start voice input"} aria-pressed={voiceListening} title={voiceSupported ? (voiceListening ? "Stop voice input" : "Speak your message") : "Voice input is not supported in this browser"}>{voiceListening ? "■" : "🎙️"}</button>
               {busy ? <button type="button" className="dharm-stop-button" onClick={() => abortRef.current?.abort()} aria-label="Stop current task" title="Stop current task">■</button> : <button type="submit" disabled={!input.trim()} aria-label="Send message">↑</button>}
             </div>
@@ -545,6 +582,8 @@ export default function DharmChat() {
         .dharm-table th { background:#f4f8f6; color:#233d32; font-weight:700; }
         .dharm-table tr:last-child td { border-bottom:0; }
         .dharm-composer-wrap { position:sticky; bottom:0; z-index:5; width:min(850px,100%); margin:0 auto; padding:14px 22px 18px; background:linear-gradient(180deg,#ffffff00,#fff 18%); }
+        .dharm-tts-button { border:1px solid #d8e6de; border-radius:999px; min-width:40px; height:40px; background:#f7fbf8; color:#176b54; font-size:15px; cursor:pointer; }
+        .dharm-tts-button:disabled { opacity:.4; cursor:not-allowed; }
         .dharm-stop-button { border:1px solid #f1c8c8; border-radius:999px; min-width:40px; height:40px; background:#fff7f7; color:#a33b3b; font-size:14px; cursor:pointer; }
         .dharm-retry-button { margin:0 0 10px auto; display:block; border:1px solid #cfe0d6; border-radius:999px; padding:8px 13px; background:#f5faf7; color:#176b54; font-size:12px; font-weight:700; cursor:pointer; }
         .dharm-composer { border:1px solid #dfe8e3; border-radius:20px; padding:13px 14px 10px; box-shadow:0 8px 35px #203b2b0c; background:#fff; }
