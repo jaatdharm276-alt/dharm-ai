@@ -47,6 +47,21 @@ BEGIN
     RAISE EXCEPTION 'Agent run identity and retry lineage are immutable'
       USING ERRCODE = '42501';
   END IF;
+  IF NEW.status IS DISTINCT FROM OLD.status AND NOT (
+    (OLD.status = 'created' AND NEW.status IN ('planning','cancelled','failed'))
+    OR (OLD.status = 'planning' AND NEW.status IN ('running','cancelled','failed'))
+    OR (OLD.status = 'running' AND NEW.status IN ('verifying','cancelled','failed'))
+    OR (OLD.status = 'verifying' AND NEW.status IN ('completed','cancelled','failed'))
+  ) THEN
+    RAISE EXCEPTION 'Invalid Agent run state transition'
+      USING ERRCODE = '23514';
+  END IF;
+  IF OLD.completed_at IS NOT NULL
+     AND (NEW.completed_at IS DISTINCT FROM OLD.completed_at
+          OR NEW.failure_code IS DISTINCT FROM OLD.failure_code) THEN
+    RAISE EXCEPTION 'Agent run terminal metadata is immutable'
+      USING ERRCODE = '42501';
+  END IF;
   RETURN NEW;
 END;
 $function$;
