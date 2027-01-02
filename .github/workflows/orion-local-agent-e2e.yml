@@ -105,6 +105,7 @@ jobs:
           VERCEL_GIT_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           DATABASE_URL: postgres://dharm_runtime:test_only_runtime_password@127.0.0.1:5432/dharm_test
           DATABASE_SSL: disable
+          ORION_ALLOW_INSECURE_TEST_DATABASE: "true"
           GROQ_API_KEY: phase1-e2e-no-provider-call
           PORT: "3000"
         run: |
