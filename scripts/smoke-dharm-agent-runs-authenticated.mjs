@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { Pool } from "pg";
+import { createPostgresRemoteBrowserStore } from "../lib/orion-postgres-remote-browser-store.mjs";
 
 const baseUrl = (process.env.DHARM_E2E_BASE_URL || "http://127.0.0.1:3000").replace(/\/$/, "");
 const adminUrl = process.env.ORION_TEST_DATABASE_URL;
@@ -78,6 +79,8 @@ try {
       [tokenHash],
     );
     assert.equal(authAdapterQuery.rowCount, 1, "Runtime RLS must permit the exact authenticated-session lookup used by the application.");
+    const adapterSession = await createPostgresRemoteBrowserStore({ pool: runtime }).readAuthSession(tokenHash);
+    assert.equal(adapterSession?.userId, userId, "The production session-store adapter must resolve the same session under runtime RLS.");
     await runtimeClient.query("SELECT set_config('orion.user_id',$1,true)", [userId]);
     const membershipVisible = await runtimeClient.query(
       "SELECT tenant_id FROM orion_tenant_memberships WHERE user_id=$1::uuid AND active=true AND revoked_at IS NULL",
