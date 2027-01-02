@@ -57,3 +57,19 @@ test("DHARM Stop action persists cancellation before aborting the stream", async
   assert.ok(stopHandler.indexOf("await fetch(") < stopHandler.indexOf("abortRef.current?.abort()"));
   assert.match(page, /onClick=\{stopCurrentTask\}/);
 });
+
+
+test("Agent lifecycle persistence is queued before SSE emission so disconnects cannot suppress database events", async () => {
+  const agent = await readFile(new URL("../app/api/agent/route.js", import.meta.url), "utf8");
+  const mainStart = agent.indexOf("const taskLifecycle = isDharm ?");
+  const mainEnd = agent.indexOf("const emitStatus =", mainStart);
+  assert.ok(mainStart >= 0 && mainEnd > mainStart);
+  const lifecycle = agent.slice(mainStart, mainEnd);
+  assert.ok(lifecycle.indexOf("persistenceQueue = persistenceQueue.then") < lifecycle.indexOf("try { emit({ dharm_task:"));
+  assert.match(lifecycle, /Client disconnected; persistence continues/);
+  const directStart = agent.indexOf("const directLifecycle = isDharm ?");
+  const directEnd = agent.indexOf("const emitStatus =", directStart);
+  assert.ok(directStart >= 0 && directEnd > directStart);
+  const directLifecycle = agent.slice(directStart, directEnd);
+  assert.ok(directLifecycle.indexOf("persistenceQueue = persistenceQueue.then") < directLifecycle.indexOf("try { emit({ dharm_task:"));
+});
