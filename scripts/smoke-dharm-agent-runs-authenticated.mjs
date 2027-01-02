@@ -5,7 +5,10 @@ import { Pool } from "pg";
 const baseUrl = (process.env.DHARM_E2E_BASE_URL || "http://127.0.0.1:3000").replace(/\/$/, "");
 const adminUrl = process.env.ORION_TEST_DATABASE_URL;
 if (!adminUrl) throw new Error("ORION_TEST_DATABASE_URL is required for authenticated DHARM Agent E2E.");
+const runtimeUrl = process.env.DHARM_E2E_RUNTIME_DATABASE_URL;
+if (!runtimeUrl) throw new Error("DHARM_E2E_RUNTIME_DATABASE_URL is required for runtime RLS verification.");
 const admin = new Pool({ connectionString: adminUrl, max: 1 });
+const runtime = new Pool({ connectionString: runtimeUrl, max: 1 });
 const userId = randomUUID();
 const tenantId = "dharm-e2e-" + randomUUID().replaceAll("-", "").slice(0, 20);
 const otherUserId = randomUUID();
@@ -61,6 +64,29 @@ try {
     [userId, tokenHash, otherUserId, otherTokenHash],
   );
 
+  const runtimeClient = await runtime.connect();
+  try {
+    await runtimeClient.query("BEGIN");
+    await runtimeClient.query("SELECT set_config('orion.auth_token_hash',$1,true)", [tokenHash]);
+    const sessionVisible = await runtimeClient.query(
+      "SELECT user_id::text AS user_id FROM orion_auth_sessions WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at>now()",
+      [tokenHash],
+    );
+    assert.equal(sessionVisible.rowCount, 1, "Runtime RLS must expose the seeded session only by its token hash.");
+    await runtimeClient.query("SELECT set_config('orion.user_id',$1,true)", [userId]);
+    const membershipVisible = await runtimeClient.query(
+      "SELECT tenant_id FROM orion_tenant_memberships WHERE user_id=$1::uuid AND active=true AND revoked_at IS NULL",
+      [userId],
+    );
+    assert.equal(membershipVisible.rowCount, 1, "Runtime RLS must expose the authenticated user's active tenant membership.");
+    await runtimeClient.query("COMMIT");
+  } catch (error) {
+    await runtimeClient.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    runtimeClient.release();
+  }
+
   const knowledgeText = "DHARM Phase 1 authenticated retrieval sentinel: employee handbook leave policy permits 24 days of annual leave.";
   await admin.query(
     `INSERT INTO dharm_knowledge_documents
@@ -76,7 +102,7 @@ try {
   // Exercise authenticated tenant-scoped RAG retrieval and exact source provenance.
   const retrievalResponse = await fetch(baseUrl + "/api/v1/retrieval/query", {
     method: "POST",
-    headers: { "Content-Type": "application/json", Cookie: cookie },
+    headers: { "Content-Type": "application/json", cookie },
     body: JSON.stringify({ query: "employee handbook leave policy", limit: 5 }),
     cache: "no-store",
     signal: AbortSignal.timeout(20_000),
@@ -90,7 +116,7 @@ try {
   ), "RAG must return exact tenant source metadata and grounded chunk content.");
   const crossTenantResponse = await fetch(baseUrl + "/api/v1/retrieval/query", {
     method: "POST",
-    headers: { "Content-Type": "application/json", Cookie: otherCookie },
+    headers: { "Content-Type": "application/json", cookie: otherCookie },
     body: JSON.stringify({ query: "employee handbook leave policy", limit: 5 }),
     cache: "no-store",
     signal: AbortSignal.timeout(20_000),
@@ -102,7 +128,7 @@ try {
   // authenticated Next.js route. The direct-search path does not call a model.
   const agentResponse = await fetch(baseUrl + "/api/dharm/agent", {
     method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "text/event-stream", Cookie: cookie },
+    headers: { "Content-Type": "application/json", Accept: "text/event-stream", cookie },
     body: JSON.stringify({
       message: "search_web official India education ministry Samagra Shiksha scheme",
       messages: [],
@@ -147,7 +173,7 @@ try {
   );
   const cancelResponse = await fetch(baseUrl + "/api/dharm/agent/runs/" + cancelRunId + "/cancel", {
     method: "POST",
-    headers: { "Content-Type": "application/json", Cookie: cookie },
+    headers: { "Content-Type": "application/json", cookie },
     body: JSON.stringify({ reason: "phase1-e2e" }),
     cache: "no-store",
     signal: AbortSignal.timeout(15_000),
@@ -195,5 +221,6 @@ try {
   await admin.query("DELETE FROM orion_tenant_memberships WHERE user_id IN ($1,$2)", [userId, otherUserId]).catch(() => {});
   await admin.query("DELETE FROM orion_tenants WHERE id IN ($1,$2)", [tenantId, otherTenantId]).catch(() => {});
   await admin.query("DELETE FROM orion_users WHERE id IN ($1,$2)", [userId, otherUserId]).catch(() => {});
+  await runtime.end();
   await admin.end();
 }
