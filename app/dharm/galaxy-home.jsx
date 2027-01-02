@@ -229,7 +229,6 @@ export default function DharmGalaxyHome() {
       parseFrames(decoder.decode() + "\n\n");
       if (!full.trim()) append("इस बार उपयोगी जवाब प्राप्त नहीं हुआ। कृपया दोबारा प्रयास करें।");
       setStatus("Ready");
-      if (!retryableRunId) setRetryMessage("");
     } catch (cause) {
       const networkFailure = cause?.name === "TypeError" || /failed to fetch|networkerror|load failed/i.test(String(cause?.message || ""));
       setError(networkFailure ? "कनेक्शन बीच में टूट गया। इंटरनेट जाँचें और फिर से कोशिश करें।" : (cause?.message || "Request पूरा नहीं हो पाया। कृपया दोबारा प्रयास करें।"));
