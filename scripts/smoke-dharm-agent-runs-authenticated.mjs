@@ -73,6 +73,11 @@ try {
       [tokenHash],
     );
     assert.equal(sessionVisible.rowCount, 1, "Runtime RLS must expose the seeded session only by its token hash.");
+    const authAdapterQuery = await runtimeClient.query(
+      "SELECT s.user_id::text AS user_id FROM orion_auth_sessions s JOIN orion_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now() AND u.disabled_at IS NULL",
+      [tokenHash],
+    );
+    assert.equal(authAdapterQuery.rowCount, 1, "Runtime RLS must permit the exact authenticated-session lookup used by the application.");
     await runtimeClient.query("SELECT set_config('orion.user_id',$1,true)", [userId]);
     const membershipVisible = await runtimeClient.query(
       "SELECT tenant_id FROM orion_tenant_memberships WHERE user_id=$1::uuid AND active=true AND revoked_at IS NULL",
